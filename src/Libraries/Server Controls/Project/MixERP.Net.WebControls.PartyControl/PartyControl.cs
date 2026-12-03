@@ -1,4 +1,4 @@
-﻿/********************************************************************************
+/********************************************************************************
 Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
 
 This file is part of MixERP.
@@ -17,63 +17,101 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
+using System;
+using System.Globalization;
+using System.IO;
+using System.Text.Encodings.Web;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Html;
+using Microsoft.JSInterop;
+using MixERP.Net.Common;
 using MixERP.Net.Common.Helpers;
-using System.Security.Permissions;
-using System.Web;
-using System.Web.UI;
-using System.Web.UI.WebControls;
-
-[assembly: WebResource("MixERP.Net.WebControls.PartyControl.PartyControl.js", "application/x-javascript")]
 
 namespace MixERP.Net.WebControls.PartyControl
 {
-    [ToolboxData("<{0}:PartyControl runat=server></{0}:PartyControl>")]
-    [AspNetHostingPermission(SecurityAction.Demand, Level = AspNetHostingPermissionLevel.Minimal)]
-    public sealed partial class PartyControl : CompositeControl
+    /// <summary>
+    ///     Party (customer/supplier) selector with summary tabs. Usage: <c>&lt;PartyControl /&gt;</c>.
+    ///     The client-side behaviour lives in the embedded PartyControl.js, which is served by
+    ///     <c>MapCommonEmbeddedScripts()</c> and registered through <see cref="ClientPageRegistry" />.
+    /// </summary>
+    [CLSCompliant(false)]
+    public sealed partial class PartyControl : ComponentBase, IDisposable
     {
-        public Panel container;
+        private const string ScriptResourceName = "MixERP.Net.WebControls.PartyControl.PartyControl.js";
+        private const string ScriptKey = "PartyControl";
 
-        protected override void CreateChildControls()
+        /// <summary>
+        ///     Reference to the root container element (formerly the WebForms Panel).
+        /// </summary>
+        public ElementReference container;
+
+        private bool disposed;
+
+        [Inject]
+        private ClientPageRegistry Registry { get; set; }
+
+        [Inject]
+        private IJSRuntime JS { get; set; }
+
+        protected override void OnInitialized()
         {
-            //this.Validate();
-
-            this.container = new Panel();
-            this.container.Controls.Add(GetHeader());
-            this.container.Controls.Add(this.GetTabs());
-            this.AddTabBody(this.container);
-            this.AddHiddenField(this.container, "TotalDueAmountHidden");
-            this.AddHiddenField(this.container, "OfficeDueAmountHidden");
-            this.AddHiddenField(this.container, "AccruedInterestHidden");
-
-            this.Controls.Add(this.container);
             this.AddScript();
         }
 
-        protected override void RecreateChildControls()
+        protected override async Task OnAfterRenderAsync(bool firstRender)
         {
-            this.EnsureChildControls();
+            if (!firstRender)
+            {
+                return;
+            }
+
+            // Interactive rendering: the markup now exists in the DOM, so execute the registered
+            // script once (static rendering emits it through the layout's RenderScripts()).
+            try
+            {
+                await this.Registry.FlushAsync(this.JS).ConfigureAwait(true);
+            }
+            catch (JSDisconnectedException)
+            {
+                // The circuit was closed before the script could run; there is no page to bind to.
+            }
         }
 
-        protected override void Render(HtmlTextWriter w)
+        /// <summary>
+        ///     Builds the content of the root container, in the same order as the original
+        ///     CreateChildControls: header, tabs, tab bodies and the three hidden fields.
+        /// </summary>
+        private string RenderContents()
         {
-            this.container.RenderControl(w);
+            HtmlContentBuilder content = new HtmlContentBuilder();
+
+            content.AppendHtml(GetHeader());
+            content.AppendHtml(this.GetTabs());
+            this.AddTabBody(content);
+            this.AddHiddenField(content, "TotalDueAmountHidden");
+            this.AddHiddenField(content, "OfficeDueAmountHidden");
+            this.AddHiddenField(content, "AccruedInterestHidden");
+
+            using (StringWriter writer = new StringWriter(CultureInfo.InvariantCulture))
+            {
+                content.WriteTo(writer, HtmlEncoder.Default);
+                return writer.ToString();
+            }
         }
 
         private void AddScript()
         {
-            JSUtility.AddJSReference(this.Page, "MixERP.Net.WebControls.PartyControl.PartyControl.js", "PartyControl", typeof(PartyControl));
+            JSUtility.AddJSReference(this.Registry, ScriptResourceName, ScriptKey, typeof(PartyControl));
         }
 
         #region IDisposable
 
-        private bool disposed;
-
-        public override void Dispose()
+        public void Dispose()
         {
             if (!this.disposed)
             {
                 this.Dispose(true);
-                base.Dispose();
             }
         }
 
@@ -83,12 +121,9 @@ namespace MixERP.Net.WebControls.PartyControl
             {
                 return;
             }
-            if (this.container != null)
-            {
-                this.container.Dispose();
-                this.container = null;
-            }
 
+            // Release the reference to the rendered root container.
+            this.container = default(ElementReference);
             this.disposed = true;
         }
 

@@ -15,7 +15,7 @@ namespace MixERP.Net.HtmlParser.ImageSerializer
 
                 Image image = HtmlRender.RenderToImage(this.Html);
 
-                image.Save(path, ImageHelper.GetEncoder(this.ImageFormat), null);
+                image.Save(path, GdiImageCodec.GetEncoder(this.ImageFormat), null);
                 OnImageSaved(new ImageSavedEventArgs(path));
             });
             thread.SetApartmentState(ApartmentState.STA);

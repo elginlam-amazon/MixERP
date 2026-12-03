@@ -1,4 +1,4 @@
-﻿/********************************************************************************
+/********************************************************************************
 Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
 
 This file is part of MixERP.
@@ -17,56 +17,39 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
+using Microsoft.AspNetCore.Mvc.Rendering;
 using MixERP.Net.i18n.Resources;
-using System.Web.UI;
-using System.Web.UI.HtmlControls;
-using System.Web.UI.WebControls;
 
 namespace MixERP.Net.WebControls.PartyControl
 {
     public partial class PartyControl
     {
-        private static Control GetHeader()
+        private static TagBuilder GetHeader()
         {
-            using (HtmlGenericControl form = ControlHelper.GetGenericControl(@"div", @"ui form"))
-            {
-                using (HtmlGenericControl fields = ControlHelper.GetGenericControl("div", "inline fields"))
-                {
-                    using (HtmlGenericControl partyCodeField = ControlHelper.GetGenericControl(@"div", @"small field"))
-                    {
-                        using (Literal partyDropDownListLabelLiteral = new Literal())
-                        {
-                            partyDropDownListLabelLiteral.Text = ControlHelper.GetLabelText(@"PartyCodeTextBox", Titles.SelectCustomer);
+            TagBuilder form = ControlHelper.GetGenericControl(@"div", @"ui form");
+            TagBuilder fields = ControlHelper.GetGenericControl("div", "inline fields");
 
-                            using (HtmlInputText partyCodeTextBox = ControlHelper.GetInputText(@"PartyCodeTextBox", string.Empty))
-                            {
-                                partyCodeField.Controls.Add(partyDropDownListLabelLiteral);
-                                partyCodeField.Controls.Add(partyCodeTextBox);
-                            }
+            TagBuilder partyCodeField = ControlHelper.GetGenericControl(@"div", @"small field");
 
-                            fields.Controls.Add(partyCodeField);
-                        }
-                    }
+            // The legacy Literal rendered its text without encoding.
+            partyCodeField.InnerHtml.AppendHtml(ControlHelper.GetLabelText(@"PartyCodeTextBox", Titles.SelectCustomer));
 
-                    using (HtmlGenericControl partyDropDownListField = ControlHelper.GetGenericControl("div", "medium field"))
-                    {
-                        using (HtmlSelect partyDropDownList = ControlHelper.GetSelect(@"PartyDropDownList", string.Empty))
-                        {
-                            partyDropDownListField.Controls.Add(partyDropDownList);
-                        }
+            TagBuilder partyCodeTextBox = ControlHelper.GetInputText(@"PartyCodeTextBox", string.Empty);
+            partyCodeField.InnerHtml.AppendHtml(partyCodeTextBox);
 
-                        fields.Controls.Add(partyDropDownListField);
-                    }
+            fields.InnerHtml.AppendHtml(partyCodeField);
 
-                    using (HtmlButton goButton = ControlHelper.GetButton(@"GoButton", @"ui small teal button", Titles.Go))
-                    {
-                        fields.Controls.Add(goButton);
-                    }
+            TagBuilder partyDropDownListField = ControlHelper.GetGenericControl("div", "medium field");
+            TagBuilder partyDropDownList = ControlHelper.GetSelect(@"PartyDropDownList", string.Empty);
+            partyDropDownListField.InnerHtml.AppendHtml(partyDropDownList);
 
-                    form.Controls.Add(fields);
-                    return form;
-                }
-            }
+            fields.InnerHtml.AppendHtml(partyDropDownListField);
+
+            TagBuilder goButton = ControlHelper.GetButton(@"GoButton", @"ui small teal button", Titles.Go);
+            fields.InnerHtml.AppendHtml(goButton);
+
+            form.InnerHtml.AppendHtml(fields);
+            return form;
         }
     }
 }

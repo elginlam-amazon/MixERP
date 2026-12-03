@@ -1,7 +1,9 @@
 ﻿using System.Collections.Generic;
+using System.IO;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using MixERP.Net.Framework.Contracts.Currency;
+using Newtonsoft.Json;
 
 namespace MixERP.Net.CurrencyConversion.Currencylayer
 {
@@ -49,20 +51,34 @@ namespace MixERP.Net.CurrencyConversion.Currencylayer
                 new UrlHelper(this.ApiUrl, this.AccessKeyName, this.AccessKey, this.CurrenciesKey, this.Currencies,
                     this.SourceKey, this.Source, this.FormatKey, this.DefaultFormat).GetUrl();
 
-            using (HttpClient client = new HttpClient())
+            // Shared, pooled client (IHttpClientFactory when configured by the host); headers are
+            // applied per request because the client instance is shared.
+            HttpClient client = CurrencylayerHttp.GetClient();
+
+            using (HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, url))
             {
-                client.DefaultRequestHeaders.Accept.Clear();
-                client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue(this.MediaType));
-                client.DefaultRequestHeaders.Add("User-Agent", this.UserAgent);
+                request.Headers.Accept.Clear();
+                request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(this.MediaType));
+                request.Headers.Add("User-Agent", this.UserAgent);
 
-                HttpResponseMessage response = client.GetAsync(url).Result;
-
-                if (response.IsSuccessStatusCode)
+                // ICurrencyConverter.GetResult() is a synchronous contract; use the native synchronous
+                // HttpClient.Send API rather than blocking on an async Task.
+                using (HttpResponseMessage response = client.Send(request))
                 {
-                    dynamic content = response.Content.ReadAsAsync<dynamic>().Result;
-                    Parser parser = new Parser(content, this.Source, this.RemoveSourceCurrencyFromResult,
-                        this.ResultSubKey, this.DecimalPlaces);
-                    return parser.Parse();
+                    if (response.IsSuccessStatusCode)
+                    {
+                        string json;
+
+                        using (StreamReader reader = new StreamReader(response.Content.ReadAsStream()))
+                        {
+                            json = reader.ReadToEnd();
+                        }
+
+                        dynamic content = JsonConvert.DeserializeObject<dynamic>(json);
+                        Parser parser = new Parser(content, this.Source, this.RemoveSourceCurrencyFromResult,
+                            this.ResultSubKey, this.DecimalPlaces);
+                        return parser.Parse();
+                    }
                 }
             }
 

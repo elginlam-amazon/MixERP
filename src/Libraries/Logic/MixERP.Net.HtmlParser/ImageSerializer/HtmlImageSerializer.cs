@@ -1,8 +1,8 @@
 ﻿using MixERP.Net.Framework;
 using MixERP.Net.i18n.Resources;
+using MixERP.Net.Common;
+using SkiaSharp;
 using System;
-using System.Drawing.Imaging;
-using System.Web.Hosting;
 
 namespace MixERP.Net.HtmlParser.ImageSerializer
 {
@@ -10,7 +10,8 @@ namespace MixERP.Net.HtmlParser.ImageSerializer
     {
         public string TempDirectory { get; set; }
         public string Html { get; set; }
-        public ImageFormat ImageFormat { get; set; }
+        [CLSCompliant(false)]
+        public SKEncodedImageFormat ImageFormat { get; set; }
         public event EventHandler<ImageSavedEventArgs> ImageSaved;
 
         public void Serialize()
@@ -20,7 +21,17 @@ namespace MixERP.Net.HtmlParser.ImageSerializer
                 throw new MixERPException(Messages.TempDirectoryNullError);
             }
 
-            string imagePath = HostingEnvironment.MapPath(this.TempDirectory + Guid.NewGuid());
+            string imagePath;
+
+            try
+            {
+                imagePath = PageUtility.MapPath(this.TempDirectory + Guid.NewGuid());
+            }
+            catch (InvalidOperationException)
+            {
+                //The host has not configured the content root (legacy MapPath returned null outside a hosted app).
+                imagePath = null;
+            }
 
             if (string.IsNullOrWhiteSpace(imagePath))
             {

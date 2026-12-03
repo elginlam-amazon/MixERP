@@ -1,4 +1,6 @@
 ﻿using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
 using MixERP.Net.Framework.Contracts.Currency;
 using MixERP.Net.Common.Helpers;
 using MixERP.Net.ApplicationState.Cache;
@@ -33,10 +35,19 @@ namespace MixERP.Net.CurrencyConversion.OpenExchangeRates
 
         public IEnumerable<CurrencyConversionResult> GetResult()
         {
-            Processor processor = new Processor(Config.ApiUrl, Config.AppIdKey, Config.AppId, Config.CurrenciesKey,
+            return this.CreateProcessor().Process();
+        }
+
+        public Task<IEnumerable<CurrencyConversionResult>> GetResultAsync(CancellationToken cancellationToken = default)
+        {
+            return this.CreateProcessor().ProcessAsync(cancellationToken);
+        }
+
+        private Processor CreateProcessor()
+        {
+            return new Processor(Config.ApiUrl, Config.AppIdKey, Config.AppId, Config.CurrenciesKey,
                 this.CurrencyCodes, Config.BaseCurrencyKey, this.BaseCurrency, Config.SpecificCurrencies,
                 Config.MediaType, Config.UserAgent, Config.ResultSubKey, Config.DecimalPlaces);
-            return processor.Process();
         }
     }
 }

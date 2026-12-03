@@ -33,7 +33,7 @@ namespace MixERP.Net.DbFactory
 {
     public class DbNotificationArgs : EventArgs
     {
-        public NpgsqlError Notice { get; set; }
+        public PostgresNotice Notice { get; set; }
         public string Message { get; set; }
     }
 
@@ -65,7 +65,7 @@ namespace MixERP.Net.DbFactory
             }
             catch (NpgsqlException ex)
             {
-                if (ex.Code.StartsWith("P"))
+                if (IsPostgresCustomError(ex))
                 {
                     string errorMessage = GetDBErrorResource(ex);
                     throw new MixERPException(errorMessage, ex);
@@ -86,13 +86,30 @@ namespace MixERP.Net.DbFactory
             return ExecuteNonQuery(catalog, new NpgsqlCommand(sql));
         }
 
+        private static bool IsPostgresCustomError(NpgsqlException ex)
+        {
+            return ex.SqlState != null && ex.SqlState.StartsWith("P", StringComparison.Ordinal);
+        }
+
+        private static string GetServerMessage(NpgsqlException ex)
+        {
+            PostgresException postgresException = ex as PostgresException;
+
+            if (postgresException != null && !string.IsNullOrWhiteSpace(postgresException.MessageText))
+            {
+                return postgresException.MessageText;
+            }
+
+            return ex.Message;
+        }
+
         private static string GetDBErrorResource(NpgsqlException ex)
         {
-            string message = DbErrors.Get(ex.Code);
+            string message = DbErrors.Get(ex.SqlState);
 
-            if (message == ex.Code)
+            if (message == ex.SqlState)
             {
-                return ex.Message;
+                return GetServerMessage(ex);
             }
 
             return message;
@@ -107,15 +124,11 @@ namespace MixERP.Net.DbFactory
                 {
                     if (ValidateCommand(command))
                     {
-                        using (NpgsqlConnection connection = new NpgsqlConnection(DbConnection.GetConnectionString(catalog)))
-                        {
-                            command.Connection = connection;
-
-                            using (NpgsqlDataAdapter adapter = new NpgsqlDataAdapter(command))
-                            {
-                                return adapter;
-                            }
-                        }
+                        //The connection is not disposed here: a disposed NpgsqlConnection cannot be reopened,
+                        //so the returned adapter opens and closes it during Fill and pooling releases it.
+                        NpgsqlConnection connection = new NpgsqlConnection(DbConnection.GetConnectionString(catalog));
+                        command.Connection = connection;
+                        return new NpgsqlDataAdapter(command);
                     }
                 }
 
@@ -123,7 +136,7 @@ namespace MixERP.Net.DbFactory
             }
             catch (NpgsqlException ex)
             {
-                if (ex.Code.StartsWith("P"))
+                if (IsPostgresCustomError(ex))
                 {
                     string errorMessage = GetDBErrorResource(ex);
                     throw new MixERPException(errorMessage, ex);
@@ -142,12 +155,11 @@ namespace MixERP.Net.DbFactory
                 {
                     if (ValidateCommand(command))
                     {
-                        using (NpgsqlConnection connection = new NpgsqlConnection(DbConnection.GetConnectionString(catalog)))
-                        {
-                            command.Connection = connection;
-                            command.Connection.Open();
-                            return command.ExecuteReader();
-                        }
+                        //The connection is closed when the caller disposes the reader.
+                        NpgsqlConnection connection = new NpgsqlConnection(DbConnection.GetConnectionString(catalog));
+                        command.Connection = connection;
+                        command.Connection.Open();
+                        return command.ExecuteReader(CommandBehavior.CloseConnection);
                     }
                 }
 
@@ -155,7 +167,7 @@ namespace MixERP.Net.DbFactory
             }
             catch (NpgsqlException ex)
             {
-                if (ex.Code.StartsWith("P"))
+                if (IsPostgresCustomError(ex))
                 {
                     string errorMessage = GetDBErrorResource(ex);
                     throw new MixERPException(errorMessage, ex);
@@ -187,7 +199,7 @@ namespace MixERP.Net.DbFactory
             }
             catch (NpgsqlException ex)
             {
-                if (ex.Code.StartsWith("P"))
+                if (IsPostgresCustomError(ex))
                 {
                     string errorMessage = GetDBErrorResource(ex);
                     throw new MixERPException(errorMessage, ex);
@@ -227,7 +239,7 @@ namespace MixERP.Net.DbFactory
             }
             catch (NpgsqlException ex)
             {
-                if (ex.Code.StartsWith("P"))
+                if (IsPostgresCustomError(ex))
                 {
                     string errorMessage = GetDBErrorResource(ex);
                     throw new MixERPException(errorMessage, ex);
@@ -279,7 +291,7 @@ namespace MixERP.Net.DbFactory
             }
             catch (NpgsqlException ex)
             {
-                if (ex.Code.StartsWith("P"))
+                if (IsPostgresCustomError(ex))
                 {
                     string errorMessage = GetDBErrorResource(ex);
                     throw new MixERPException(errorMessage, ex);
@@ -332,9 +344,9 @@ namespace MixERP.Net.DbFactory
                             }
                             catch (NpgsqlException ex)
                             {
-                                string errorMessage = ex.Message;
+                                string errorMessage = GetServerMessage(ex);
 
-                                if (ex.Code.StartsWith("P"))
+                                if (IsPostgresCustomError(ex))
                                 {
                                     errorMessage = GetDBErrorResource(ex);
                                 }
@@ -362,7 +374,7 @@ namespace MixERP.Net.DbFactory
             }
             catch (NpgsqlException ex)
             {
-                if (ex.Code.StartsWith("P"))
+                if (IsPostgresCustomError(ex))
                 {
                     string errorMessage = GetDBErrorResource(ex);
                     throw new MixERPException(errorMessage, ex);
@@ -424,7 +436,7 @@ namespace MixERP.Net.DbFactory
                 DbNotificationArgs args = new DbNotificationArgs
                 {
                     Notice = e.Notice,
-                    Message = e.Notice.Message
+                    Message = e.Notice.MessageText
                 };
 
                 listen(this, args);
