@@ -1,0 +1,36 @@
+@*
+Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+
+This file is part of MixERP.
+
+MixERP is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+MixERP is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
+@*
+    Reports/Assets/Header.aspx (+ .cs + designer) → the bare HTML document returned by the
+    GET /Reports/Assets/Header.aspx endpoint (Reports/Assets/HeaderEndpoint.cs) through RazorComponentResult.
+    It is fetched with $.get by printGridView / TransactionViewFactory / StockTransactionView print scripts and pasted
+    into the print template, so it renders no App.razor shell and no blazor.web.js.
+    Page_Load added a ReportHeader to Placeholder1 → <ReportHeader /> (renders <div>{header html}</div><span id="reportheader"></span>).
+*@
+@namespace MixERP.Net.FrontEnd.Reports.Assets
+@using MixERP.Net.WebControls.ReportEngine
+<!DOCTYPE html>
+
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+    <title>MixERP WebReport</title>
+</head>
+<body>
+    <ReportHeader />
+</body>
+</html>

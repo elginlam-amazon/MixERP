@@ -1,0 +1,38 @@
+@using System.Globalization
+@* Root document of the Blazor Web App (replaces the <html>/<head>/<form runat="server"> shell of the WebForms
+   masters). The layouts (Shared RCL: BackendMaster, MixERPMaster, MixERPBlankMaster, MixERPReportMaster) supply the
+   page chrome through <HeadContent> and their body markup. Routes and the layouts render statically; each page
+   chooses its own render mode (@rendermode InteractiveServer where it needs server event handlers). *@
+<!DOCTYPE html>
+<html lang="@CultureInfo.CurrentUICulture.TwoLetterISOLanguageName">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <base href="@BaseHref" />
+    <HeadOutlet />
+</head>
+<body>
+    <Routes />
+    @* Enhanced navigation and enhanced form handling are disabled: the legacy jQuery/Semantic UI page scripts
+       (master-page.js, Pages/*.js, module scripts) run on DOMContentLoaded/window.load and expect full page loads,
+       exactly as the WebForms pages did. *@
+    <script src="@Assets["_framework/blazor.web.js"]" autostart="false"></script>
+    <script>
+        Blazor.start({ ssr: { disableDomPreservation: true } });
+    </script>
+</body>
+</html>
+
+@code {
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; }
+
+    private string BaseHref
+    {
+        get
+        {
+            string pathBase = this.HttpContext != null ? this.HttpContext.Request.PathBase.Value : null;
+            return string.IsNullOrEmpty(pathBase) ? "/" : pathBase.TrimEnd('/') + "/";
+        }
+    }
+}

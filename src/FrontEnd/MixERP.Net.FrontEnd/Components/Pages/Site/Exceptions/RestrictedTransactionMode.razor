@@ -1,0 +1,50 @@
+@*
+Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+
+This file is part of MixERP.
+
+MixERP is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+MixERP is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
+*@
+@*
+    Site/Exceptions/RestrictedTransactionMode.aspx (+ .cs + designer), BackendMaster → static SSR page. Reached by
+    MixERPUserControl.CheckTransactionPostingStatus (ITransaction controls while transaction posting is not allowed).
+*@
+@page "/Site/Exceptions/RestrictedTransactionMode.aspx"
+@namespace MixERP.Net.FrontEnd.Site.Exceptions
+@inherits MixERPWebpage
+@attribute [Authorize]
+
+@if (!this.IsRedirecting)
+{
+    @* Placeholder1 *@
+    <h1>@Titles.RestrictedTransactionMode</h1>
+    @this.divider
+    <p>@Warnings.RestrictedTransactionMode</p>
+    <a href="javascript:history.go(-1);" class="ui pink button">@Titles.BackToPreviousPage</a>
+}
+
+@code {
+    private MarkupString divider;
+
+    public RestrictedTransactionMode()
+    {
+        //Page_Init
+        this.IsLandingPage = true;
+    }
+
+    protected override void OnInitialized()
+    {
+        this.divider = (MarkupString)HtmlControlHelper.GetDivider().ToMarkupString();
+    }
+}

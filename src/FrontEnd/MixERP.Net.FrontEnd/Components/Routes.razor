@@ -1,0 +1,12 @@
+@* Replaces Application/Routes.cs (MapPageRoute "" → SignIn, "Reports/{path}" → ReportMaster,
+   "Modules/{*path}" → Modules/Default): every page carries its legacy URL in @page. Module pages are discovered in
+   the module assemblies listed in ModuleRegistry (also passed to MapRazorComponents().AddAdditionalAssemblies). *@
+<Router AppAssembly="typeof(Program).Assembly" AdditionalAssemblies="ModuleRegistry.Assemblies">
+    <Found Context="routeData">
+        <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(MixERP.Net.FrontEnd.BackendMaster)">
+            <NotAuthorized>
+                <RedirectToLogin />
+            </NotAuthorized>
+        </AuthorizeRouteView>
+    </Found>
+</Router>

@@ -18,27 +18,31 @@ along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
 using System;
-using System.Threading;
+using Microsoft.AspNetCore.Http;
 using MixERP.Net.Framework;
 using Serilog;
 
 namespace MixERP.Net.FrontEnd.Application
 {
+    /// <summary>
+    ///     Global.asax <c>Application_Error</c> → <c>ApplicationError.Handle(Server.GetLastError())</c>, invoked by the
+    ///     host's exception-handling middleware (Program.cs) for every unhandled request exception.
+    ///     The algorithm is unchanged except for the <c>ThreadAbortException</c> branch, which was removed:
+    ///     <c>Response.Redirect</c>/<c>Server.Transfer</c> no longer abort threads on .NET (thread abort does not exist).
+    /// </summary>
     internal static class ApplicationError
     {
-        internal static void Handle(Exception ex)
+        /// <summary>
+        ///     Handles the exception. Returns true when a MixERPException was handled (stored in session and the
+        ///     response redirected to the runtime error page). Returns false when the caller must rethrow the original
+        ///     exception (the legacy <c>throw ex;</c>), so the developer exception page / exception handler deals with it.
+        /// </summary>
+        internal static bool Handle(Exception ex, HttpContext context)
         {
             if (ex == null)
             {
-                return;
+                return true;
             }
-
-            if (ex is ThreadAbortException)
-            {
-                Log.Verbose("The thread was being aborted. {Exception}.", ex);
-                return;
-            }
-
 
             MixERPException exception = ex as MixERPException;
 
@@ -46,8 +50,7 @@ namespace MixERP.Net.FrontEnd.Application
             {
                 Log.Verbose("Handling exception.");
 
-                MixERPException.Handle(exception);
-                return;
+                return HandleMixERPException(exception, context);
             }
 
             Log.Error("Exception occurred. {Exception}.", ex);
@@ -56,8 +59,7 @@ namespace MixERP.Net.FrontEnd.Application
 
             if (innerException != null)
             {
-                MixERPException.Handle(innerException);
-                return;
+                return HandleMixERPException(innerException, context);
             }
 
             if (ex.InnerException != null)
@@ -65,8 +67,23 @@ namespace MixERP.Net.FrontEnd.Application
                 Log.Error("Inner Exception. {InnerException}.", ex.InnerException);
             }
 
-            p:
-            throw ex;
+            return false;
+        }
+
+        private static bool HandleMixERPException(MixERPException exception, HttpContext context)
+        {
+            if (context == null || context.Response.HasStarted)
+            {
+                // Same as MixERPException.Handle without a usable response: nothing can be transferred.
+                MixERPException.Handle(exception, context);
+                return false;
+            }
+
+            MixERPException.Handle(exception, context);
+
+            // MixERPException.Handle stores the exception in session and redirects to RuntimeErrorPath. When it could
+            // not (no session), the error stays unhandled, as Application_Error left it in WebForms.
+            return context.Response.StatusCode == StatusCodes.Status302Found;
         }
     }
 }

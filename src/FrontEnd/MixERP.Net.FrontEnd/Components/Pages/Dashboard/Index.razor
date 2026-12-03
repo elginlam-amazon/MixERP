@@ -1,0 +1,111 @@
+@*
+Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+
+This file is part of MixERP.
+
+MixERP is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+MixERP is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
+@*
+    Dashboard/Index.aspx (+ .cs + designer), BackendMaster → static SSR page, as the WebForms page was a plain GET
+    render: the markup (#sortable-container) is never replaced by a circuit, so the layout's DOM-ready scripts
+    ($('#sortable-container').sortable(...) in sortable.js and the widgets' own DOM-ready JavaScript) bind to the final
+    DOM, and the widget query + each widget's OnControlLoad run exactly once per request. A widget that needs server
+    event handlers declares its own render mode (@rendermode InteractiveServer on the widget component); DynamicComponent
+    then renders it as an interactive island (see MODULE-USAGE.md "Dashboard widgets").
+    Page.LoadControl(item.WidgetSource) as MixERPWidget → WidgetRegistry.Resolve(item.WidgetSource) + DynamicComponent.
+    The widget's OnControlLoad(widget, EventArgs) is invoked by the Framework MixERPWidget base itself (once, before its
+    first render; see MODULE-USAGE.md "Dashboard widgets"), so this page does not call it.
+*@
+@page "/Dashboard/Index.aspx"
+@namespace MixERP.Net.FrontEnd.Dashboard
+@inherits MixERPWebpage
+@attribute [Authorize]
+@using MixERP.Net.ApplicationState.Cache
+@using MixERP.Net.Entities.Core
+@using Serilog
+
+@if (!this.IsRedirecting)
+{
+    @* ScriptContentPlaceholder, StyleSheetContentPlaceholder and BottomScriptContentPlaceholder were empty. *@
+
+    <div id="sortable-container" class="ui stackable grid">
+        @* WidgetPlaceholder *@
+        @foreach (Type widgetType in this.widgetTypes)
+        {
+            <DynamicComponent Type="widgetType" />
+        }
+    </div>
+
+    <div style="clear: both;"></div>
+    <br/>
+
+
+    <div class="ui tiny buttons">
+        <button class="ui button">Save Position</button>
+        <div class="or"></div>
+        <button class="ui button">Widget Manager</button>
+    </div>
+}
+
+@code {
+    private List<Type> widgetTypes = new List<Type>();
+
+    public Index()
+    {
+        //Page_Init
+        this.IsLandingPage = true;
+    }
+
+    protected override void OnInitialized()
+    {
+        //Page_Load
+        IEnumerable<Widget> widgets = Data.Core.Widget.GetWidgets(AppUsers.GetCurrentUserDB());
+        this.widgetTypes = this.LoadWidgets(widgets);
+    }
+
+    /// <summary>
+    ///     Orders the widgets by row and column and resolves each widget source (the legacy .ascx path) to its
+    ///     component type. An unresolved source (module not wired yet) is skipped, as LoadControl → null was.
+    /// </summary>
+    public List<Type> LoadWidgets(IEnumerable<Widget> widgetModels)
+    {
+        var result = new List<Type>();
+
+        if (widgetModels == null)
+        {
+            return result;
+        }
+
+        var groups =
+            widgetModels.OrderBy(x => x.RowNumber).ThenBy(x => x.ColumnNumber).GroupBy(x => new {x.RowNumber});
+
+        foreach (var group in groups)
+        {
+            foreach (Widget item in group)
+            {
+                Type widget = WidgetRegistry.Resolve(item.WidgetSource);
+
+                if (widget != null)
+                {
+                    result.Add(widget);
+                }
+                else
+                {
+                    Log.Verbose("The widget {WidgetSource} could not be loaded.", item.WidgetSource);
+                }
+            }
+        }
+
+        return result;
+    }
+}

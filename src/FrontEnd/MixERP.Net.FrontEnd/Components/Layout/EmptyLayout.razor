@@ -1,0 +1,18 @@
+@inherits LayoutComponentBase
+@*
+    Layout of the standalone pages that had their own <html> document in WebForms (SignIn, Install, ItemSelector):
+    no chrome, only @Body and the client scripts outlet (startup scripts registered through ClientPageRegistry).
+    Each page supplies its own <PageTitle>/<HeadContent>. Because the last rendered <HeadContent> wins, a page that
+    registers <meta> tags (ClientPageRegistry.AddMeta) puts <ClientScriptsOutlet Mode="ClientScriptsOutletMode.Head" />
+    inside its own HeadContent.
+*@
+<ErrorBoundary>
+    <ChildContent>
+        @Body
+    </ChildContent>
+    <ErrorContent Context="exception">
+        <LayoutErrorHandler Exception="exception" />
+    </ErrorContent>
+</ErrorBoundary>
+
+<ClientScriptsOutlet />

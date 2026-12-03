@@ -1,0 +1,134 @@
+@*
+Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+
+This file is part of MixERP.
+
+MixERP is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+MixERP is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
+@*
+    General/ItemSelector.aspx (+ .cs + designer) → interactive standalone page (it had its own <html> document and is
+    opened inside a colorbox iframe by the Scrud item-selector anchors). The ScrudItemSelector created in Page_Init and
+    added to SelectorPlaceholder becomes the <ScrudItemSelector> component (postback handlers need a circuit).
+    jQuery: the CDN reference //code.jquery.com/jquery-1.9.1.js is replaced by the identical local copy
+    /scripts/jquery-1.9.1.js (no third-party script origin; same version).
+    asp:ScriptManager (ASP.NET AJAX) is not needed: the component re-renders through the circuit.
+    Render mode: interactive WITH prerendering, because the page's <HeadContent> (jQuery, semantic-ui, the page styles,
+    the registered meta tags) reaches the static document head only during the prerender pass (prerender: false would
+    drop it). The expensive part — the ScrudItemSelector, which queries the configured view and binds the grid — is
+    rendered only once the page is interactive (RendererInfo.IsInteractive), so its query runs once (in the circuit)
+    instead of once per pass; its script reference (ScrudItemSelector.js) is executed by ClientPageRegistry.FlushAsync.
+*@
+@page "/General/ItemSelector.aspx"
+@namespace MixERP.Net.FrontEnd.General
+@inherits MixERPWebpage
+@attribute [Authorize]
+@layout EmptyLayout
+@rendermode InteractiveServer
+@using System.Reflection
+@using MixERP.Net.ApplicationState.Cache
+@using MixERP.Net.WebControls.ScrudFactory
+
+<PageTitle>Scrud Item Selector</PageTitle>
+<HeadContent>
+    <script src="/scripts/jquery-1.9.1.js" type="text/javascript"></script>
+    @*<link href='https://fonts.googleapis.com/css?family=Roboto' rel='stylesheet' type='text/css' />*@
+    <link href='/scripts/semantic-ui/semantic.min.css' rel='stylesheet' type='text/css' />
+
+    <style type="text/css">
+        html, body, form {
+            height: 100%;
+            background-color: white !important;
+        }
+
+        form {
+            padding: 12px;
+        }
+
+        .grid td, .grid th {
+            white-space: nowrap;
+        }
+
+        .filter {
+            width: 172px;
+        }
+    </style>
+    <ClientScriptsOutlet Mode="ClientScriptsOutletMode.Head" />
+</HeadContent>
+
+@if (!this.IsRedirecting)
+{
+    <form id="form1" method="post" onsubmit="return false;">
+        @* SelectorPlaceholder (rendered in the interactive pass only; see the render-mode note above) *@
+        @if (this.RendererInfo.IsInteractive)
+        {
+        <ScrudItemSelector ID="ScrudSelector"
+                           TopPanelCssClass="vpad16"
+                           TopPanelTableCssClass="valignmiddle"
+                           ButtonCssClass="ui positive button"
+                           GridViewCssClass="ui celled table segment"
+                           GridViewPagerCssClass="ui menu"
+                           GridViewRowCssClass=""
+                           GridViewAlternateRowCssClass="alt"
+                           ResourceClassName="@this.resourceClassName"
+                           Catalog="@this.catalog" />
+        }
+    </form>
+}
+
+@code {
+    private string catalog;
+    private string resourceClassName;
+
+    [SupplyParameterFromQuery(Name = "Assembly")]
+    public string AssemblyQuery { get; set; }
+
+    [SupplyParameterFromQuery(Name = "ResourceClassName")]
+    public string ResourceClassNameQuery { get; set; }
+
+    protected override void OnInitialized()
+    {
+        //Page_Init
+        this.resourceClassName = this.GetResourceClassName();
+        this.catalog = AppUsers.GetCurrentUserDB();
+    }
+
+    //Kept from the original page (private and not called there either).
+    private Assembly GetAssembly()
+    {
+        string assembly = this.AssemblyQuery;
+
+        if (string.IsNullOrWhiteSpace(assembly))
+        {
+            return Assembly.GetAssembly(typeof (ItemSelector));
+        }
+
+        return this.GetAssemblyByName(assembly);
+    }
+
+    private Assembly GetAssemblyByName(string name)
+    {
+        return AppDomain.CurrentDomain.GetAssemblies().SingleOrDefault(assembly => assembly.GetName().Name == name);
+    }
+
+    private string GetResourceClassName()
+    {
+        string resourceClassName = this.ResourceClassNameQuery;
+
+        if (!string.IsNullOrWhiteSpace(resourceClassName))
+        {
+            return resourceClassName;
+        }
+
+        return string.Empty;
+    }
+}

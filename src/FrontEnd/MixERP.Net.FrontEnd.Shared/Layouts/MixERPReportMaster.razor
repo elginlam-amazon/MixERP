@@ -1,0 +1,42 @@
+@namespace MixERP.Net.FrontEnd
+@inherits MixERPMasterPage
+@*
+    MixERPReportMaster.Master → layout (Reports/{path} ReportMaster and MasterPageId "~/MixERPReportMaster.Master" →
+    @layout MixERPReportMaster). Content placeholders: head, BodyContentPlaceholder (@Body). Pages fill the head with
+    <SectionContent SectionName="head"> (not <HeadContent>) or AddToMasterPage("<id>", fragment).
+    closeWindow() is called by the ReportEngine toolbar (the report runs inside a colorbox iframe).
+    Page_Load was empty.
+*@
+<PageTitle>MixERP Report</PageTitle>
+<HeadContent>
+    <meta http-equiv="X-UA-Compatible" content="IE=9" />
+    <link href="/stylesheets/report.min.css" rel="stylesheet" />
+    <script src="/bundles/scripts/libraries.min.js"></script>
+    <SectionOutlet SectionName="head" />
+    <MixERPPlaceHolder Id="head" Registry="this.MasterPlaceHolders" />
+    <ClientScriptsOutlet Mode="ClientScriptsOutletMode.Head" />
+</HeadContent>
+
+<CascadingValue TValue="PlaceHolderRegistry" Value="this.MasterPlaceHolders" IsFixed="true">
+    <form id="form1" method="post" onsubmit="return false;">
+        <ErrorBoundary>
+            <ChildContent>
+                @Body
+                <MixERPPlaceHolder Id="BodyContentPlaceholder" Registry="this.MasterPlaceHolders" />
+            </ChildContent>
+            <ErrorContent Context="exception">
+                <LayoutErrorHandler Exception="exception" />
+            </ErrorContent>
+        </ErrorBoundary>
+
+        <script type="text/javascript">
+            var closeWindow = function () {
+                parent.$.fn.colorbox.close();
+            };
+        </script>
+
+        <ClientScriptsOutlet Mode="ClientScriptsOutletMode.Scripts" />
+        @* <asp:ScriptManager> → Sys.Application load → pageLoad() (see MasterPageMarkup.PageLoadHook). *@
+        @MasterPageMarkup.PageLoadHook
+    </form>
+</CascadingValue>

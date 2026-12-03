@@ -1,0 +1,363 @@
+@*
+Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+
+This file is part of MixERP.
+
+MixERP is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+MixERP is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with MixERP.  If not, see <http://www.gnu.org/licenses />.
+*@
+@*
+    SignIn.aspx (+ .cs + designer) → static SSR page. "/" was the Routes.cs "DefaultRoute" (MapPageRoute "" → SignIn.aspx).
+    The client is jQuery/AJAX (scripts/Pages/SignIn.aspx.js → /Services/User.asmx/Authenticate and
+    /Services/Office.asmx/GetOffices), so the page never posts back; element ids are kept exactly as the script expects.
+*@
+@page "/"
+@page "/SignIn.aspx"
+@namespace MixERP.Net.FrontEnd
+@layout MixERP.Net.FrontEnd.Components.Layout.EmptyLayout
+@attribute [AllowAnonymous]
+@implements IDisposable
+@using System.Collections.ObjectModel
+@using System.Globalization
+@using System.Linq
+@using MixERP.Net.ApplicationState.Cache
+@using MixERP.Net.Entities.Office
+@using MixERP.Net.FrontEnd.Data.Helpers
+@using MixERP.Net.FrontEnd.Data.Office
+@using MixERP.Net.i18n
+@using Serilog
+@inject NavigationManager Navigation
+@inject ClientPageRegistry Registry
+
+<PageTitle>Sign In</PageTitle>
+<HeadContent>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link href="/bundles/stylesheets/master-page.min.css" rel="stylesheet" />
+    <ClientScriptsOutlet Mode="ClientScriptsOutletMode.Head" />
+</HeadContent>
+
+@if (!this.redirecting)
+{
+    @* <body id="SignInBody">: App.razor owns <body>; the id the stylesheets target (#SignInBody) is applied here. *@
+    <script type="text/javascript">document.body.id = "SignInBody";</script>
+    <form id="form1" method="post" onsubmit="return false;">
+        @this.testLiteral
+        @* Placeholder1: CreateControls *@
+        <div id="signin-form">
+            @* CreateLogo *@
+            <a href="/SignIn.aspx"><img src="@PageUtility.ResolveUrl("~/static/images/mixerp-logo.png")" /></a>
+            @* CreateForm *@
+            <div class="ui form segment" style="padding:24px 48px;">
+                @* CreateHeader ("8px 0;" kept verbatim from the original) *@
+                <div class="ui large header" style="8px 0;">@Titles.SignIn</div>
+                @* AddDivider *@
+                <div class="ui divider"></div>
+                @* AddUserIdField *@
+                <div class="field">
+                    <label for="UsernameInputText">@Titles.UserId</label>
+                    <input name="UsernameInputText" type="text" id="UsernameInputText" placeholder="@Titles.UserId" />
+                </div>
+                @* AddPasswordField *@
+                <div class="field">
+                    <label for="PasswordInputPassword">@Titles.Password</label>
+                    <input name="PasswordInputPassword" type="password" id="PasswordInputPassword" placeholder="@Titles.Password" />
+                </div>
+                @* AddRememberMeField *@
+                <div class="field">
+                    <div class="ui toggle checkbox">
+                        <input name="RememberInputCheckBox" type="checkbox" id="RememberInputCheckBox" />
+                        <label>@Titles.RememberMe</label>
+                    </div>
+                </div>
+                @* AddIconDivider *@
+                <div class="ui horizontal icon divider">
+                    <i class="circular user icon"></i>
+                </div>
+                @* AddCompanyField *@
+                <div class="field">
+                    <label for="CompanySelect">@Titles.SelectCompany</label>
+                    <select name="CompanySelect" id="CompanySelect">
+                        @foreach (string company in this.companies)
+                        {
+                            <option value="@company" selected="@(company == this.selectedCompany)">@company</option>
+                        }
+                    </select>
+                </div>
+                @* AddBranchField (DataTextField OfficeName, DataValueField OfficeId) *@
+                <div class="field">
+                    <label for="BranchSelect">@Titles.SelectYourBranch</label>
+                    <select name="BranchSelect" id="BranchSelect">
+                        @foreach (DbGetOfficesResult office in this.branches)
+                        {
+                            <option value="@office.OfficeId">@office.OfficeName</option>
+                        }
+                    </select>
+                </div>
+                @* AddLanguageField *@
+                <div class="field">
+                    <label for="LanguageSelect">@Titles.SelectLanguage</label>
+                    <select name="LanguageSelect" id="LanguageSelect">
+                        @foreach (KeyValuePair<string, string> language in this.languages)
+                        {
+                            <option value="@language.Value" selected="@(language.Value == this.selectedLanguage)">@language.Key</option>
+                        }
+                    </select>
+                </div>
+                @* AddExceptionField *@
+                <div class="exception field"></div>
+                @* AddSignInButtonField *@
+                <div class="field">
+                    <input name="SignInButton" type="button" id="SignInButton" value="@Titles.SignIn" title="CRTL + RETURN" class="ui teal button" />
+                </div>
+            </div>
+        </div>
+        @* CreateDimmer *@
+        <div class="ui page dimmer">
+            <div class="content">
+                <div class="center">
+                    <div class="ui yellow huge icon header">
+                        <i class="ui inverted yellow setting loading icon"></i>
+                        @Titles.SigningIn
+                        <div class="ui yellow sub header">@Labels.JustAMomentPlease</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <script type="text/javascript" src="/bundles/scripts/libraries.min.js"></script>
+        <script type="text/javascript" src="/scripts/jssha1.5/src/sha.js"></script>
+        <script type="text/javascript" src="/scripts/Pages/SignIn.aspx.js"></script>
+    </form>
+}
+
+@code {
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; }
+
+    //TestLiteral (empty in the original as well).
+    private string testLiteral = string.Empty;
+
+    private bool redirecting;
+    private bool disposed;
+
+    //companySelect (DropDownList) and branchSelect (HtmlSelect) data sources.
+    private List<string> companies = new List<string>();
+    private string selectedCompany;
+    private List<DbGetOfficesResult> branches = new List<DbGetOfficesResult>();
+
+    //LanguageSelect: Text = NativeName, Value = Name.
+    private Collection<KeyValuePair<string, string>> languages = new Collection<KeyValuePair<string, string>>();
+    private string selectedLanguage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        //Page_Init
+        this.CreateControls();
+        await this.AddJavascriptAsync().ConfigureAwait(true);
+
+        //Page_Load
+        this.CheckDbConnectivity();
+        if (this.redirecting)
+        {
+            return;
+        }
+
+        if (PageUtility.CheckInvalidAttempts(this.HttpContext, this.Navigation))
+        {
+            this.redirecting = true;
+            return;
+        }
+
+        this.BindCompanies();
+        this.BindBranches();
+        if (this.redirecting)
+        {
+            return;
+        }
+
+        if (this.branches.Count.Equals(0))
+        {
+            this.Redirect("~/Install.aspx");
+            return;
+        }
+
+        //!IsPostBack: the page never posts back.
+        if (this.HttpContext != null && this.HttpContext.User != null && this.HttpContext.User.Identity != null &&
+            this.HttpContext.User.Identity.IsAuthenticated)
+        {
+            long globalLoginId = Conversion.TryCastLong(this.HttpContext.User.Identity.Name);
+
+            if (globalLoginId > 0)
+            {
+                AppUsers.SetCurrentLogin();
+                this.RedirectToDashboard();
+            }
+        }
+    }
+
+    private void BindCompanies()
+    {
+        string catalogs = ConfigurationHelper.GetDbServerParameter("Catalogs");
+        string defaultCatalog = AppUsers.GetCurrentUserDB();
+
+        if (!string.IsNullOrWhiteSpace(catalogs))
+        {
+            List<string> list = catalogs.Split(',').Select(p => p.Trim()).ToList();
+            this.companies = list;
+
+            this.selectedCompany = defaultCatalog;
+        }
+    }
+
+    private void BindBranches()
+    {
+        try
+        {
+            this.BindBranchDropDownList();
+        }
+        catch
+        {
+            //Could not bind the branch office dropdownlist.
+            //The target database does not contain mixerp schema.
+            //Swallow the exception
+            //and redirect to application offline page.
+            this.RedirectToOfflinePage();
+        }
+    }
+
+    private void BindBranchDropDownList()
+    {
+        IEnumerable<DbGetOfficesResult> offices = Offices.GetOffices(AppUsers.GetCurrentUserDB());
+
+        this.branches = offices == null ? new List<DbGetOfficesResult>() : offices.ToList();
+    }
+
+    private void CheckDbConnectivity()
+    {
+        Log.Verbose("Checking if database server is available.");
+        if (!ServerConnectivity.IsDbServerAvailable(AppUsers.GetCurrentUserDB()))
+        {
+            Log.Warning("Could not connect to database server.");
+            this.RedirectToOfflinePage();
+        }
+    }
+
+    private void RedirectToDashboard()
+    {
+        this.Redirect("~/Dashboard/Index.aspx");
+    }
+
+    private void RedirectToOfflinePage()
+    {
+        Log.Debug("Redirecting to offline page.");
+        this.Redirect("~/site/offline.html");
+    }
+
+    /// <summary>
+    ///     Response.Redirect: a static SSR NavigateTo becomes a redirect response (the request ends there).
+    /// </summary>
+    private void Redirect(string url)
+    {
+        this.redirecting = true;
+        this.Navigation.NavigateTo(PageUtility.ResolveUrl(url), true);
+    }
+
+    private async Task AddJavascriptAsync()
+    {
+        string challenge = Guid.NewGuid().ToString().Replace("-", "");
+
+        if (this.HttpContext != null)
+        {
+            await this.HttpContext.Session.LoadAsync().ConfigureAwait(true);
+        }
+
+        //Session["Challenge"] (read by /Services/User.asmx/Authenticate).
+        SessionHelper.AddSessionKey("Challenge", challenge);
+
+        string script = JSUtility.GetVar("challenge", challenge);
+        script += JSUtility.GetVar("shortDateFormat", CurrentCulture.GetShortDateFormat());
+        script += JSUtility.GetVar("thousandSeparator", CurrentCulture.GetThousandSeparator());
+        script += JSUtility.GetVar("decimalSeparator", CurrentCulture.GetDecimalSeparator());
+        script += JSUtility.GetVar("currencyDecimalPlaces", CurrentCulture.GetCurrencyDecimalPlaces());
+
+        PageUtility.RegisterJavascript("SignInPage_Vars", script, this.Registry, true);
+    }
+
+    #region Controls
+
+    private void CreateControls()
+    {
+        this.AddLanguageField();
+    }
+
+    private void AddLanguageField()
+    {
+        this.languages = GetLanguages();
+
+        for (int i = 0; i < this.languages.Count; i++)
+        {
+            if (this.languages[i].Value.Equals(CultureInfo.CurrentUICulture.Name))
+            {
+                this.selectedLanguage = this.languages[i].Value;
+                break;
+            }
+        }
+    }
+
+    private static Collection<KeyValuePair<string, string>> GetLanguages()
+    {
+        string[] cultures = (ConfigurationHelper.GetParameter("Cultures") ?? string.Empty).Split(',');
+        Collection<KeyValuePair<string, string>> items = new Collection<KeyValuePair<string, string>>();
+
+        foreach (string culture in cultures)
+        {
+            string cultureName = culture.Trim();
+
+            foreach (
+                CultureInfo infos in
+                    CultureInfo.GetCultures(CultureTypes.AllCultures)
+                        .Where(x => x.TwoLetterISOLanguageName.Equals(cultureName)))
+            {
+                items.Add(new KeyValuePair<string, string>(infos.NativeName, infos.Name));
+            }
+        }
+
+        return items;
+    }
+
+    #endregion
+
+    #region IDisposable
+
+    public void Dispose()
+    {
+        if (!this.disposed)
+        {
+            this.Dispose(true);
+            GC.SuppressFinalize(this);
+        }
+    }
+
+    private void Dispose(bool disposing)
+    {
+        if (!disposing)
+        {
+            return;
+        }
+
+        this.branches = null;
+        this.companies = null;
+        this.disposed = true;
+    }
+
+    #endregion
+}

@@ -29,7 +29,10 @@ namespace MixERP.Net.WebControls.ScrudFactory.Helpers
 {
     /// <summary>
     ///     The "Select" cell of the item selector grid (formerly a WebForms template). Each data row renders
-    ///     <c>&lt;a href="#" class="{ItemSelectorSelectAnchorCssClass}" onclick="sisUpdateValue('{first column}');"&gt;Select&lt;/a&gt;</c>.
+    ///     <c>&lt;a href="javascript:void(0);" class="{ItemSelectorSelectAnchorCssClass}" onclick="sisUpdateValue('{first column}');"&gt;Select&lt;/a&gt;</c>.
+    ///     The WebForms href was <c>#</c>; the Blazor host document carries <c>&lt;base href="/"&gt;</c>, against which
+    ///     <c>#</c> resolves to <c>/#</c> and would navigate the item selector iframe away, so the anchor uses
+    ///     <c>javascript:void(0);</c> (no navigation, the onclick still runs).
     /// </summary>
     internal sealed class ScrudItemSelectorSelectTemplate : IDisposable
     {
@@ -48,7 +51,8 @@ namespace MixERP.Net.WebControls.ScrudFactory.Helpers
         {
             return dataItem =>
             {
-                // InstantiateIn: href "#", class from the scrud configuration, inner text "Select".
+                // InstantiateIn: href "#" (now javascript:void(0); because of <base href="/">), class from the scrud
+                // configuration, inner text "Select".
                 string cssClass = DbConfig.GetScrudParameter(this.Catalog, "ItemSelectorSelectAnchorCssClass");
                 string text = Titles.Select;
 
@@ -65,7 +69,7 @@ namespace MixERP.Net.WebControls.ScrudFactory.Helpers
                 return builder =>
                 {
                     builder.OpenElement(0, "a");
-                    builder.AddAttribute(1, "href", "#");
+                    builder.AddAttribute(1, "href", "javascript:void(0);");
                     builder.AddAttribute(2, "class", cssClass ?? string.Empty);
 
                     if (onclick != null)
