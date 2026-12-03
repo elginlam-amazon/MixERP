@@ -1,0 +1,27 @@
+@*
+    Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+    This file is part of MixERP, licensed under the GNU General Public License v3 or later.
+
+    Blazor replacement of the WebForms DateTextBox (CompositeControl). Renders the date <input>
+    followed (when EnableValidation) by the required-field and compare validator spans, exactly in
+    the order of the original Render(HtmlTextWriter). Element ids are static and must not change:
+    module scripts and the jQuery UI datepicker select by them.
+*@
+@namespace MixERP.Net.WebControls.Common
+@using Microsoft.AspNetCore.Components
+@using Microsoft.AspNetCore.Components.Web
+@implements IDisposable
+
+<input type="text" id="@this.ID" name="@this.ID" class="@this.EffectiveCssClass" style="@this.EffectiveStyle"
+       disabled="@this.Disabled" value="@this.currentText" @onchange="this.OnTextChangedAsync" @ref="this.textBox" />
+@if (this.EnableValidation)
+{
+    @if (this.requiredValidator != null)
+    {
+        <span id="@this.requiredValidator.Id" class="@this.requiredValidator.CssClass" style="@ValidatorStyle(this.requiredValidator)">@this.requiredValidator.ErrorMessage</span>
+    }
+    @if (this.compareValidator != null)
+    {
+        <span id="@this.compareValidator.Id" class="@this.compareValidator.CssClass" style="@ValidatorStyle(this.compareValidator)">@this.compareValidator.ErrorMessage</span>
+    }
+}

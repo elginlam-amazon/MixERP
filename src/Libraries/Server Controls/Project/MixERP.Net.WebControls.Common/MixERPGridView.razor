@@ -1,0 +1,70 @@
+@*
+    Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+    This file is part of MixERP, licensed under the GNU General Public License v3 or later.
+
+    Blazor replacement of the WebForms MixERPGridView (GridView). The rows are built by MixERPGrid;
+    cell Text is HTML (already encoded where required), exactly like TableCell.Text.
+*@
+@namespace MixERP.Net.WebControls.Common
+@using Microsoft.AspNetCore.Components
+
+<table cellspacing="0" rules="@this.grid.GetRules()" border="@this.grid.GetBorder()" id="@this.grid.ID" class="@this.grid.GetTableCssClass()" style="@this.grid.GetTableStyle()" @attributes="this.AdditionalAttributes">
+    @if (this.grid.HeaderRow != null && this.grid.HeaderInTableHead)
+    {
+        <thead>
+            @RenderHeaderRow(this.grid.HeaderRow)
+        </thead>
+    }
+    <tbody>
+        @if (this.grid.HeaderRow != null && !this.grid.HeaderInTableHead)
+        {
+            @RenderHeaderRow(this.grid.HeaderRow)
+        }
+        @foreach (MixERPGridRow row in this.grid.Rows)
+        {
+            @RenderDataRow(row)
+        }
+        @if (this.grid.EmptyDataRow != null)
+        {
+            @RenderDataRow(this.grid.EmptyDataRow)
+        }
+    </tbody>
+</table>
+
+@code {
+    private RenderFragment RenderHeaderRow(MixERPGridRow row) => @<text>
+        @if (row.Visible)
+        {
+            <tr class="@row.CssClass">
+                @foreach (MixERPGridCell cell in row.Cells)
+                {
+                    <th scope="col" class="@cell.CssClass" colspan="@CellColumnSpan(cell)">@RenderCell(cell)</th>
+                }
+            </tr>
+        }
+    </text>;
+
+    private RenderFragment RenderDataRow(MixERPGridRow row) => @<text>
+        @if (row.Visible)
+        {
+            <tr class="@row.CssClass">
+                @foreach (MixERPGridCell cell in row.Cells)
+                {
+                    <td class="@cell.CssClass" colspan="@CellColumnSpan(cell)">@RenderCell(cell)</td>
+                }
+            </tr>
+        }
+    </text>;
+
+    private static RenderFragment RenderCell(MixERPGridCell cell) => builder =>
+    {
+        if (cell.Template != null)
+        {
+            builder.AddContent(0, cell.Template);
+        }
+        else
+        {
+            builder.AddMarkupContent(1, MixERPGrid.GetCellHtml(cell));
+        }
+    };
+}

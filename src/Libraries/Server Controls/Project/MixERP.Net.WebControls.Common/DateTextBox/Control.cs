@@ -1,4 +1,4 @@
-﻿/********************************************************************************
+/********************************************************************************
 Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
 
 This file is part of MixERP.
@@ -17,131 +17,271 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
+using System;
+using System.Globalization;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Components;
+using Microsoft.JSInterop;
 using MixERP.Net.ApplicationState;
+using MixERP.Net.Common;
 using MixERP.Net.Common.jQueryHelper;
 using MixERP.Net.Entities;
 using MixERP.Net.i18n.Resources;
 using MixERP.Net.WebControls.Common.Helpers;
-using System;
-using System.Globalization;
-using System.Web.UI;
-using System.Web.UI.WebControls;
 
 namespace MixERP.Net.WebControls.Common
 {
-    [ToolboxData("<{0}:DateTextBox runat=server></{0}:DateTextBox>")]
-    public sealed partial class DateTextBox : CompositeControl
+    /// <summary>
+    ///     Date input with a jQuery UI datepicker and required/minimum-date validation.
+    ///     Usage: <c>&lt;DateTextBox ID="PostedDateTextBox" Mode="FrequencyType.Today" OfficeId="@officeId" Catalog="@catalog" @bind-Text="postedDate" /&gt;</c>.
+    /// </summary>
+    [CLSCompliant(false)]
+    public sealed partial class DateTextBox : ComponentBase
     {
-        public CompareValidator compareValidator;
-        public CompareValidator maxDateCompareValidator;
-        public RequiredFieldValidator requiredValidator;
-        public TextBox textBox;
+        public DateValidator compareValidator;
+        public DateValidator maxDateCompareValidator;
+        public DateValidator requiredValidator;
 
-        protected override void CreateChildControls()
+        /// <summary>Reference to the rendered date input (formerly the TextBox child control).</summary>
+        public ElementReference textBox;
+
+        private string currentText;
+        private string incomingText;
+        private string lastIncomingText;
+        private bool hasIncomingText;
+        private bool parametersSetOnce;
+        private FrequencyType lastMode;
+        private int lastOfficeId;
+        private bool textInitializedFromDate;
+        private bool validated;
+
+        [Inject]
+        private ClientPageRegistry Registry { get; set; }
+
+        [Inject]
+        private IJSRuntime JS { get; set; }
+
+        /// <summary>True when every active validator accepts the current text.</summary>
+        public bool IsValid
         {
-            this.Controls.Clear();
+            get
+            {
+                bool requiredOk = !this.Required || this.requiredValidator == null || this.requiredValidator.IsValid;
+                bool compareOk = !this.EnableValidation || this.compareValidator == null || this.compareValidator.IsValid;
+                return requiredOk && compareOk;
+            }
+        }
 
-            this.textBox = new TextBox();
-            this.textBox.ID = this.ID;
-            this.textBox.CssClass = "date";
+        private string EffectiveCssClass
+        {
+            get
+            {
+                if (!this.Disabled)
+                {
+                    return this.CssClass;
+                }
 
+                return string.IsNullOrWhiteSpace(this.CssClass) ? "aspNetDisabled" : "aspNetDisabled " + this.CssClass;
+            }
+        }
+
+        private string EffectiveStyle
+        {
+            get { return string.IsNullOrWhiteSpace(this.Width) ? null : "width:" + this.Width + ";"; }
+        }
+
+        protected override void OnInitialized()
+        {
+            jQueryUI.AddjQueryUIDatePicker(this.Registry, this.ID, this.MinDate, this.MaxDate);
+        }
+
+        protected override void OnParametersSet()
+        {
+            bool textSuppliedByParent = false;
+
+            if (this.hasIncomingText)
+            {
+                if (!this.parametersSetOnce || !string.Equals(this.incomingText, this.lastIncomingText, StringComparison.Ordinal))
+                {
+                    this.currentText = this.incomingText;
+                    textSuppliedByParent = !string.IsNullOrEmpty(this.incomingText);
+                }
+
+                this.lastIncomingText = this.incomingText;
+                this.hasIncomingText = false;
+            }
+
+            this.CreateValidators();
+
+            // The original Mode/OfficeId setters called InitializeDate(); run it whenever either value is
+            // (re)assigned to a new value, but never on a plain re-render, which would overwrite user input.
+            bool dateParametersChanged = this.parametersSetOnce
+                ? this.mode != this.lastMode || this.officeId != this.lastOfficeId
+                : this.officeId != 0;
+
+            this.lastMode = this.mode;
+            this.lastOfficeId = this.officeId;
+            this.parametersSetOnce = true;
+
+            if (dateParametersChanged && !textSuppliedByParent)
+            {
+                this.InitializeDate();
+            }
+
+            if (this.validated)
+            {
+                this.EvaluateValidators();
+            }
+        }
+
+        protected override async Task OnParametersSetAsync()
+        {
+            if (this.textInitializedFromDate)
+            {
+                this.textInitializedFromDate = false;
+                await this.TextChanged.InvokeAsync(this.currentText).ConfigureAwait(true);
+            }
+        }
+
+        protected override async Task OnAfterRenderAsync(bool firstRender)
+        {
+            if (!firstRender)
+            {
+                return;
+            }
+
+            // Interactive rendering: the input now exists in the DOM, so execute the datepicker script once
+            // (static rendering emits it through the layout's RenderScripts()).
+            try
+            {
+                await this.Registry.FlushAsync(this.JS).ConfigureAwait(true);
+            }
+            catch (JSDisconnectedException)
+            {
+                // The circuit was closed before the script could run; there is no page to bind to.
+            }
+        }
+
+        /// <summary>
+        ///     Runs the validators (server-side equivalent of Page.Validate()) and re-renders their messages.
+        /// </summary>
+        public bool Validate()
+        {
+            this.validated = true;
+            this.EvaluateValidators();
+            this.StateHasChanged();
+            return this.IsValid;
+        }
+
+        /// <summary>
+        ///     Validates and, like SetFocusOnError, moves the focus to the input when it is invalid.
+        /// </summary>
+        public async Task<bool> ValidateAsync()
+        {
+            bool valid = this.Validate();
+
+            if (!valid)
+            {
+                await this.FocusOnErrorAsync().ConfigureAwait(true);
+            }
+
+            return valid;
+        }
+
+        private async Task OnTextChangedAsync(ChangeEventArgs e)
+        {
+            this.currentText = e == null || e.Value == null ? string.Empty : e.Value.ToString();
+
+            this.validated = true;
+            this.EvaluateValidators();
+
+            await this.TextChanged.InvokeAsync(this.currentText).ConfigureAwait(true);
+        }
+
+        private async Task FocusOnErrorAsync()
+        {
+            bool setFocus = (this.Required && this.requiredValidator != null && !this.requiredValidator.IsValid && this.requiredValidator.SetFocusOnError) ||
+                            (this.EnableValidation && this.compareValidator != null && !this.compareValidator.IsValid && this.compareValidator.SetFocusOnError);
+
+            if (!setFocus || this.textBox.Context == null)
+            {
+                return;
+            }
+
+            try
+            {
+                await this.textBox.FocusAsync().ConfigureAwait(true);
+            }
+            catch (JSDisconnectedException)
+            {
+                // The circuit is gone; there is nothing to focus.
+            }
+        }
+
+        private void EvaluateValidators()
+        {
+            if (this.Required && this.requiredValidator != null)
+            {
+                this.requiredValidator.Validate(this.currentText);
+            }
+
+            if (this.EnableValidation && this.compareValidator != null)
+            {
+                this.compareValidator.Validate(this.currentText);
+            }
+        }
+
+        private void CreateValidators()
+        {
             this.AddMinDateValidator();
             this.AddMaxDateValidator();
 
-            this.requiredValidator = new RequiredFieldValidator();
-            this.requiredValidator.Display = ValidatorDisplay.Static;
-
-            this.requiredValidator.ID = this.ID + "RequiredFieldValidator";
-            this.requiredValidator.ControlToValidate = this.ID;
-            this.requiredValidator.ErrorMessage = CommonResource.RequiredField;
-            this.requiredValidator.EnableClientScript = true;
-            this.requiredValidator.CssClass = this.ValidatorCssClass;
-            this.requiredValidator.SetFocusOnError = true;
-
-            this.Controls.Add(this.textBox);
-
-            if (this.Required)
+            this.requiredValidator = new DateValidator
             {
-                this.Controls.Add(this.requiredValidator);
-            }
-
-            if (this.EnableValidation)
-            {
-                this.Controls.Add(this.compareValidator);
-            }
-
-            jQueryUI.AddjQueryUIDatePicker(this.Page, this.textBox.ID, this.MinDate, this.MaxDate);
-
-            base.CreateChildControls();
+                Id = this.ID + "RequiredFieldValidator",
+                ControlToValidate = this.ID,
+                Operator = DateValidatorOperator.Required,
+                ErrorMessage = CommonResource.RequiredField,
+                CssClass = this.ValidatorCssClass,
+                SetFocusOnError = true
+            };
         }
 
-        protected override void RecreateChildControls()
+        private static string ValidatorStyle(DateValidator validator)
         {
-            this.EnsureChildControls();
-            base.RecreateChildControls();
-        }
-
-        protected override void Render(HtmlTextWriter w)
-        {
-            this.EnsureChildControls();
-            if (this.textBox != null)
-            {
-                this.textBox.RenderControl(w);
-            }
-
-
-            if (this.EnableValidation)
-            {
-                if (this.requiredValidator != null)
-                {
-                    this.requiredValidator.RenderControl(w);
-                }
-
-                if (this.compareValidator != null)
-                {
-                    this.compareValidator.RenderControl(w);
-                }
-            }
+            return validator.IsValid ? "visibility:hidden;" : "visibility:visible;";
         }
 
         private void AddMaxDateValidator()
         {
             if (this.MaxDate == null)
             {
+                this.maxDateCompareValidator = null;
                 return;
             }
 
-            this.maxDateCompareValidator = new CompareValidator();
-            this.maxDateCompareValidator.Display = ValidatorDisplay.Static;
-
-            this.maxDateCompareValidator.ID = this.ID + "MaxDateCompareValidator";
-            this.maxDateCompareValidator.ControlToValidate = this.ID;
-            this.maxDateCompareValidator.Type = ValidationDataType.Date;
-            this.maxDateCompareValidator.Operator = ValidationCompareOperator.LessThan;
-
-            this.maxDateCompareValidator.EnableClientScript = true;
-            this.maxDateCompareValidator.CssClass = this.ValidatorCssClass;
-            this.maxDateCompareValidator.SetFocusOnError = true;
-
-
-            this.maxDateCompareValidator.ValueToCompare = this.MaxDate.ToString();
-            this.maxDateCompareValidator.ErrorMessage = string.Format(CultureInfo.CurrentCulture, CommonResource.DateMustBeLessThan, this.MinDate);
+            this.maxDateCompareValidator = new DateValidator
+            {
+                Id = this.ID + "MaxDateCompareValidator",
+                ControlToValidate = this.ID,
+                Operator = DateValidatorOperator.LessThan,
+                CssClass = this.ValidatorCssClass,
+                SetFocusOnError = true,
+                ValueToCompare = this.MaxDate.ToString(),
+                ErrorMessage = string.Format(CultureInfo.CurrentCulture, CommonResource.DateMustBeLessThan, this.MinDate)
+            };
         }
 
         private void AddMinDateValidator()
         {
-            this.compareValidator = new CompareValidator();
-            this.compareValidator.Display = ValidatorDisplay.Static;
-
-            this.compareValidator.ID = this.ID + "CompareValidator";
-            this.compareValidator.ControlToValidate = this.ID;
-            this.compareValidator.Type = ValidationDataType.Date;
-            this.compareValidator.Operator = ValidationCompareOperator.GreaterThan;
-
-            this.compareValidator.EnableClientScript = true;
-            this.compareValidator.CssClass = this.ValidatorCssClass;
-            this.compareValidator.SetFocusOnError = true;
-
+            this.compareValidator = new DateValidator
+            {
+                Id = this.ID + "CompareValidator",
+                ControlToValidate = this.ID,
+                Operator = DateValidatorOperator.GreaterThan,
+                CssClass = this.ValidatorCssClass,
+                SetFocusOnError = true
+            };
 
             if (this.MinDate != null)
             {
@@ -194,11 +334,8 @@ namespace MixERP.Net.WebControls.Common
                     break;
             }
 
-
-            if (this.textBox != null)
-            {
-                this.textBox.Text = date.ToShortDateString();
-            }
+            this.currentText = date.ToShortDateString();
+            this.textInitializedFromDate = true;
         }
     }
 }
