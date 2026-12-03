@@ -17,35 +17,27 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
+using Microsoft.AspNetCore.Mvc.Rendering;
 using MixERP.Net.Common.Helpers;
 using MixERP.Net.i18n.Resources;
-using System.Web.UI.HtmlControls;
 
 namespace MixERP.Net.WebControls.StockTransactionFactory
 {
     public partial class StockTransactionForm
     {
-        private static void AddShippingAddressTextAreaField(HtmlGenericControl container)
+        private static void AddShippingAddressTextAreaField(TagBuilder container)
         {
-            using (HtmlGenericControl shippingAddressDiv = HtmlControlHelper.GetField())
-            {
-                shippingAddressDiv.ID = "ShippingAddressDiv";
+            TagBuilder shippingAddressDiv = HtmlControlHelper.GetField();
+            shippingAddressDiv.Attributes["id"] = "ShippingAddressDiv";
 
-                using (HtmlGenericControl label = HtmlControlHelper.GetLabel(Titles.ShippingAddress, "ShippingAddressTextArea"))
-                {
-                    shippingAddressDiv.Controls.Add(label);
-                }
+            TagBuilder label = HtmlControlHelper.GetLabel(Titles.ShippingAddress, "ShippingAddressTextArea");
+            shippingAddressDiv.InnerHtml.AppendHtml(label);
 
-                using (HtmlTextArea shippingAddressTextArea = new HtmlTextArea())
-                {
-                    shippingAddressTextArea.ID = "ShippingAddressTextArea";
-                    shippingAddressTextArea.Attributes.Add("readonly", "readonly");
+            TagBuilder shippingAddressTextArea = CreateTextArea("ShippingAddressTextArea");
+            shippingAddressTextArea.Attributes["readonly"] = "readonly";
+            shippingAddressDiv.InnerHtml.AppendHtml(shippingAddressTextArea);
 
-                    shippingAddressDiv.Controls.Add(shippingAddressTextArea);
-                }
-
-                container.Controls.Add(shippingAddressDiv);
-            }
+            container.InnerHtml.AppendHtml(shippingAddressDiv);
         }
     }
 }

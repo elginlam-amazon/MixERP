@@ -19,59 +19,127 @@ along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 
 using MixERP.Net.Common;
 using MixERP.Net.Common.Helpers;
+using MixERP.Net.Common.Models;
 using MixERP.Net.WebControls.Common;
 using System;
-using System.Web.UI.WebControls;
+using System.Collections.Generic;
 
 namespace MixERP.Net.WebControls.ScrudFactory
 {
     public partial class ScrudForm
     {
-        private MixERPGridView formGridView;
-        private Panel gridPanel;
-        private TextBox lastValueHiddenTextBox;
+        private const string LastValueHiddenId = "LastValueHidden";
 
-        private void AddGridView(Panel p)
+        /// <summary>
+        ///     The grid (formerly the MixERPGridView child control). It is bound by the MixERPGrid engine and rendered
+        ///     by ScrudForm.razor, so that the select column can carry its ItemStyle width (Common has no per-column
+        ///     style).
+        /// </summary>
+        private MixERPGrid formGridView;
+
+        /// <summary>The select TemplateField (HeaderText = "", ItemStyle.Width = 20).</summary>
+        private MixERPGridColumn formGridViewSelectColumn;
+
+        /// <summary>The style of the select column's data cells (TemplateField.ItemStyle.Width = 20).</summary>
+        private const string SelectColumnItemStyle = "width:20px;";
+
+        //The former formGridView Width and Attributes["style"].
+        private Unit formGridViewWidth;
+        private string formGridViewAttributeStyle;
+
+        //Render state of the former gridPanel Panel.
+        private bool gridPanelCreated;
+        private string gridPanelCssClass;
+        private Unit gridPanelWidth;
+
+        /// <summary>The style attribute of the grid panel (Panel.Attributes["style"]).</summary>
+        private string gridPanelAttributeStyle;
+
+        //The former lastValueHiddenTextBox TextBox: <input name="LastValueHidden" type="text" id="LastValueHidden" style="display:none;;">.
+        private bool lastValueHiddenCreated;
+        private string lastValueHiddenText;
+        private const string LastValueHiddenStyle = "display:none;;";
+
+        private void AddGridView()
         {
-            this.formGridView = new MixERPGridView();
-            this.formGridView.ID = "FormGridView";
-            this.formGridView.GridLines = GridLines.None;
+            this.formGridView = new MixERPGrid();
+            this.formGridView.ID = FormGridViewId;
+            this.formGridView.GridLines = MixERPGridLines.None;
+
             this.formGridView.CssClass = this.GetGridViewCssClass();
-            this.formGridView.RowStyle.CssClass = this.GetGridViewRowCssClass();
-            this.formGridView.AlternatingRowStyle.CssClass = this.GetGridViewAlternateRowCssClass();
+            this.formGridView.RowCssClass = this.GetGridViewRowCssClass();
+            this.formGridView.AlternatingRowCssClass = this.GetGridViewAlternateRowCssClass();
             this.formGridView.AutoGenerateColumns = true;
-            this.formGridView.RowDataBound += this.FormGridView_RowDataBound;
+            this.formGridView.RowDataBound = this.FormGridView_RowDataBound;
 
-            var selectField = new TemplateField();
-            selectField.HeaderText = String.Empty;
-            selectField.ItemStyle.Width = 20;
-            this.formGridView.Columns.Add(selectField);
+            this.formGridViewSelectColumn = new MixERPGridColumn();
+            this.formGridViewSelectColumn.HeaderText = String.Empty;
 
-            p.Controls.Add(this.formGridView);
+            this.formGridView.Columns = new List<MixERPGridColumn> { this.formGridViewSelectColumn };
         }
 
-        private void AddLastValueHiddenField(Panel p)
+        private void AddLastValueHiddenField()
         {
-            this.lastValueHiddenTextBox = new TextBox();
-            this.lastValueHiddenTextBox.ID = "LastValueHidden";
-            this.lastValueHiddenTextBox.Style.Add("display", "none;");
-            p.Controls.Add(this.lastValueHiddenTextBox);
+            this.lastValueHiddenCreated = true;
+            this.lastValueHiddenText = string.Empty;
         }
 
         private void CreateGridPanel()
         {
-            this.gridPanel = new Panel();
-            this.gridPanel.ID = "GridPanel";
-            this.gridPanel.CssClass = this.GetGridPanelCssClass();
-            this.gridPanel.Width = this.GetGridPanelWidth();
+            this.gridPanelCreated = true;
+            this.gridPanelCssClass = this.GetGridPanelCssClass();
+            this.gridPanelWidth = this.GetGridPanelWidth();
+            this.gridPanelAttributeStyle = null;
 
             if (!string.IsNullOrWhiteSpace(this.GetGridPanelStyle()))
             {
-                this.gridPanel.Attributes.Add("style", this.GetGridPanelStyle());
+                this.gridPanelAttributeStyle = this.GetGridPanelStyle();
             }
 
-            this.AddGridView(this.gridPanel);
-            this.AddLastValueHiddenField(this.gridPanel);
+            this.AddGridView();
+            this.AddLastValueHiddenField();
+        }
+
+        /// <summary>
+        ///     The rendered style of the grid panel. Like WebControl rendering, the style attribute comes first and the
+        ///     Width (ControlStyle) is appended.
+        /// </summary>
+        private string GetGridPanelRenderStyle()
+        {
+            return ComposeStyle(this.gridPanelAttributeStyle, this.gridPanelWidth);
+        }
+
+        /// <summary>
+        ///     The rendered style of the grid table: the "white-space: nowrap;" attribute style, the Width, then the
+        ///     table style of the grid (border-collapse).
+        /// </summary>
+        private string GetFormGridViewRenderStyle()
+        {
+            string style = ComposeStyle(this.formGridViewAttributeStyle, this.formGridViewWidth);
+
+            if (this.formGridView != null)
+            {
+                style += this.formGridView.GetTableStyle();
+            }
+
+            return style;
+        }
+
+        private static string ComposeStyle(string attributeStyle, Unit width)
+        {
+            string style = attributeStyle ?? string.Empty;
+
+            if (!width.IsEmpty)
+            {
+                if (style.Length > 0 && !style.EndsWith(";", StringComparison.Ordinal))
+                {
+                    style += ";";
+                }
+
+                style += "width:" + width + ";";
+            }
+
+            return style;
         }
 
         private string GetGridPanelStyle()
@@ -79,7 +147,6 @@ namespace MixERP.Net.WebControls.ScrudFactory
             if (this.GridPanelWidth.Value.Equals(0))
             {
                 string style = Conversion.TryCastString(DbConfig.GetScrudParameter(this.Catalog, "GridPanelStyle"));
-
                 return style;
             }
 
@@ -91,7 +158,6 @@ namespace MixERP.Net.WebControls.ScrudFactory
             if (this.GridPanelWidth.Value.Equals(0))
             {
                 Unit width = Conversion.TryCastUnit(DbConfig.GetScrudParameter(this.Catalog, "GridPanelDefaultWidth"));
-
                 return width;
             }
 

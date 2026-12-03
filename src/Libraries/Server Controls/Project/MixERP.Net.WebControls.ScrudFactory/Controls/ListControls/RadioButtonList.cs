@@ -19,57 +19,56 @@ along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 
 using MixERP.Net.i18n.Resources;
 using MixERP.Net.WebControls.ScrudFactory.Helpers;
-using System.Web.UI;
-using System.Web.UI.HtmlControls;
-using System.Web.UI.WebControls;
+using System.Collections.Generic;
 
 namespace MixERP.Net.WebControls.ScrudFactory.Controls.ListControls
 {
     internal static class ScrudRadioButtonList
     {
-        internal static void AddRadioButtonList(HtmlTable htmlTable, string resourceClassName, string columnName, bool isNullable, string keys, string values, string selectedValue, string errorCssClass, bool disabled)
+        internal static void AddRadioButtonList(IList<ScrudFormRow> rows, string resourceClassName, string columnName, bool isNullable, string keys, string values, string selectedValue, string errorCssClass, bool disabled)
         {
-            if (htmlTable == null)
+            if (rows == null)
             {
                 return;
             }
 
-            using (RadioButtonList radioButtonList = GetRadioButtonList(columnName + "_radiobuttonlist", keys, values, selectedValue))
+            ScrudFieldControl radioButtonList = GetRadioButtonList(columnName + "_radiobuttonlist", keys, values, selectedValue);
+            radioButtonList.ColumnName = columnName;
+
+            string label = ScrudLocalizationHelper.GetResourceString(resourceClassName, columnName);
+
+            //Enabled = !disabled
+            radioButtonList.Disabled = disabled;
+
+            if (!isNullable)
             {
-                string label = ScrudLocalizationHelper.GetResourceString(resourceClassName, columnName);
-
-                radioButtonList.Enabled = !disabled;
-
-                if (!isNullable)
-                {
-                    using (RequiredFieldValidator required = ScrudFactoryHelper.GetRequiredFieldValidator(radioButtonList, errorCssClass))
-                    {
-                        ScrudFactoryHelper.AddRow(htmlTable, label + Titles.RequiredFieldIndicator, radioButtonList, required);
-                        return;
-                    }
-                }
-
-                ScrudFactoryHelper.AddRow(htmlTable, label, radioButtonList);
+                ScrudValidator required = ScrudFactoryHelper.GetRequiredFieldValidator(radioButtonList, errorCssClass);
+                ScrudFactoryHelper.AddRow(rows, label + Titles.RequiredFieldIndicator, radioButtonList, required);
+                return;
             }
+
+            ScrudFactoryHelper.AddRow(rows, label, radioButtonList);
         }
 
-        private static RadioButtonList GetRadioButtonList(string id, string keys, string values, string selectedValues)
+        /// <summary>
+        ///     A static-id RadioButtonList with RepeatDirection.Horizontal: rendered by ScrudFieldTable as
+        ///     <c>&lt;table id&gt;&lt;tr&gt;&lt;td&gt;&lt;input id="{id}_{i}" type="radio" name="{id}" value&gt;&lt;label for="{id}_{i}"&gt;text&lt;/label&gt;&lt;/td&gt;...</c>.
+        /// </summary>
+        private static ScrudFieldControl GetRadioButtonList(string id, string keys, string values, string selectedValues)
         {
             if (string.IsNullOrWhiteSpace(id))
             {
                 return null;
             }
 
-            using (RadioButtonList list = new RadioButtonList())
+            ScrudFieldControl list = new ScrudFieldControl(ScrudFieldKind.RadioButtonList)
             {
-                list.ID = id;
-                list.ClientIDMode = ClientIDMode.Static;
-                list.RepeatDirection = RepeatDirection.Horizontal;
+                Id = id
+            };
 
-                Helper.AddListItems(list, keys, values, selectedValues);
-                
-                return list;
-            }
+            Helper.AddListItems(list.Items, keys, values, selectedValues, false);
+
+            return list;
         }
     }
 }

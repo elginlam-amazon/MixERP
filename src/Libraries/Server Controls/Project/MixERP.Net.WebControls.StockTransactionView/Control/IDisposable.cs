@@ -16,31 +16,75 @@ GNU General Public License for more details.
 You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
-
+﻿
+using System;
+using System.Collections.Generic;
 using MixERP.Net.WebControls.Common;
-using System.Web.UI.HtmlControls;
-using System.Web.UI.WebControls;
+using MixERP.Net.WebControls.StockTransactionViewFactory.Helpers;
 
 namespace MixERP.Net.WebControls.StockTransactionViewFactory
 {
-    public partial class StockTransactionView
+    /// <summary>
+    ///     Component state that replaces the former child-control fields. The filter inputs, date text boxes,
+    ///     error label and hidden field keep their state in the partial file of the element they belong to.
+    /// </summary>
+    public partial class StockTransactionView : IDisposable
     {
-        private DateTextBox dateFromDateTextBox;
-        private DateTextBox dateToDateTextBox;
-        private HtmlGenericControl errorLabel;
-        private Button mergeToDeliveryButton; //MergeToDeliveryButton_Click
-        private Button mergeToGRNButton; //MergeToGRNButton_Click
-        private Button mergeToOrderButton; //MergeToOrderButton_Click
-        private HtmlInputText officeInputText;
-        private HtmlInputText partyInputText;
-        private PlaceHolder placeHolder;
-        private HtmlInputText priceTypeInputText;
+        private readonly Dictionary<int, GridViewColumnHelper.StockTransactionViewActionTemplate> actionTemplates =
+            new Dictionary<int, GridViewColumnHelper.StockTransactionViewActionTemplate>();
+
+        private readonly Dictionary<int, GridViewColumnHelper.StockTransactionViewSelectTemplate> selectTemplates =
+            new Dictionary<int, GridViewColumnHelper.StockTransactionViewSelectTemplate>();
+
+        private bool disposed;
+        private IList<MixERPGridColumn> gridColumns;
+        private object gridDataSource;
+        private int gridLoadCounter;
         private MixERPGridView productViewGridView;
-        private HtmlInputText referenceNumberInputText;
-        private Button returnButton; //ReturnButton_Click
-        private HiddenField selectedValuesHidden;
-        private HtmlButton showButton; //ShowButton_Click
-        private HtmlInputText statementReferenceInputText;
-        private HtmlInputText userInputText;
+
+        public void Dispose()
+        {
+            if (!this.disposed)
+            {
+                this.Dispose(true);
+            }
+        }
+
+        private void Dispose(bool disposing)
+        {
+            if (!disposing)
+            {
+                return;
+            }
+
+            // The WebForms child controls (grid, row templates, inputs) are now component state.
+            this.ReleaseRowTemplates();
+
+            if (this.gridColumns != null)
+            {
+                this.gridColumns.Clear();
+                this.gridColumns = null;
+            }
+
+            this.gridDataSource = null;
+            this.productViewGridView = null;
+            this.disposed = true;
+        }
+
+        private void ReleaseRowTemplates()
+        {
+            foreach (GridViewColumnHelper.StockTransactionViewActionTemplate template in this.actionTemplates.Values)
+            {
+                template.Dispose();
+            }
+
+            foreach (GridViewColumnHelper.StockTransactionViewSelectTemplate template in this.selectTemplates.Values)
+            {
+                template.Dispose();
+            }
+
+            this.actionTemplates.Clear();
+            this.selectTemplates.Clear();
+        }
     }
 }

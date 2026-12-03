@@ -66,7 +66,7 @@ namespace MixERP.Net.Core.Modules.Sales.Data.Transactions
                 command.Parameters.AddWithValue("@OfficeId", officeId);
                 command.Parameters.AddWithValue("@UserId", userId);
                 command.Parameters.AddWithValue("@LoginId", loginId);
-                command.Parameters.AddWithValue("@ValueDate", valueDate);
+                command.Parameters.Add(new NpgsqlParameter("@ValueDate", NpgsqlTypes.NpgsqlDbType.Date) { Value = valueDate });
                 command.Parameters.AddWithValue("@CostCenterId", costCenterId);
                 command.Parameters.AddWithValue("@ReferenceNumber", referenceNumber);
                 command.Parameters.AddWithValue("@StatementReference", statementReference);

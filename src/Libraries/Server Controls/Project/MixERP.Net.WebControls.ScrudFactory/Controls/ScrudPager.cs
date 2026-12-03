@@ -19,12 +19,40 @@ along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 
 using MixERP.Net.i18n.Resources;
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Threading;
-using System.Web.UI.HtmlControls;
 
 namespace MixERP.Net.WebControls.ScrudFactory.Controls
 {
+    /// <summary>A pager anchor (formerly an HtmlAnchor).</summary>
+    internal sealed class ScrudPagerAnchor
+    {
+        /// <summary>The href attribute; null renders no href (an icon anchor of page 0).</summary>
+        public string Href { get; set; }
+
+        public string CssClass { get; set; }
+        public string Title { get; set; }
+
+        /// <summary>The class of the inner &lt;i&gt; icon; null when the anchor has no icon element.</summary>
+        public string IconCssClass { get; set; }
+
+        /// <summary>The text of the anchor (HtmlAnchor.InnerText, HTML-encoded on render); null when it holds the icon.</summary>
+        public string InnerText { get; set; }
+    }
+
+    /// <summary>The pager (formerly the HtmlGenericControl div returned by GetPager).</summary>
+    internal sealed class ScrudPagerModel
+    {
+        public ScrudPagerModel()
+        {
+            this.Anchors = new List<ScrudPagerAnchor>();
+        }
+
+        public string CssClass { get; set; }
+        public IList<ScrudPagerAnchor> Anchors { get; private set; }
+    }
+
     internal class ScrudPager
     {
         private int TotalPages;
@@ -38,7 +66,7 @@ namespace MixERP.Net.WebControls.ScrudFactory.Controls
         internal string QueryString { get; set; }
         public int BlockCount { get; set; }
 
-        internal HtmlGenericControl GetPager()
+        internal ScrudPagerModel GetPager()
         {
             if (this.PageSize.Equals(0))
             {
@@ -55,69 +83,66 @@ namespace MixERP.Net.WebControls.ScrudFactory.Controls
                 end = this.TotalPages;
             }
 
+            ScrudPagerModel paginationMenu = new ScrudPagerModel();
+            paginationMenu.CssClass = this.CssClass;
 
-            using (HtmlGenericControl paginationMenu = new HtmlGenericControl("div"))
+            paginationMenu.Anchors.Add(this.FirstItem());
+            paginationMenu.Anchors.Add(this.PreviousItem());
+
+            paginationMenu.Anchors.Add(this.GetAnchor(1));
+
+            //The previous page block
+            string title;
+
+            if (start - this.BlockCount > 0)
             {
-                paginationMenu.Attributes.Add("class", this.CssClass);
+                ScrudPagerAnchor anchor = this.GetIconAnchor("icon item", "", start - 1);
+                title = string.Format(Thread.CurrentThread.CurrentCulture, Titles.PageN, start - 1);
+                anchor.Title = title;
 
-                paginationMenu.Controls.Add(this.FirstItem());
-                paginationMenu.Controls.Add(this.PreviousItem());
-                paginationMenu.Controls.Add(this.GetAnchor(1));
-
-
-                //The previous page block
-                string title;
-                if (start - this.BlockCount > 0)
-                {
-                    using (HtmlAnchor anchor = this.GetIconAnchor("icon item", "", start - 1))
-                    {
-                        title = string.Format(Thread.CurrentThread.CurrentCulture, Titles.PageN, start - 1);
-                        anchor.Attributes.Add("title", title);
-
-                        anchor.InnerText = "...";
-                        paginationMenu.Controls.Add(anchor);
-                    }
-                }
-
-                //Paged items
-                for (int i = start; i <= end; i++)
-                {
-                    //Do not create the first and last page
-                    //because we will create them explicitly
-                    //which will be followed/led 
-                    //by next/previous page blocks
-                    if (i.Equals(1) || i.Equals(this.TotalPages))
-                    {
-                        continue;
-                    }
-
-                    paginationMenu.Controls.Add(this.GetAnchor(i));
-                }
-
-
-                //The next page block
-                if (start + this.BlockCount < this.TotalPages)
-                {
-                    using (HtmlAnchor anchor = this.GetIconAnchor("icon item", "", end + 1))
-                    {
-                        title = string.Format(Thread.CurrentThread.CurrentCulture, Titles.PageN, end + 1);
-                        anchor.Attributes.Add("title", title);
-
-                        anchor.InnerText = "...";
-                        paginationMenu.Controls.Add(anchor);
-                    }
-                }
-
-                paginationMenu.Controls.Add(this.GetAnchor(this.TotalPages));
-                paginationMenu.Controls.Add(this.NextItem());
-                paginationMenu.Controls.Add(this.LastItem());
-
-
-                return paginationMenu;
+                //HtmlAnchor.InnerText replaced the icon child control.
+                anchor.IconCssClass = null;
+                anchor.InnerText = "...";
+                paginationMenu.Anchors.Add(anchor);
             }
+
+            //Paged items
+            for (int i = start; i <= end; i++)
+            {
+                //Do not create the first and last page
+                //because we will create them explicitly
+                //which will be followed/led 
+                //by next/previous page blocks
+                if (i.Equals(1) || i.Equals(this.TotalPages))
+                {
+                    continue;
+                }
+
+                paginationMenu.Anchors.Add(this.GetAnchor(i));
+            }
+
+            //The next page block
+            if (start + this.BlockCount < this.TotalPages)
+            {
+                ScrudPagerAnchor anchor = this.GetIconAnchor("icon item", "", end + 1);
+                title = string.Format(Thread.CurrentThread.CurrentCulture, Titles.PageN, end + 1);
+                anchor.Title = title;
+
+                //HtmlAnchor.InnerText replaced the icon child control.
+                anchor.IconCssClass = null;
+                anchor.InnerText = "...";
+                paginationMenu.Anchors.Add(anchor);
+            }
+
+            paginationMenu.Anchors.Add(this.GetAnchor(this.TotalPages));
+
+            paginationMenu.Anchors.Add(this.NextItem());
+            paginationMenu.Anchors.Add(this.LastItem());
+
+            return paginationMenu;
         }
 
-        private HtmlAnchor FirstItem()
+        private ScrudPagerAnchor FirstItem()
         {
             int page = 0;
 
@@ -126,29 +151,26 @@ namespace MixERP.Net.WebControls.ScrudFactory.Controls
                 page = 1;
             }
 
-            using (HtmlAnchor anchor = this.GetIconAnchor("icon item", "chevron circle left icon", page))
-            {
-                anchor.Attributes.Add("title", Titles.FirstPage);
-                return anchor;
-            }
+            ScrudPagerAnchor anchor = this.GetIconAnchor("icon item", "chevron circle left icon", page);
+            anchor.Title = Titles.FirstPage;
+            return anchor;
         }
 
-        private HtmlAnchor PreviousItem()
+        private ScrudPagerAnchor PreviousItem()
         {
             int page = 0;
+
             if (this.CurrentPage > 1)
             {
                 page = this.CurrentPage - 1;
             }
 
-            using (HtmlAnchor anchor = this.GetIconAnchor("icon item", "arrow circle left icon", page))
-            {
-                anchor.Attributes.Add("title", Titles.PreviousPage);
-                return anchor;
-            }
+            ScrudPagerAnchor anchor = this.GetIconAnchor("icon item", "arrow circle left icon", page);
+            anchor.Title = Titles.PreviousPage;
+            return anchor;
         }
 
-        private HtmlAnchor NextItem()
+        private ScrudPagerAnchor NextItem()
         {
             int page = 0;
 
@@ -157,14 +179,12 @@ namespace MixERP.Net.WebControls.ScrudFactory.Controls
                 page = this.CurrentPage + 1;
             }
 
-            using (HtmlAnchor anchor = this.GetIconAnchor("icon item", "arrow circle right icon", page))
-            {
-                anchor.Attributes.Add("title", Titles.NextPage);
-                return anchor;
-            }
+            ScrudPagerAnchor anchor = this.GetIconAnchor("icon item", "arrow circle right icon", page);
+            anchor.Title = Titles.NextPage;
+            return anchor;
         }
 
-        private HtmlAnchor LastItem()
+        private ScrudPagerAnchor LastItem()
         {
             int page = 0;
 
@@ -173,80 +193,69 @@ namespace MixERP.Net.WebControls.ScrudFactory.Controls
                 page = this.TotalPages;
             }
 
-            using (HtmlAnchor anchor = this.GetIconAnchor("icon item", "chevron circle right icon", page))
-            {
-                anchor.Attributes.Add("title", Titles.LastPage);
-                return anchor;
-            }
+            ScrudPagerAnchor anchor = this.GetIconAnchor("icon item", "chevron circle right icon", page);
+            anchor.Title = Titles.LastPage;
+            return anchor;
         }
 
-        private HtmlAnchor GetAnchor(int pageNumber)
+        private ScrudPagerAnchor GetAnchor(int pageNumber)
         {
-            using (HtmlAnchor anchor = new HtmlAnchor())
+            ScrudPagerAnchor anchor = new ScrudPagerAnchor();
+
+            if (pageNumber.Equals(this.CurrentPage))
             {
-                if (pageNumber.Equals(this.CurrentPage))
-                {
-                    anchor.Attributes.Add("class", "active item");
-                }
-                else
-                {
-                    anchor.Attributes.Add("class", "item");
-                }
-
-                anchor.InnerText = pageNumber.ToString(Thread.CurrentThread.CurrentCulture);
-
-                if (this.QueryString == "modal=1&CallBackFunctionName=processCallBackActions&AssociatedControlId=PartyIdHidden")
-                {
-                    anchor.HRef = string.Format(CultureInfo.InvariantCulture, "{0}?page={1}&modal=1&CallBackFunctionName=processCallBackActions&AssociatedControlId=PartyIdHidden", this.CurrentPageUrl, pageNumber);
-                }
-                else if (this.QueryString == (string.Format(CultureInfo.InvariantCulture, "page={0}&modal=1&CallBackFunctionName=processCallBackActions&AssociatedControlId=PartyIdHidden", this.CurrentPage)))
-                {
-                    anchor.HRef = string.Format(CultureInfo.InvariantCulture, "{0}?page={1}&modal=1&CallBackFunctionName=processCallBackActions&AssociatedControlId=PartyIdHidden", this.CurrentPageUrl, pageNumber);
-                }
-                else
-                {
-                    anchor.HRef = string.Format(CultureInfo.InvariantCulture, "{0}?page={1}", this.CurrentPageUrl, pageNumber);
-                }
-
-
-                string title = string.Format(Thread.CurrentThread.CurrentCulture, Titles.PageN, pageNumber);
-                anchor.Attributes.Add("title", title);
-
-                return anchor;
+                anchor.CssClass = "active item";
             }
+            else
+            {
+                anchor.CssClass = "item";
+            }
+
+            anchor.InnerText = pageNumber.ToString(Thread.CurrentThread.CurrentCulture);
+
+            if (this.QueryString == "modal=1&CallBackFunctionName=processCallBackActions&AssociatedControlId=PartyIdHidden")
+            {
+                anchor.Href = string.Format(CultureInfo.InvariantCulture, "{0}?page={1}&modal=1&CallBackFunctionName=processCallBackActions&AssociatedControlId=PartyIdHidden", this.CurrentPageUrl, pageNumber);
+            }
+            else if (this.QueryString == (string.Format(CultureInfo.InvariantCulture, "page={0}&modal=1&CallBackFunctionName=processCallBackActions&AssociatedControlId=PartyIdHidden", this.CurrentPage)))
+            {
+                anchor.Href = string.Format(CultureInfo.InvariantCulture, "{0}?page={1}&modal=1&CallBackFunctionName=processCallBackActions&AssociatedControlId=PartyIdHidden", this.CurrentPageUrl, pageNumber);
+            }
+            else
+            {
+                anchor.Href = string.Format(CultureInfo.InvariantCulture, "{0}?page={1}", this.CurrentPageUrl, pageNumber);
+            }
+
+            string title = string.Format(Thread.CurrentThread.CurrentCulture, Titles.PageN, pageNumber);
+            anchor.Title = title;
+
+            return anchor;
         }
 
-        private HtmlAnchor GetIconAnchor(string cssClass, string iconCssClass, int pageNumber)
+        private ScrudPagerAnchor GetIconAnchor(string cssClass, string iconCssClass, int pageNumber)
         {
-            using (HtmlAnchor anchor = new HtmlAnchor())
+            ScrudPagerAnchor anchor = new ScrudPagerAnchor();
+            anchor.CssClass = cssClass;
+            anchor.IconCssClass = iconCssClass;
+
+            if (this.QueryString == "modal=1&CallBackFunctionName=processCallBackActions&AssociatedControlId=PartyIdHidden")
             {
-                anchor.Attributes.Add("class", cssClass);
-
-                using (HtmlGenericControl icon = new HtmlGenericControl("i"))
-                {
-                    icon.Attributes.Add("class", iconCssClass);
-                    anchor.Controls.Add(icon);
-                }
-
-                if (this.QueryString == "modal=1&CallBackFunctionName=processCallBackActions&AssociatedControlId=PartyIdHidden")
-                {
-                    anchor.HRef = string.Format(CultureInfo.InvariantCulture, "{0}?page={1}&modal=1&CallBackFunctionName=processCallBackActions&AssociatedControlId=PartyIdHidden", this.CurrentPageUrl, pageNumber);
-                    return anchor;
-                }
-                
-                if (this.QueryString == (string.Format(CultureInfo.InvariantCulture, "page={0}&modal=1&CallBackFunctionName=processCallBackActions&AssociatedControlId=PartyIdHidden", this.CurrentPage)))
-                {
-                    anchor.HRef = string.Format(CultureInfo.InvariantCulture, "{0}?page={1}&modal=1&CallBackFunctionName=processCallBackActions&AssociatedControlId=PartyIdHidden", this.CurrentPageUrl, pageNumber);
-                    return anchor;
-                }
-
-                if (pageNumber > 0)
-                {
-                    anchor.HRef = string.Format(CultureInfo.InvariantCulture, "{0}?page={1}", this.CurrentPageUrl, pageNumber);
-                }
-
+                anchor.Href = string.Format(CultureInfo.InvariantCulture, "{0}?page={1}&modal=1&CallBackFunctionName=processCallBackActions&AssociatedControlId=PartyIdHidden", this.CurrentPageUrl, pageNumber);
                 return anchor;
             }
+
+            if (this.QueryString == (string.Format(CultureInfo.InvariantCulture, "page={0}&modal=1&CallBackFunctionName=processCallBackActions&AssociatedControlId=PartyIdHidden", this.CurrentPage)))
+            {
+                anchor.Href = string.Format(CultureInfo.InvariantCulture, "{0}?page={1}&modal=1&CallBackFunctionName=processCallBackActions&AssociatedControlId=PartyIdHidden", this.CurrentPageUrl, pageNumber);
+                return anchor;
+            }
+
+            if (pageNumber > 0)
+            {
+                anchor.Href = string.Format(CultureInfo.InvariantCulture, "{0}?page={1}", this.CurrentPageUrl, pageNumber);
+            }
+
+            return anchor;
         }
     }
 }

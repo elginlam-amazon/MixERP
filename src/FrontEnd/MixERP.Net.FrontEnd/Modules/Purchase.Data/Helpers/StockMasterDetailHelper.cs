@@ -36,13 +36,13 @@ namespace MixERP.Net.Core.Modules.Sales.Data
                 for (int i = 0; i < details.Count; i++)
                 {
                     collection.Add(new NpgsqlParameter("@StoreId" + i, details[i].StoreId));
-                    collection.Add(new NpgsqlParameter("@ItemCode" + i, details[i].ItemCode));
+                    collection.Add(new NpgsqlParameter("@ItemCode" + i, (object)details[i].ItemCode ?? DBNull.Value));
                     collection.Add(new NpgsqlParameter("@Quantity" + i, details[i].Quantity));
-                    collection.Add(new NpgsqlParameter("@UnitName" + i, details[i].UnitName));
+                    collection.Add(new NpgsqlParameter("@UnitName" + i, (object)details[i].UnitName ?? DBNull.Value));
                     collection.Add(new NpgsqlParameter("@Price" + i, details[i].Price));
                     collection.Add(new NpgsqlParameter("@Discount" + i, details[i].Discount));
                     collection.Add(new NpgsqlParameter("@ShippingCharge" + i, details[i].ShippingCharge));
-                    collection.Add(new NpgsqlParameter("@TaxForm" + i, details[i].TaxForm));
+                    collection.Add(new NpgsqlParameter("@TaxForm" + i, (object)details[i].TaxForm ?? DBNull.Value));
                     collection.Add(new NpgsqlParameter("@Tax" + i, details[i].Tax));
                 }
             }

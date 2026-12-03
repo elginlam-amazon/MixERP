@@ -268,7 +268,8 @@ namespace MixERP.Net.WebControls.ScrudFactory
                 pageSize = Conversion.TryCastInteger(DbConfig.GetScrudParameter(this.Catalog, "PageSize"));
             }
 
-            bool showAll = (Conversion.TryCastString(this.Page.Request.QueryString["show"]).Equals("all"));
+            //Formerly Page.Request.QueryString["show"]: read case-insensitively from the current location.
+            bool showAll = (Conversion.TryCastString(this.GetQueryStringValue("show")).Equals("all"));
             
             if (showAll)
             {

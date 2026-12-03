@@ -17,51 +17,50 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
+using Microsoft.AspNetCore.Mvc.Rendering;
 using MixERP.Net.Common.Helpers;
-using System.Web.UI.HtmlControls;
-using System.Web.UI.WebControls;
 
 namespace MixERP.Net.WebControls.StockTransactionFactory.Helpers
 {
+    /// <summary>
+    ///     Table cell builders. The former HtmlTableCell/TableHeaderCell/TableRow controls are now
+    ///     <see cref="TagBuilder" />s rendered into the component markup.
+    /// </summary>
     internal static class TableHelper
     {
-        internal static HtmlTableCell GetFieldCell()
+        internal static TagBuilder GetFieldCell()
         {
-            using (HtmlTableCell cell = new HtmlTableCell())
-            {
-                cell.Attributes.Add("class", "ui field");
-                return cell;
-            }
+            TagBuilder cell = new TagBuilder("td");
+            cell.Attributes["class"] = "ui field";
+            return cell;
         }
 
-        internal static void AddCell(HtmlTableRow row, string text)
+        /// <summary>
+        ///     Adds a cell whose content is raw HTML (the former HtmlTableCell.InnerHtml).
+        /// </summary>
+        internal static void AddCell(TagBuilder row, string text)
         {
-            using (HtmlTableCell cell = new HtmlTableCell())
-            {
-                cell.InnerHtml = text;
-
-                row.Cells.Add(cell);
-            }
+            TagBuilder cell = new TagBuilder("td");
+            cell.InnerHtml.AppendHtml(text ?? string.Empty);
+            row.InnerHtml.AppendHtml(cell);
         }
 
-        internal static void CreateHeaderCell(TableRow row, string text, string targetControlId)
+        internal static void CreateHeaderCell(TagBuilder row, string text, string targetControlId)
         {
-            using (TableHeaderCell cell = new TableHeaderCell())
-            {
-                if (targetControlId != null)
-                {
-                    using (HtmlGenericControl label = HtmlControlHelper.GetLabel(text, targetControlId))
-                    {
-                        cell.Controls.Add(label);
-                    }
-                }
-                else
-                {
-                    cell.Text = text;
-                }
+            TagBuilder cell = new TagBuilder("th");
 
-                row.Cells.Add(cell);
+            if (targetControlId != null)
+            {
+                TagBuilder label = HtmlControlHelper.GetLabel(text, targetControlId);
+                cell.InnerHtml.AppendHtml(label);
             }
+            else
+            {
+                // TableCell.Text was written without encoding.
+                cell.InnerHtml.AppendHtml(text ?? string.Empty);
+            }
+
+            row.InnerHtml.AppendHtml(cell);
         }
     }
 }

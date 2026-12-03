@@ -17,81 +17,114 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
+using MixERP.Net.Common;
 using MixERP.Net.Common.Helpers;
 using MixERP.Net.WebControls.ScrudFactory.Controls;
-using System;
+using System.Collections.Generic;
 using System.Globalization;
-using System.Web.UI;
-using System.Web.UI.WebControls;
 
 namespace MixERP.Net.WebControls.ScrudFactory
 {
     public partial class ScrudForm
     {
         private CommandPanel bottomCommandPanel;
-        private Label messageLabel;
-        private HiddenField officeCodeHidden;
+        private ScrudCommandPanelModel bottomCommandPanelModel;
         private CommandPanel topCommandPanel;
-        private UpdatePanel updatePanel;
-        private HiddenField userIdHidden;
+        private ScrudCommandPanelModel topCommandPanelModel;
 
-        protected override void OnPreRender(EventArgs e)
-        {
-            this.AddScriptManager();
-            base.OnPreRender(e);
-        }
+        //Render state of the former messageLabel Label (see FormFactory/Alert.cs).
+        private bool messageLabelCreated;
+        private string messageLabelCssClass;
+        private string messageLabelId;
+        private string messageLabelStyle;
+        private string messageLabelText;
 
+        //The former officeCodeHidden / userIdHidden HiddenFields.
+        private string officeCodeHiddenValue;
+        private string userIdHiddenValue;
+
+        //The former ScrudUpdatePanel UpdatePanel.
+        private bool updatePanelCreated;
+
+        /// <summary>
+        ///     The version of the ScrudUpdatePanel region. ScrudForm.razor keys the region with it, so incrementing it
+        ///     after a server event replaces the whole region content, exactly like the UpdatePanel partial update.
+        ///     OnAfterRenderAsync then calls scrudInitialize() (formerly the ASP.NET AJAX end-request hook).
+        /// </summary>
+        private int updatePanelVersion;
+
+        /// <summary>The ids of the controls that refreshed the update panel asynchronously (see AddScriptManager).</summary>
+        private readonly List<string> asyncPostBackControls = new List<string>();
+
+        /// <summary>
+        ///     Formerly OnPreRender → AddScriptManager → ScriptManager.RegisterAsyncPostBackControl(...) for the save
+        ///     button (registered twice in the original) and the top/bottom edit and delete buttons. Blazor interactive
+        ///     events never reload the page, so there is nothing to register with a script manager. The list records the
+        ///     same six asynchronous triggers; each of their handlers (and the Use/Cancel buttons, which were
+        ///     ChildrenAsTriggers of the update panel) ends with <see cref="RefreshUpdatePanel" />, the partial update.
+        /// </summary>
         private void AddScriptManager()
         {
-            ScriptManager scriptManager = ScriptManager.GetCurrent(this.Page);
-            if (scriptManager != null)
+            this.asyncPostBackControls.Clear();
+
+            this.asyncPostBackControls.Add(SaveButtonId);
+            this.asyncPostBackControls.Add(SaveButtonId);
+
+            if (this.topCommandPanel != null && this.topCommandPanel.EditButton != null)
             {
-                scriptManager.RegisterAsyncPostBackControl(this.saveButton);
-                scriptManager.RegisterAsyncPostBackControl(this.saveButton);
-                scriptManager.RegisterAsyncPostBackControl(this.topCommandPanel.EditButton);
-                scriptManager.RegisterAsyncPostBackControl(this.bottomCommandPanel.EditButton);
-                scriptManager.RegisterAsyncPostBackControl(this.topCommandPanel.DeleteButton);
-                scriptManager.RegisterAsyncPostBackControl(this.bottomCommandPanel.DeleteButton);
+                this.asyncPostBackControls.Add(this.topCommandPanel.EditButton.Id);
+            }
+
+            if (this.bottomCommandPanel != null && this.bottomCommandPanel.EditButton != null)
+            {
+                this.asyncPostBackControls.Add(this.bottomCommandPanel.EditButton.Id);
+            }
+
+            if (this.topCommandPanel != null && this.topCommandPanel.DeleteButton != null)
+            {
+                this.asyncPostBackControls.Add(this.topCommandPanel.DeleteButton.Id);
+            }
+
+            if (this.bottomCommandPanel != null && this.bottomCommandPanel.DeleteButton != null)
+            {
+                this.asyncPostBackControls.Add(this.bottomCommandPanel.DeleteButton.Id);
             }
         }
 
-        private void AddUpdatePanel(Panel p)
+        /// <summary>
+        ///     Creates the update panel content in the original order: the top command panel, the message label, the
+        ///     grid panel, the form panel, the bottom command panel, then the UserIdHidden and OfficeCodeHidden fields.
+        ///     The markup is rendered by ScrudForm.razor.
+        /// </summary>
+        private void AddUpdatePanel()
         {
-            this.messageLabel = new Label();
+            this.messageLabelCreated = true;
+            this.ResetMessage();
 
-            this.updatePanel = new UpdatePanel();
-            this.updatePanel.ID = "ScrudUpdatePanel";
-            this.updatePanel.ChildrenAsTriggers = true;
-            this.updatePanel.UpdateMode = UpdatePanelUpdateMode.Conditional;
+            this.updatePanelCreated = true;
 
-            this.updatePanel.ContentTemplateContainer.Controls.Add(this.topCommandPanel.GetCommandPanel("top"));
-            this.updatePanel.ContentTemplateContainer.Controls.Add(this.messageLabel);
-            this.updatePanel.ContentTemplateContainer.Controls.Add(this.gridPanel);
-            this.updatePanel.ContentTemplateContainer.Controls.Add(this.formPanel);
-            this.updatePanel.ContentTemplateContainer.Controls.Add(this.bottomCommandPanel.GetCommandPanel("bottom"));
+            this.topCommandPanelModel = this.topCommandPanel.GetCommandPanel("top");
+            this.bottomCommandPanelModel = this.bottomCommandPanel.GetCommandPanel("bottom");
 
             //Bottom command panel.
-            this.userIdHidden = new HiddenField();
-            this.userIdHidden.ID = "UserIdHidden";
-            this.userIdHidden.Value = this.UserId.ToString(CultureInfo.InvariantCulture);
+            this.userIdHiddenValue = this.UserId.ToString(CultureInfo.InvariantCulture);
+            this.officeCodeHiddenValue = this.OfficeCode;
 
-            this.officeCodeHidden = new HiddenField();
-            this.officeCodeHidden.ID = "OfficeCodeHidden";
-            this.officeCodeHidden.Value = this.OfficeCode;
-
-            this.updatePanel.ContentTemplateContainer.Controls.Add(this.userIdHidden);
-            this.updatePanel.ContentTemplateContainer.Controls.Add(this.officeCodeHidden);
-            p.Controls.Add(this.updatePanel);
+            this.AddScriptManager();
         }
 
         private void CreateCommandPanels()
         {
+            this.ReleaseCommandPanels();
+
+            bool isModal = this.IsModal();
+
             this.bottomCommandPanel = new CommandPanel();
             this.bottomCommandPanel.DeleteButtonClick += this.DeleteButton_Click;
             this.bottomCommandPanel.EditButtonClick += this.EditButton_Click;
+            this.bottomCommandPanel.IsModal = isModal;
             this.bottomCommandPanel.ButtonCssClass = this.GetCommandPanelButtonCssClass();
             this.bottomCommandPanel.CssClass = this.GetCommandPanelCssClass();
-
             this.bottomCommandPanel.SelectButtonIconCssClass = this.GetSelectButtonIconCssClass();
             this.bottomCommandPanel.CompactButtonIconCssClass = this.GetCompactButtonIconCssClass();
             this.bottomCommandPanel.AllButtonIconCssClass = this.GetAllButtonIconCssClass();
@@ -103,9 +136,9 @@ namespace MixERP.Net.WebControls.ScrudFactory
             this.topCommandPanel = new CommandPanel();
             this.topCommandPanel.DeleteButtonClick += this.DeleteButton_Click;
             this.topCommandPanel.EditButtonClick += this.EditButton_Click;
+            this.topCommandPanel.IsModal = isModal;
             this.topCommandPanel.ButtonCssClass = this.GetCommandPanelButtonCssClass();
             this.topCommandPanel.CssClass = this.GetCommandPanelCssClass();
-
             this.topCommandPanel.SelectButtonIconCssClass = this.GetSelectButtonIconCssClass();
             this.topCommandPanel.CompactButtonIconCssClass = this.GetCompactButtonIconCssClass();
             this.topCommandPanel.AllButtonIconCssClass = this.GetAllButtonIconCssClass();
@@ -113,6 +146,29 @@ namespace MixERP.Net.WebControls.ScrudFactory
             this.topCommandPanel.EditButtonIconCssClass = this.GetEditButtonIconCssClass();
             this.topCommandPanel.DeleteButtonIconCssClass = this.GetDeleteButtonIconCssClass();
             this.topCommandPanel.PrintButtonIconCssClass = this.GetPrintButtonIconCssClass();
+        }
+
+        /// <summary>Unsubscribes and disposes the command panels (re-initialization and Dispose).</summary>
+        private void ReleaseCommandPanels()
+        {
+            if (this.topCommandPanel != null)
+            {
+                this.topCommandPanel.DeleteButtonClick -= this.DeleteButton_Click;
+                this.topCommandPanel.EditButtonClick -= this.EditButton_Click;
+                this.topCommandPanel.Dispose();
+                this.topCommandPanel = null;
+            }
+
+            if (this.bottomCommandPanel != null)
+            {
+                this.bottomCommandPanel.DeleteButtonClick -= this.DeleteButton_Click;
+                this.bottomCommandPanel.EditButtonClick -= this.EditButton_Click;
+                this.bottomCommandPanel.Dispose();
+                this.bottomCommandPanel = null;
+            }
+
+            this.topCommandPanelModel = null;
+            this.bottomCommandPanelModel = null;
         }
 
         private string GetItemSelectorPath()
@@ -124,7 +180,23 @@ namespace MixERP.Net.WebControls.ScrudFactory
                 itemSelectorPath = DbConfig.GetScrudParameter(this.Catalog, "ItemSelectorPath");
             }
 
-            return itemSelectorPath;
+            if (string.IsNullOrWhiteSpace(itemSelectorPath))
+            {
+                return itemSelectorPath;
+            }
+
+            //The HtmlAnchor resolved its app-relative HRef ("~/General/ItemSelector.aspx", the DB default) when it
+            //rendered; the href attribute is now written as is, so the path is resolved here.
+            string resolved = PageUtility.ResolveUrl(itemSelectorPath);
+
+            if ((resolved == "~" || resolved.StartsWith("~/", System.StringComparison.Ordinal)) && this.Navigation != null)
+            {
+                //Interactive rendering without a configured path base: resolve against the app base URI.
+                string basePath = new System.Uri(this.Navigation.BaseUri).AbsolutePath;
+                resolved = basePath.TrimEnd('/') + (resolved.Length == 1 ? "/" : resolved.Substring(1));
+            }
+
+            return resolved;
         }
 
         private string GetResourceClassName()
@@ -137,6 +209,16 @@ namespace MixERP.Net.WebControls.ScrudFactory
             }
 
             return resourceClassName;
+        }
+
+        /// <summary>
+        ///     The partial update after a server event: increments the region version so ScrudForm.razor replaces the
+        ///     region content, and requests a render. OnAfterRenderAsync calls scrudInitialize() for the new content.
+        /// </summary>
+        private void RefreshUpdatePanel()
+        {
+            this.updatePanelVersion++;
+            this.StateHasChanged();
         }
     }
 }

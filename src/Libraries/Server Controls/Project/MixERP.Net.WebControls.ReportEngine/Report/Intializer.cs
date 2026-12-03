@@ -17,6 +17,7 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
+using System;
 using MixERP.Net.Common;
 using MixERP.Net.WebControls.Common;
 using MixERP.Net.WebControls.ReportEngine.Data;
@@ -28,25 +29,57 @@ using System.Drawing;
 using System.Globalization;
 using System.Linq;
 using System.Threading;
-using System.Web.UI.WebControls;
 using System.Xml;
 
 namespace MixERP.Net.WebControls.ReportEngine
 {
     public partial class Report
     {
+        /// <summary>
+        ///     Parses the report definition at <see cref="Path" />, loads its datasources and builds the report output.
+        ///     Called automatically when <see cref="AutoInitialize" /> is set, or imperatively (through <c>@ref</c>) after
+        ///     the parameters were added with <see cref="AddParameterToCollection" />. A second call replaces the output.
+        /// </summary>
         public void InitializeReport()
         {
-            this.EnsureChildControls();
+            this.ResetReportOutput();
 
+            try
+            {
+                this.InitializeReportCore();
+            }
+            finally
+            {
+                this.OnReportInitialized();
+            }
+        }
+
+        /// <summary>
+        ///     Clears the output of a previous initialization (the former child controls were recreated on every request).
+        /// </summary>
+        private void ResetReportOutput()
+        {
+            this.DisposeDataTables();
+
+            this.gridPlaceHolder = new List<ReportGrid>();
+            this.reportTitleLiteral = string.Empty;
+            this.topSectionLiteral = string.Empty;
+            this.bodyContentsLiteral = string.Empty;
+            this.bottomSectionLiteral = string.Empty;
+            this.reportTitleHiddenValue = string.Empty;
+            this.pageTitle = null;
+        }
+
+        private void InitializeReportCore()
+        {
             //Check if the set report path is a valid file.
             if (!this.IsValid())
             {
                 this.InitializeLiterals();
 
-                this.reportTitleLiteral.Text = this.ReportNotFoundErrorMessage;
-                this.reportTitleHidden.Value = this.reportTitleLiteral.Text;
-                this.topSectionLiteral.Text = string.Format(Thread.CurrentThread.CurrentCulture,
+                this.reportTitleLiteral = this.ReportNotFoundErrorMessage;
+                this.reportTitleHiddenValue = this.reportTitleLiteral;
+                this.topSectionLiteral = string.Format(Thread.CurrentThread.CurrentCulture,
                     this.InvalidLocationErrorMessage, this.reportPath);
                 return;
             }
@@ -122,26 +155,29 @@ namespace MixERP.Net.WebControls.ReportEngine
                 {
                     int index = Conversion.TryCastInteger(ds);
 
-                    using (MixERPGridView grid = new MixERPGridView())
+                    MixERPGrid grid = new MixERPGrid();
+                    ReportGrid model = new ReportGrid(grid);
+
+                    grid.ID = "GridView" + ds;
+                    grid.CssClass = "report";
+                    model.Width = "100%";
+                    grid.GridLines = MixERPGridLines.None;
+                    grid.RowDataBound = e => this.GridView_RowDataBound(grid, e);
+
+                    grid.DataBound = () =>
                     {
-                        grid.EnableTheming = false;
+                        // GridView always created a (hidden) footer row; GridView_DataBound makes it visible.
+                        model.FooterRow = CreateFooterRow(grid);
+                        this.GridView_DataBound(model);
+                    };
+                    this.gridPlaceHolder.Add(model);
 
-                        grid.ID = "GridView" + ds;
-                        grid.CssClass = "report";
-                        grid.Width = Unit.Percentage(100);
-                        grid.GridLines = GridLines.None;
-                        grid.RowDataBound += this.GridView_RowDataBound;
+                    grid.DataSource = this.dataTableCollection[index];
+                    grid.DataBind();
 
-                        grid.DataBound += this.GridView_DataBound;
-                        this.gridPlaceHolder.Controls.Add(grid);
-
-                        grid.DataSource = this.dataTableCollection[index];
-                        grid.DataBind();
-
-                        if (!string.IsNullOrWhiteSpace(style))
-                        {
-                            grid.Attributes.Add("style", style);
-                        }
+                    if (!string.IsNullOrWhiteSpace(style))
+                    {
+                        model.Style = style;
                     }
 
                     counter++;
@@ -165,7 +201,7 @@ namespace MixERP.Net.WebControls.ReportEngine
                                                                         " }});", gridViewIndex, id, type,
                 hideGridView.ToString().ToLower(), titleColumnIndex, valueColumnIndex);
 
-            PageUtility.RegisterJavascript(id, script, this.Page, true);
+            PageUtility.RegisterJavascript(id, script, this.Registry, true);
 
             return xml.Replace(node.OuterXml, pieChart);
         }
@@ -173,19 +209,19 @@ namespace MixERP.Net.WebControls.ReportEngine
         private void SetBodySection()
         {
             string bodySection = XmlHelper.GetNodeText(this.reportPath, "/MixERPReport/Body/Content");
-            bodySection = ReportParser.ParseExpression(bodySection, this.dataTableCollection);
+            bodySection = ReportParser.ParseExpression(bodySection, this.dataTableCollection, this.globalLoginId);
             bodySection = ReportParser.ParseDataSource(bodySection, this.dataTableCollection);
-            this.bodyContentsLiteral.Text = bodySection;
+            this.bodyContentsLiteral = bodySection;
         }
 
         private void SetBottomSection()
         {
             string bottomSection = XmlHelper.GetNodeText(this.reportPath, "/MixERPReport/BottomSection");
-            bottomSection = ReportParser.ParseExpression(bottomSection, this.dataTableCollection);
+            bottomSection = ReportParser.ParseExpression(bottomSection, this.dataTableCollection, this.globalLoginId);
             bottomSection = ReportParser.ParseDataSource(bottomSection, this.dataTableCollection);
             bottomSection = this.SetPieCharts(bottomSection);
 
-            this.bottomSectionLiteral.Text = bottomSection;
+            this.bottomSectionLiteral = bottomSection;
         }
 
         private void SetDataSources()
@@ -375,24 +411,25 @@ namespace MixERP.Net.WebControls.ReportEngine
         private void SetTitle()
         {
             string title = XmlHelper.GetNodeText(this.reportPath, "/MixERPReport/Title");
-            string reportTitle = ReportParser.ParseExpression(title, this.dataTableCollection);
+            string reportTitle = ReportParser.ParseExpression(title, this.dataTableCollection, this.globalLoginId);
 
-            this.reportTitleLiteral.Text = @"<h2>" + reportTitle + @"</h2>";
-            this.reportTitleHidden.Value = reportTitle;
+            this.reportTitleLiteral = @"<h2>" + reportTitle + @"</h2>";
+            this.reportTitleHiddenValue = reportTitle;
 
             if (!string.IsNullOrWhiteSpace(reportTitle))
             {
-                this.Page.Title = reportTitle;
+                // Page.Title: rendered by Report.razor through <PageTitle>.
+                this.pageTitle = reportTitle;
             }
         }
 
         private void SetTopSection()
         {
             string topSection = XmlHelper.GetNodeText(this.reportPath, "/MixERPReport/TopSection");
-            topSection = ReportParser.ParseExpression(topSection, this.dataTableCollection);
+            topSection = ReportParser.ParseExpression(topSection, this.dataTableCollection, this.globalLoginId);
             topSection = ReportParser.ParseDataSource(topSection, this.dataTableCollection);
             topSection = this.SetPieCharts(topSection);
-            this.topSectionLiteral.Text = topSection;
+            this.topSectionLiteral = topSection;
         }
     }
 }

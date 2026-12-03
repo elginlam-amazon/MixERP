@@ -19,6 +19,7 @@ along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using Microsoft.AspNetCore.Components;
 
 namespace MixERP.Net.WebControls.ReportEngine
 {
@@ -27,10 +28,21 @@ namespace MixERP.Net.WebControls.ReportEngine
         private readonly Collection<Collection<KeyValuePair<string, object>>> parameterCollection =
             new Collection<Collection<KeyValuePair<string, object>>>();
 
+        private IEnumerable<Collection<KeyValuePair<string, object>>> appliedParameters;
+
+        [Parameter]
         public bool AutoInitialize { get; set; }
+
+        [Parameter]
         public string Catalog { get; set; }
+
+        [Parameter]
         public string ImageButtonCssClass { get; set; }
+
+        [Parameter]
         public string InvalidLocationErrorMessage { get; set; }
+
+        [Parameter]
         public bool NoHeader { get; set; }
 
         /// <summary>
@@ -43,8 +55,20 @@ namespace MixERP.Net.WebControls.ReportEngine
             get { return this.parameterCollection; }
         }
 
+        /// <summary>
+        ///     Declarative equivalent of calling <see cref="AddParameterToCollection" /> once per datasource. When supplied
+        ///     (or replaced by a new instance), its items replace the contents of <see cref="ParameterCollection" />.
+        /// </summary>
+        [Parameter]
+        public IEnumerable<Collection<KeyValuePair<string, object>>> Parameters { get; set; }
+
+        [Parameter]
         public string Path { get; set; }
+
+        [Parameter]
         public string ReportNotFoundErrorMessage { get; set; }
+
+        [Parameter]
         public string RunningTotalText { get; set; }
 
         public void AddParameterToCollection(Collection<KeyValuePair<string, object>> parameter)

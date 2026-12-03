@@ -17,42 +17,26 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
-using MixERP.Net.Common.Helpers;
 using System.IO;
-using System.Web.UI.WebControls;
+using MixERP.Net.Common;
+using MixERP.Net.Common.Helpers;
 
 namespace MixERP.Net.WebControls.ReportEngine
 {
     public partial class Report
     {
-        private void AddReportBody(Panel container)
+        /// <summary>
+        ///     Ports AddReportBody: the "report" panel holding, in order, the report header (unless <see cref="NoHeader" />),
+        ///     the title, top section, body contents, grids and bottom section. Report.razor renders the panel.
+        /// </summary>
+        private void AddReportBody()
         {
-            this.reportBody = new Panel();
-            this.reportBody.ID = "report";
+            this.header = null;
 
             if (!this.NoHeader)
             {
-                this.header = new ReportHeader();
-                this.header.Path = ConfigurationHelper.GetReportParameter("HeaderPath");
-                this.reportBody.Controls.Add(this.header);
+                this.header = ConfigurationHelper.GetReportParameter("HeaderPath") ?? string.Empty;
             }
-
-            this.reportTitleLiteral = new Literal();
-            this.reportBody.Controls.Add(this.reportTitleLiteral);
-
-            this.topSectionLiteral = new Literal();
-            this.reportBody.Controls.Add(this.topSectionLiteral);
-
-            this.bodyContentsLiteral = new Literal();
-            this.reportBody.Controls.Add(this.bodyContentsLiteral);
-
-            this.gridPlaceHolder = new PlaceHolder();
-            this.reportBody.Controls.Add(this.gridPlaceHolder);
-
-            this.bottomSectionLiteral = new Literal();
-            this.reportBody.Controls.Add(this.bottomSectionLiteral);
-
-            container.Controls.Add(this.reportBody);
         }
 
         private bool IsValid()
@@ -62,7 +46,7 @@ namespace MixERP.Net.WebControls.ReportEngine
                 return false;
             }
 
-            this.reportPath = this.Page.Server.MapPath(this.Path);
+            this.reportPath = PageUtility.MapPath(this.Path);
 
             if (!File.Exists(this.reportPath))
             {

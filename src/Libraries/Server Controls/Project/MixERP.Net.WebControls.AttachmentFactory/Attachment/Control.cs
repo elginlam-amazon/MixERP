@@ -5,6 +5,7 @@ using System.Text.Encodings.Web;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Html;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.JSInterop;
 using MixERP.Net.Common;
 
@@ -23,6 +24,11 @@ namespace MixERP.Net.WebControls.AttachmentFactory
         /// <summary>
         ///     Parameterless constructor used by the Blazor renderer.
         /// </summary>
+        /// <remarks>
+        ///     Marked as the activation constructor: the component also has a convenience (string catalog) constructor,
+        ///     and the Blazor component activator (ActivatorUtilities) rejects ambiguous public constructors.
+        /// </remarks>
+        [ActivatorUtilitiesConstructor]
         public Attachment()
         {
         }

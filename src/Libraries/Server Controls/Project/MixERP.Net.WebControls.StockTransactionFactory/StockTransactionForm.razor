@@ -1,0 +1,25 @@
+@*
+    Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+    This file is part of MixERP, licensed under the GNU General Public License v3 or later.
+
+    Blazor replacement of the WebForms StockTransactionForm (CompositeControl). Renders the former
+    PlaceHolder content in the original order: title, top form (with the DateTextBox component),
+    grid, error label, attachment panel (with the Attachment component), bottom form, hidden fields
+    and bottom error label. The sections are built by the partial methods in Control/**/*.cs.
+    Element ids are static and must not change: StockTransactionForm.js selects by them.
+*@
+@namespace MixERP.Net.WebControls.StockTransactionFactory
+@using Microsoft.AspNetCore.Components
+@using Microsoft.AspNetCore.Components.Web
+@implements IDisposable
+
+<HeadContent>
+    <link rel="stylesheet" type="text/css" href="@this.stylesheetHref" />
+</HeadContent>
+@if (this.placeHolder != null)
+{
+    @foreach (RenderFragment section in this.placeHolder)
+    {
+        @section
+    }
+}

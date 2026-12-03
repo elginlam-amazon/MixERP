@@ -17,34 +17,34 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
-using System.Web.UI.WebControls;
+using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace MixERP.Net.WebControls.StockTransactionFactory
 {
     public partial class StockTransactionForm
     {
-        private void CreateFooterRow(Table grid)
+        private void CreateFooterRow(TagBuilder grid)
         {
-            using (TableRow row = new TableRow())
-            {
-                row.TableSection = TableRowSection.TableBody;
-                row.CssClass = "ui footer-row form";
+            // TableRowSection.TableBody: the entry row is rendered inside <tbody>.
+            TagBuilder tbody = new TagBuilder("tbody");
+            TagBuilder row = new TagBuilder("tr");
+            row.Attributes["class"] = "ui footer-row form";
 
-                CreateItemCodeField(row);
-                CreateItemField(row);
-                CreateQuantityField(row);
-                CreateUnitField(row);
-                CreatePriceField(row);
-                CreateAmountField(row);
-                CreateDiscountField(row);
-                this.CreateShippingChargeField(row);
-                CreateSubTotalField(row);
-                CreateTaxFormField(row);
-                CreateTaxtField(row);
-                CreateActionField(row);
+            CreateItemCodeField(row);
+            CreateItemField(row);
+            CreateQuantityField(row);
+            CreateUnitField(row);
+            CreatePriceField(row);
+            CreateAmountField(row);
+            CreateDiscountField(row);
+            this.CreateShippingChargeField(row);
+            CreateSubTotalField(row);
+            CreateTaxFormField(row);
+            CreateTaxtField(row);
+            CreateActionField(row);
 
-                grid.Rows.Add(row);
-            }
+            tbody.InnerHtml.AppendHtml(row);
+            grid.InnerHtml.AppendHtml(tbody);
         }
     }
 }

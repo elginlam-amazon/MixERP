@@ -1,65 +1,51 @@
-﻿using MixERP.Net.Common;
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using MixERP.Net.Common;
 using MixERP.Net.WebControls.Common;
 using MixERP.Net.WebControls.TransactionViewFactory.Helpers;
-using System;
-using System.Web.UI;
-using System.Web.UI.HtmlControls;
-using System.Web.UI.WebControls;
 
 namespace MixERP.Net.WebControls.TransactionViewFactory
 {
     public partial class TransactionView
     {
+        // The grid panel (AddGridPanel: <div style="width:100%;overflow:auto">) and the MixERPGridView
+        // (AddGridView: ID, GridLines.None, AutoGenerateColumns=false, CssClass=GridViewCssClass, style,
+        // RowDataBound) are rendered in TransactionView.razor.
         private MixERPGridView transactionGridView;
-
-        private void AddGridPanel(Control container)
-        {
-            using (HtmlGenericControl gridPanel = new HtmlGenericControl("div"))
-            {
-                gridPanel.Attributes.Add("style", "width:100%;overflow:auto");
-
-                this.AddGridView(gridPanel);
-
-                container.Controls.Add(gridPanel);
-            }
-        }
-
-        private void AddGridView(HtmlGenericControl container)
-        {
-            this.transactionGridView = new MixERPGridView();
-            this.transactionGridView.ID = "TransactionGridView";
-            this.transactionGridView.GridLines = GridLines.None;
-            this.transactionGridView.AutoGenerateColumns = false;
-            this.transactionGridView.CssClass = this.GridViewCssClass;
-
-            this.transactionGridView.Attributes.Add("style", "min-width:1200px;max-width:2000px;");
-
-            this.transactionGridView.RowDataBound += this.TransactionGridView_RowDataBound;
-            GridViewColumnHelper.AddColumns(this.transactionGridView);
-
-            container.Controls.Add(this.transactionGridView);
-        }
+        private IList<MixERPGridColumn> gridColumns;
+        private object gridDataSource;
+        private int gridLoadCounter;
 
         private void BindGrid()
         {
             int userId = this.UserId;
             int officeId = this.OfficeId;
 
-            DateTime from = Conversion.TryCastDate(this.dateFromDateTextBox.Text);
-            DateTime to = Conversion.TryCastDate(this.dateToDateTextBox.Text);
-            long tranId = Conversion.TryCastLong(this.tranIdInputText.Value);
-            string tranCode = this.tranCodeInputText.Value;
-            string book = this.bookInputText.Value;
-            string referenceNumber = this.referenceNumberInputText.Value;
-            string statementReference = this.statementReferenceInputText.Value;
-            string postedBy = this.postedByInputText.Value;
-            string office = this.officeInputText.Value;
-            string status = this.statusInputText.Value;
-            string verifiedBy = this.verifiedByInputText.Value;
-            string reason = this.reasonInputText.Value;
+            DateTime from = Conversion.TryCastDate(this.dateFromText);
+            DateTime to = Conversion.TryCastDate(this.dateToText);
+            long tranId = Conversion.TryCastLong(this.tranIdInputText);
+            string tranCode = this.tranCodeInputText;
+            string book = this.bookInputText;
+            string referenceNumber = this.referenceNumberInputText;
+            string statementReference = this.statementReferenceInputText;
+            string postedBy = this.postedByInputText;
+            string office = this.officeInputText;
+            string status = this.statusInputText;
+            string verifiedBy = this.verifiedByInputText;
+            string reason = this.reasonInputText;
 
-            this.transactionGridView.DataSource = Data.Journal.GetJournalView(this.Catalog, userId, officeId, from, to, tranId, tranCode, book, referenceNumber, statementReference, postedBy, office, status, verifiedBy, reason);
-            this.transactionGridView.DataBind();
+            // GridViewColumnHelper.AddColumns(this.transactionGridView) ran when the grid was created.
+            List<MixERPGridColumn> columns = new List<MixERPGridColumn>();
+            GridViewColumnHelper.AddColumns(columns);
+
+            // DataBind() enumerated the data source once; materialize it so re-renders do not query again.
+            this.gridColumns = columns;
+            this.gridDataSource = Data.Journal.GetJournalView(this.Catalog, userId, officeId, from, to, tranId, tranCode, book, referenceNumber, statementReference, postedBy, office, status, verifiedBy, reason).ToList();
+
+            // Fresh grid DOM for every bind, so the client script binds the new rows exactly once.
+            this.gridLoadCounter++;
+            this.gridRebound = true;
         }
     }
 }

@@ -16,29 +16,70 @@ GNU General Public License for more details.
 You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
-
-using System.Web.UI;
-using System.Web.UI.HtmlControls;
+﻿
+using System.Text.Json;
+using System.Threading.Tasks;
+using Microsoft.JSInterop;
 
 namespace MixERP.Net.WebControls.StockTransactionViewFactory
 {
     public partial class StockTransactionView
     {
-        private void CreateButtons(Control container)
+        /// <summary>OnClientClick of the merge and return buttons.</summary>
+        private const string SelectedItemsGuardScript = "if(!getSelectedItems()){return false;};";
+
+        /// <summary>
+        ///     The sequence a WebForms submit button went through before its Click handler: the OnClientClick script
+        ///     (returning false cancelled the postback), the client validators (CausesValidation), then the postback
+        ///     itself, which re-created the error label empty, posted the hidden field and re-loaded the grid.
+        /// </summary>
+        /// <returns>False when the action was cancelled.</returns>
+        private async Task<bool> BeginPostBackAsync(string onClientClick)
         {
-            using (HtmlGenericControl buttons = new HtmlGenericControl("div"))
+            if (!await this.RunClientClickAsync(onClientClick).ConfigureAwait(true))
             {
-                buttons.Attributes.Add("class", "basic ui buttons");
+                return false;
+            }
 
-                this.CreateAddButton(buttons);
-                this.CreateMergeToOrderButton(buttons);
-                this.CreateMergeToDeliveryButton(buttons);
-                this.CreateMergeToGRNButton(buttons);
-                this.CreateReturnButton(buttons);
-                this.CreateFlagButton(buttons);
-                this.CreatePrintButton(buttons);
+            if (!await this.ValidateDatesAsync().ConfigureAwait(true))
+            {
+                return false;
+            }
 
-                container.Controls.Add(buttons);
+            this.ClearErrorLabel();
+            await this.ReadSelectedValuesAsync().ConfigureAwait(true);
+
+            // CreateChildControls ran on every postback and re-loaded the grid with the posted filter values before
+            // the Click handler ran.
+            this.LoadGridView();
+            return true;
+        }
+
+        /// <summary>
+        ///     Evaluates an OnClientClick script as a function body in the browser.
+        /// </summary>
+        /// <returns>False only when the script returned false (postback cancelled), otherwise true.</returns>
+        private async Task<bool> RunClientClickAsync(string onClientClick)
+        {
+            if (string.IsNullOrWhiteSpace(onClientClick))
+            {
+                return true;
+            }
+
+            try
+            {
+                JsonElement result = await this.JS.InvokeAsync<JsonElement>("eval", "(function(){" + onClientClick + "})()").ConfigureAwait(true);
+                return result.ValueKind != JsonValueKind.False;
+            }
+            catch (JSDisconnectedException)
+            {
+                // No browser to run the guard in: treat as cancelled.
+                return false;
+            }
+            catch (JSException)
+            {
+                // An exception thrown by an inline onclick handler did not cancel the WebForms postback.
+                return true;
             }
         }
     }

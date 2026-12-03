@@ -17,9 +17,10 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
+using System.Collections.Generic;
+using MixERP.Net.Common;
 using MixERP.Net.Common.Helpers;
 using MixERP.Net.i18n.Resources;
-using System.Web.UI.WebControls;
 
 namespace MixERP.Net.WebControls.ReportEngine
 {
@@ -37,11 +38,13 @@ namespace MixERP.Net.WebControls.ReportEngine
             return cssClass;
         }
 
-        private void AddCommandPanel(Panel p)
+        /// <summary>
+        ///     Ports AddCommandPanel: the "ReportParameterPanel" panel (class "report-command hide") with its six image
+        ///     buttons in the original order. Report.razor renders each button as &lt;input type="image"&gt;.
+        /// </summary>
+        private void AddCommandPanel()
         {
-            this.commandPanel = new Panel();
-            this.commandPanel.ID = "ReportParameterPanel";
-            this.commandPanel.CssClass = "report-command hide";
+            this.commandPanel = new List<CommandButton>();
 
             this.AddEmailImageButton(this.commandPanel);
             this.AddPrintImageButton(this.commandPanel);
@@ -49,79 +52,103 @@ namespace MixERP.Net.WebControls.ReportEngine
             this.AddGoBottomImageButton(this.commandPanel);
             this.AddFilterImageButton(this.commandPanel);
             this.AddCloseImageButton(this.commandPanel);
-
-            p.Controls.Add(this.commandPanel);
         }
 
-        private void AddEmailImageButton(Panel p)
+        private void AddEmailImageButton(List<CommandButton> p)
         {
-            this.emailImageButton = new ImageButton();
-            this.emailImageButton.ID = "SendEmailImageButton";
-            this.emailImageButton.CssClass = this.GetImageButtonCssClass();
-            this.emailImageButton.ImageUrl = this.Page.ResolveUrl(ConfigurationHelper.GetReportParameter("EmailIcon"));
-            this.emailImageButton.ToolTip = Titles.Email;
+            // The e-mail button had no client script and no server-side click handler (its postback only re-rendered
+            // the page), so it renders without onclick.
+            this.emailImageButton = new CommandButton
+            {
+                ID = "SendEmailImageButton",
+                CssClass = this.GetImageButtonCssClass(),
+                ImageUrl = PageUtility.ResolveUrl(ConfigurationHelper.GetReportParameter("EmailIcon")),
+                ToolTip = Titles.Email
+            };
 
-            p.Controls.Add(this.emailImageButton);
+            p.Add(this.emailImageButton);
         }
 
-        private void AddPrintImageButton(Panel p)
+        private void AddPrintImageButton(List<CommandButton> p)
         {
-            this.printImageButton = new ImageButton();
-            this.printImageButton.ID = "PrintImageButton";
-            this.printImageButton.CssClass = this.GetImageButtonCssClass();
-            this.printImageButton.OnClientClick = "javascript:window.print();return false;";
-            this.printImageButton.ImageUrl = this.Page.ResolveUrl(ConfigurationHelper.GetReportParameter("PrintIcon"));
-            this.printImageButton.ToolTip = Titles.Print;
+            this.printImageButton = new CommandButton
+            {
+                ID = "PrintImageButton",
+                CssClass = this.GetImageButtonCssClass(),
+                OnClientClick = "javascript:window.print();return false;",
+                ImageUrl = PageUtility.ResolveUrl(ConfigurationHelper.GetReportParameter("PrintIcon")),
+                ToolTip = Titles.Print
+            };
 
-            p.Controls.Add(this.printImageButton);
+            p.Add(this.printImageButton);
         }
 
-        private void AddGoTopImageButton(Panel p)
+        private void AddGoTopImageButton(List<CommandButton> p)
         {
-            this.goTopImageButton = new ImageButton();
-            this.goTopImageButton.ID = "GoTop";
-            this.goTopImageButton.CssClass = this.GetImageButtonCssClass();
-            this.goTopImageButton.OnClientClick = "window.scrollTo(0, 0);";
-            this.goTopImageButton.ImageUrl = this.Page.ResolveUrl(ConfigurationHelper.GetReportParameter("GoTopIcon"));
-            this.goTopImageButton.ToolTip = Titles.GoToTop;
+            this.goTopImageButton = new CommandButton
+            {
+                ID = "GoTop",
+                CssClass = this.GetImageButtonCssClass(),
+                OnClientClick = "window.scrollTo(0, 0);",
+                ImageUrl = PageUtility.ResolveUrl(ConfigurationHelper.GetReportParameter("GoTopIcon")),
+                ToolTip = Titles.GoToTop
+            };
 
-            p.Controls.Add(this.goTopImageButton);
+            p.Add(this.goTopImageButton);
         }
 
-        private void AddGoBottomImageButton(Panel p)
+        private void AddGoBottomImageButton(List<CommandButton> p)
         {
-            this.goBottomImageButton = new ImageButton();
-            this.goBottomImageButton.CssClass = this.GetImageButtonCssClass();
-            this.goBottomImageButton.ID = "GoBottom";
-            this.goBottomImageButton.OnClientClick = "window.scrollTo(0,document.body.scrollHeight);";
-            this.goBottomImageButton.ImageUrl = this.Page.ResolveUrl(ConfigurationHelper.GetReportParameter("GoBottomIcon"));
-            this.goBottomImageButton.ToolTip = Titles.GoToBottom;
+            this.goBottomImageButton = new CommandButton
+            {
+                CssClass = this.GetImageButtonCssClass(),
+                ID = "GoBottom",
+                OnClientClick = "window.scrollTo(0,document.body.scrollHeight);",
+                ImageUrl = PageUtility.ResolveUrl(ConfigurationHelper.GetReportParameter("GoBottomIcon")),
+                ToolTip = Titles.GoToBottom
+            };
 
-            p.Controls.Add(this.goBottomImageButton);
+            p.Add(this.goBottomImageButton);
         }
 
-        private void AddFilterImageButton(Panel p)
+        private void AddFilterImageButton(List<CommandButton> p)
         {
-            this.filterImageButton = new ImageButton();
-            this.filterImageButton.ID = "FilterImageButton";
-            this.filterImageButton.CssClass = this.GetImageButtonCssClass();
-            this.filterImageButton.OnClientClick = "$('.report-parameter').toggle(500);return false;";
-            this.filterImageButton.ImageUrl = this.Page.ResolveUrl(ConfigurationHelper.GetReportParameter("FilterIcon"));
-            this.filterImageButton.ToolTip = Titles.Filter;
+            this.filterImageButton = new CommandButton
+            {
+                ID = "FilterImageButton",
+                CssClass = this.GetImageButtonCssClass(),
+                OnClientClick = "$('.report-parameter').toggle(500);return false;",
+                ImageUrl = PageUtility.ResolveUrl(ConfigurationHelper.GetReportParameter("FilterIcon")),
+                ToolTip = Titles.Filter
+            };
 
-            p.Controls.Add(this.filterImageButton);
+            p.Add(this.filterImageButton);
         }
 
-        private void AddCloseImageButton(Panel p)
+        private void AddCloseImageButton(List<CommandButton> p)
         {
-            this.closeImageButton = new ImageButton();
-            this.closeImageButton.CssClass = this.GetImageButtonCssClass();
-            this.closeImageButton.ID = "CloseImageButton";
-            this.closeImageButton.OnClientClick = "closeWindow();";
-            this.closeImageButton.ImageUrl = this.Page.ResolveUrl(ConfigurationHelper.GetReportParameter("CloseIcon"));
-            this.closeImageButton.ToolTip = Titles.Close;
+            this.closeImageButton = new CommandButton
+            {
+                CssClass = this.GetImageButtonCssClass(),
+                ID = "CloseImageButton",
+                OnClientClick = "closeWindow();",
+                ImageUrl = PageUtility.ResolveUrl(ConfigurationHelper.GetReportParameter("CloseIcon")),
+                ToolTip = Titles.Close
+            };
 
-            p.Controls.Add(this.closeImageButton);
+            p.Add(this.closeImageButton);
+        }
+
+        /// <summary>
+        ///     An image button of the command panel (formerly an ImageButton child control).
+        /// </summary>
+        private sealed class CommandButton
+        {
+            public string ID { get; set; }
+            public string CssClass { get; set; }
+            public string ImageUrl { get; set; }
+            public string ToolTip { get; set; }
+            public string OnClientClick { get; set; }
         }
     }
 }

@@ -16,22 +16,44 @@ GNU General Public License for more details.
 You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
-
+﻿
+using System.Threading.Tasks;
+using Microsoft.JSInterop;
 using MixERP.Net.Common.Helpers;
-using System.Security.Permissions;
-using System.Web;
-using System.Web.UI;
-
-[assembly: WebResource("MixERP.Net.WebControls.StockTransactionViewFactory.StockTransactionView.js", "application/x-javascript", PerformSubstitution = true)]
 
 namespace MixERP.Net.WebControls.StockTransactionViewFactory
 {
     public partial class StockTransactionView
     {
-        [AspNetHostingPermission(SecurityAction.Demand, Level = AspNetHostingPermissionLevel.Minimal)]
+        private const string ScriptResourceName = "MixERP.Net.WebControls.StockTransactionViewFactory.StockTransactionView.js";
+        private const string ScriptKey = "StockTransactionView";
+
+        /// <summary>Binds the print button, row selection and flag colours of the current grid DOM (StockTransactionView.js).</summary>
+        private const string InitializeScript = "if (typeof stockTransactionViewInit === 'function') { stockTransactionViewInit(); }";
+
+        private bool scriptRegistrationChecked;
+        private bool scriptRegisteredByEarlierMount;
+
+        /// <summary>
+        ///     Registers the embedded StockTransactionView.js, served by Common's <c>MapCommonEmbeddedScripts()</c>
+        ///     endpoint (formerly WebResource.axd).
+        /// </summary>
         private void AddJavascript()
         {
-            JSUtility.AddJSReference(this.Page, "MixERP.Net.WebControls.StockTransactionViewFactory.StockTransactionView.js", "StockTransactionView", typeof(StockTransactionView));
+            if (!this.scriptRegistrationChecked)
+            {
+                // The registry keeps the key for the whole circuit, so a registration that exists before this
+                // instance registers means an earlier mount already delivered the script for other elements.
+                this.scriptRegisteredByEarlierMount = this.Registry.IsStartupScriptRegistered(ScriptKey);
+                this.scriptRegistrationChecked = true;
+            }
+
+            JSUtility.AddJSReference(this.Registry, ScriptResourceName, ScriptKey, typeof(StockTransactionView));
+        }
+
+        private async Task InitializeClientScriptAsync()
+        {
+            await this.JS.InvokeVoidAsync("eval", InitializeScript).ConfigureAwait(true);
         }
     }
 }

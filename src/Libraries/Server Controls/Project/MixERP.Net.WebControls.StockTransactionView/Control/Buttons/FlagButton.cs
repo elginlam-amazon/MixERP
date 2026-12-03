@@ -17,22 +17,14 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
-using MixERP.Net.i18n.Resources;
-using System.Web.UI.HtmlControls;
-
 namespace MixERP.Net.WebControls.StockTransactionViewFactory
 {
     public partial class StockTransactionView
     {
-        private void CreateFlagButton(HtmlGenericControl container)
-        {
-            using (HtmlInputButton flagButton = new HtmlInputButton())
-            {
-                flagButton.ID = "FlagButton";
-                flagButton.Value = Titles.Flag;
-                flagButton.Attributes.Add("class", "ui button");
-                container.Controls.Add(flagButton);
-            }
-        }
+        /// <summary>
+        ///     Id of the Flag button (markup in StockTransactionView.razor). It is the AssociatedControlId of the
+        ///     FlagPopUnder FlagControl, whose script opens the pop-under when the button is clicked.
+        /// </summary>
+        private const string FlagButtonId = "FlagButton";
     }
 }

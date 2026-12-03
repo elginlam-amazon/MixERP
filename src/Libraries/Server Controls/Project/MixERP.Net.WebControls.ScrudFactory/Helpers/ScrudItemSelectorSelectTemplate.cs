@@ -17,17 +17,21 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
-using MixERP.Net.Common.Helpers;
-using MixERP.Net.i18n.Resources;
 using System;
 using System.Data;
-using System.Web.UI;
-using System.Web.UI.HtmlControls;
-using System.Web.UI.WebControls;
+using System.Globalization;
+using System.Text.Encodings.Web;
+using Microsoft.AspNetCore.Components;
+using MixERP.Net.Common.Helpers;
+using MixERP.Net.i18n.Resources;
 
 namespace MixERP.Net.WebControls.ScrudFactory.Helpers
 {
-    internal sealed class ScrudItemSelectorSelectTemplate : ITemplate, IDisposable
+    /// <summary>
+    ///     The "Select" cell of the item selector grid (formerly a WebForms template). Each data row renders
+    ///     <c>&lt;a href="#" class="{ItemSelectorSelectAnchorCssClass}" onclick="sisUpdateValue('{first column}');"&gt;Select&lt;/a&gt;</c>.
+    /// </summary>
+    internal sealed class ScrudItemSelectorSelectTemplate : IDisposable
     {
         public string Catalog { get; set; }
 
@@ -36,30 +40,43 @@ namespace MixERP.Net.WebControls.ScrudFactory.Helpers
             this.Catalog = catalog;
         }
 
-        private HtmlAnchor selectAnchor;
-
-        public void InstantiateIn(Control container)
+        /// <summary>
+        ///     Replaces InstantiateIn + BindData. The outer function runs once per bound row (InstantiateIn and the
+        ///     anchor's DataBinding), the returned fragment renders the anchor.
+        /// </summary>
+        public RenderFragment<object> GetCellTemplate()
         {
-            this.selectAnchor = new HtmlAnchor();
-
-            this.selectAnchor.HRef = "#";
-            this.selectAnchor.Attributes.Add("class",
-                DbConfig.GetScrudParameter(this.Catalog, "ItemSelectorSelectAnchorCssClass"));
-            this.selectAnchor.DataBinding += this.BindData;
-            this.selectAnchor.InnerText = Titles.Select;
-            container.Controls.Add(this.selectAnchor);
-        }
-
-        public void BindData(object sender, EventArgs e)
-        {
-            using (GridViewRow container = (GridViewRow) this.selectAnchor.NamingContainer)
+            return dataItem =>
             {
-                DataRowView rowView = container.DataItem as DataRowView;
+                // InstantiateIn: href "#", class from the scrud configuration, inner text "Select".
+                string cssClass = DbConfig.GetScrudParameter(this.Catalog, "ItemSelectorSelectAnchorCssClass");
+                string text = Titles.Select;
+
+                // BindData: onclick only when the data item is a DataRowView (MixERPGrid binds a DataTable through
+                // its DefaultView, so every data row is a DataRowView).
+                string onclick = null;
+                DataRowView rowView = dataItem as DataRowView;
                 if (rowView != null)
                 {
-                    this.selectAnchor.Attributes.Add("onclick", "sisUpdateValue('" + rowView[0] + "');");
+                    string value = Convert.ToString(rowView[0], CultureInfo.CurrentCulture);
+                    onclick = "sisUpdateValue('" + JavaScriptEncoder.Default.Encode(value ?? string.Empty) + "');";
                 }
-            }
+
+                return builder =>
+                {
+                    builder.OpenElement(0, "a");
+                    builder.AddAttribute(1, "href", "#");
+                    builder.AddAttribute(2, "class", cssClass ?? string.Empty);
+
+                    if (onclick != null)
+                    {
+                        builder.AddAttribute(3, "onclick", onclick);
+                    }
+
+                    builder.AddContent(4, text);
+                    builder.CloseElement();
+                };
+            };
         }
 
         #region IDisposable
@@ -79,13 +96,6 @@ namespace MixERP.Net.WebControls.ScrudFactory.Helpers
             if (!disposing)
             {
                 return;
-            }
-
-            if (this.selectAnchor != null)
-            {
-                this.selectAnchor.DataBinding -= this.BindData;
-                this.selectAnchor.Dispose();
-                this.selectAnchor = null;
             }
 
             this.disposed = true;

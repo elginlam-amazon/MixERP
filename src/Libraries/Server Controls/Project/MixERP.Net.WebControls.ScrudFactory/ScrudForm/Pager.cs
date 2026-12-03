@@ -20,18 +20,24 @@ along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 using MixERP.Net.Common;
 using MixERP.Net.WebControls.ScrudFactory.Controls;
 using MixERP.Net.WebControls.ScrudFactory.Data;
-using System.Web.UI;
+using System;
 
 namespace MixERP.Net.WebControls.ScrudFactory
 {
     public partial class ScrudForm
     {
-        private void CreatePager(Control container)
+        /// <summary>The pager rendered inside the grid panel after LastValueHidden; null when there is no pager.</summary>
+        private ScrudPagerModel pager;
+
+        private void CreatePager()
         {
+            //Formerly CreatePager(gridPanel): the pager is rendered inside the grid panel by ScrudForm.razor.
+            this.pager = null;
+
             int pageSize = this.GetPageSize();
             int totalRecords = FormHelper.GetTotalRecords(this.Catalog, this.ViewSchema, this.View);
+            int currentPage = Conversion.TryCastInteger(this.GetQueryStringValue("page"));
 
-            int currentPage = Conversion.TryCastInteger(this.Page.Request.QueryString["page"]);
             if (currentPage.Equals(0))
             {
                 currentPage = 1;
@@ -48,27 +54,29 @@ namespace MixERP.Net.WebControls.ScrudFactory
 
             const int blockCount = 10; //This can be parameterized.
 
-            this.CreatePager(container, pageSize, totalRecords, currentPage, blockCount, cssClass, activeCssClass, itemCssClass);
+            this.CreatePager(pageSize, totalRecords, currentPage, blockCount, cssClass, activeCssClass, itemCssClass);
         }
 
-        private void CreatePager(Control container, int pageSize, int totalRecords, int currentPage, int blockCount, string cssClass, string activeCssClass, string itemCssClass)
+        private void CreatePager(int pageSize, int totalRecords, int currentPage, int blockCount, string cssClass, string activeCssClass, string itemCssClass)
         {
-            string queryString = this.Page.Request.QueryString.ToString();
-           
-            ScrudPager scrudPager = new ScrudPager
-             {
-                 TotalRecords = totalRecords,
-                 CurrentPage = currentPage,
-                 PageSize = pageSize,
-                 BlockCount = blockCount,
-                 CssClass = cssClass,
-                 ActiveCssClass = activeCssClass,
-                 ItemCssClass = itemCssClass,
-                 CurrentPageUrl = this.Page.Request.Url.AbsolutePath,
-                 QueryString=queryString
-             };
+            //Formerly Page.Request.QueryString.ToString() (the query string without "?") and Request.Url.AbsolutePath.
+            Uri uri = new Uri(this.Navigation.Uri);
+            string queryString = uri.Query.TrimStart('?');
 
-            container.Controls.Add(scrudPager.GetPager());
+            ScrudPager scrudPager = new ScrudPager
+            {
+                TotalRecords = totalRecords,
+                CurrentPage = currentPage,
+                PageSize = pageSize,
+                BlockCount = blockCount,
+                CssClass = cssClass,
+                ActiveCssClass = activeCssClass,
+                ItemCssClass = itemCssClass,
+                CurrentPageUrl = uri.AbsolutePath,
+                QueryString = queryString
+            };
+
+            this.pager = scrudPager.GetPager();
         }
     }
 }

@@ -17,16 +17,18 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Rendering;
+using MixERP.Net.WebControls.Common;
 using MixERP.Net.WebControls.ScrudFactory.Helpers;
-using System.Web.UI;
-using System.Web.UI.HtmlControls;
-using System.Web.UI.WebControls;
+using System;
+using System.Globalization;
 
 namespace MixERP.Net.WebControls.ScrudFactory
 {
     public partial class ScrudForm
     {
-        private void FormGridView_RowDataBound(object sender, GridViewRowEventArgs e)
+        private void FormGridView_RowDataBound(MixERPGridRowEventArgs e)
         {
             if (e == null)
             {
@@ -35,30 +37,43 @@ namespace MixERP.Net.WebControls.ScrudFactory
 
             switch (e.Row.RowType)
             {
-                case DataControlRowType.DataRow:
-                    using (var radio = new HtmlInputRadioButton())
+                case MixERPGridRowType.DataRow:
+                    if (e.Row.Cells.Count > 1)
                     {
-                        radio.ClientIDMode = ClientIDMode.Static;
-                        radio.Name = "SelectRadio";
-                        radio.ID = "SelectRadio";
-                        radio.ClientIDMode = ClientIDMode.Predictable;
-                        radio.Value = e.Row.Cells[1].Text;
-                        //radio.Attributes.Add("onclick", "scrudSelectRadioById(this.id);");
-                        e.Row.Cells[0].Controls.Add(radio);
-                    }
-                    break;
+                        //Formerly an HtmlInputRadioButton (Name/ID "SelectRadio", ClientIDMode.Predictable) added to the
+                        //first cell. The id starts with "SelectRadio" and is unique per row; the value is the key column.
+                        string radioId = "SelectRadio_" + e.Row.RowIndex.ToString(CultureInfo.InvariantCulture);
+                        string radioValue = e.Row.Cells[1].Text;
 
-                case DataControlRowType.Header:
+                        //radio.Attributes.Add("onclick", "scrudSelectRadioById(this.id);");
+                        e.Row.Cells[0].Template = this.GetSelectRadio(radioId, radioValue);
+                    }
+
+                    break;
+                case MixERPGridRowType.Header:
                     for (var i = 1; i < e.Row.Cells.Count; i++)
                     {
                         var cellText = e.Row.Cells[i].Text;
-
                         cellText = ScrudLocalizationHelper.GetResourceString(this.GetResourceClassName(), cellText);
-
                         e.Row.Cells[i].Text = cellText;
                     }
+
                     break;
             }
+        }
+
+        private RenderFragment GetSelectRadio(string radioId, string radioValue)
+        {
+            return (RenderTreeBuilder builder) =>
+            {
+                builder.OpenElement(0, "input");
+                builder.AddAttribute(1, "type", "radio");
+                builder.AddAttribute(2, "name", radioId);
+                builder.AddAttribute(3, "id", radioId);
+                builder.AddAttribute(4, "value", radioValue);
+                builder.AddAttribute(5, "checked", this.selectedRadioValue != null && string.Equals(this.selectedRadioValue, radioValue, StringComparison.Ordinal));
+                builder.CloseElement();
+            };
         }
     }
 }

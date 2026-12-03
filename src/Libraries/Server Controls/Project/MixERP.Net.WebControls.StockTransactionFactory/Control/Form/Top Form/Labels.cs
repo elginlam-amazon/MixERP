@@ -17,40 +17,39 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
+using Microsoft.AspNetCore.Mvc.Rendering;
 using MixERP.Net.Common.Helpers;
 using MixERP.Net.i18n.Resources;
 using MixERP.Net.WebControls.StockTransactionFactory.Helpers;
-using System.Web.UI.HtmlControls;
 
 namespace MixERP.Net.WebControls.StockTransactionFactory
 {
     public partial class StockTransactionForm
     {
-        private void AddTopFormLabels(HtmlTable table)
+        private TagBuilder AddTopFormLabels()
         {
-            using (HtmlTableRow header = new HtmlTableRow())
+            TagBuilder header = new TagBuilder("tr");
+
+            TableHelper.AddCell(header, HtmlControlHelper.GetLabelHtml(Titles.ValueDate, "DateTextBox"));
+
+            if (this.ShowStore)
             {
-                TableHelper.AddCell(header, HtmlControlHelper.GetLabelHtml(Titles.ValueDate, "DateTextBox"));
-
-                if (this.ShowStore)
-                {
-                    TableHelper.AddCell(header, HtmlControlHelper.GetLabelHtml(Titles.SelectStore, "StoreSelect"));
-                }
-
-                TableHelper.AddCell(header, HtmlControlHelper.GetLabelHtml(Titles.SelectParty, "PartyCodeInputText"));
-                TableHelper.AddCell(header, string.Empty);
-
-                if (this.ShowPriceTypes)
-                {
-                    TableHelper.AddCell(header, HtmlControlHelper.GetLabelHtml(Titles.PriceType, "PriceTypeSelect"));
-                }
-
-                TableHelper.AddCell(header, HtmlControlHelper.GetLabelHtml(Titles.ReferenceNumberAbbreviated, "ReferenceNumberInputText"));
-                TableHelper.AddCell(header, string.Empty);
-                TableHelper.AddCell(header, string.Empty);
-
-                table.Rows.Add(header);
+                TableHelper.AddCell(header, HtmlControlHelper.GetLabelHtml(Titles.SelectStore, "StoreSelect"));
             }
+
+            TableHelper.AddCell(header, HtmlControlHelper.GetLabelHtml(Titles.SelectParty, "PartyCodeInputText"));
+            TableHelper.AddCell(header, string.Empty);
+
+            if (this.ShowPriceTypes)
+            {
+                TableHelper.AddCell(header, HtmlControlHelper.GetLabelHtml(Titles.PriceType, "PriceTypeSelect"));
+            }
+
+            TableHelper.AddCell(header, HtmlControlHelper.GetLabelHtml(Titles.ReferenceNumberAbbreviated, "ReferenceNumberInputText"));
+            TableHelper.AddCell(header, string.Empty);
+            TableHelper.AddCell(header, string.Empty);
+
+            return header;
         }
     }
 }

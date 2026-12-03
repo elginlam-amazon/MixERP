@@ -47,10 +47,10 @@ namespace MixERP.Net.Core.Modules.Purchase.Data.Transactions
                 command.Parameters.AddWithValue("@LoginId", loginId);
                 command.Parameters.AddWithValue("@ValueDate", valueDate);
                 command.Parameters.AddWithValue("@StoreId", storeId);
-                command.Parameters.AddWithValue("@PartyCode", partyCode);
+                command.Parameters.AddWithValue("@PartyCode", (object)partyCode ?? DBNull.Value);
                 command.Parameters.AddWithValue("@PriceTypeId", priceTypeId);
-                command.Parameters.AddWithValue("@ReferenceNumber", referenceNumber);
-                command.Parameters.AddWithValue("@StatementReference", statementReference);
+                command.Parameters.AddWithValue("@ReferenceNumber", (object)referenceNumber ?? DBNull.Value);
+                command.Parameters.AddWithValue("@StatementReference", (object)statementReference ?? DBNull.Value);
 
                 command.Parameters.AddRange(StockMasterDetailHelper.AddStockMasterDetailParameter(details).ToArray());
                 command.Parameters.AddRange(AttachmentHelper.AddAttachmentParameter(attachments).ToArray());

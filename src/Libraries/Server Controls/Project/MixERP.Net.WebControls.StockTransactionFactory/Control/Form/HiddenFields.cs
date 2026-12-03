@@ -17,141 +17,129 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
-using System.Web.UI;
-using System.Web.UI.WebControls;
+using System.Collections.Generic;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Html;
+using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace MixERP.Net.WebControls.StockTransactionFactory
 {
     public partial class StockTransactionForm
     {
-        private void CreateHiddenFields(Control container)
+        private void CreateHiddenFields(ICollection<RenderFragment> container)
         {
-            this.CreateItemCodeHidden(container);
-            this.CreateItemIdHidden(container);
-            this.CreateModeHidden(container);
-            this.CreatePartyCodeHidden(container);
-            this.CreatePartyIdHidden(container);
-            this.CreateProductGridViewDataHidden(container);
-            this.CreatePriceTypeIdHidden(container);
-            this.CreateTranIdCollectionHidden(container);
-            this.CreateUnitIdHidden(container);
-            this.CreateUnitNameHidden(container);
-            this.CreateStoreIdHidden(container);
-            this.CreateShipperIdHidden(container);
-            this.CreateShippingAddressCodeHidden(container);
-            this.CreateSalesPersonIdHidden(container);
+            HtmlContentBuilder hiddenFields = new HtmlContentBuilder();
+
+            this.CreateItemCodeHidden(hiddenFields);
+            this.CreateItemIdHidden(hiddenFields);
+            this.CreateModeHidden(hiddenFields);
+            this.CreatePartyCodeHidden(hiddenFields);
+            this.CreatePartyIdHidden(hiddenFields);
+            this.CreateProductGridViewDataHidden(hiddenFields);
+            this.CreatePriceTypeIdHidden(hiddenFields);
+            this.CreateTranIdCollectionHidden(hiddenFields);
+            this.CreateUnitIdHidden(hiddenFields);
+            this.CreateUnitNameHidden(hiddenFields);
+            this.CreateStoreIdHidden(hiddenFields);
+            this.CreateShipperIdHidden(hiddenFields);
+            this.CreateShippingAddressCodeHidden(hiddenFields);
+            this.CreateSalesPersonIdHidden(hiddenFields);
+
+            AddContent(container, hiddenFields);
         }
 
-        private void CreateItemCodeHidden(Control container)
+        /// <summary>
+        ///     The former HiddenField: always renders <c>&lt;input type="hidden" name="id" id="id" value="" /&gt;</c>.
+        /// </summary>
+        private static TagBuilder CreateHiddenField(string id)
         {
-            this.itemCodeHidden = new HiddenField();
-            this.itemCodeHidden.ID = "ItemCodeHidden";
-
-            container.Controls.Add(this.itemCodeHidden);
+            TagBuilder hidden = CreateInput(id, "hidden");
+            hidden.Attributes["value"] = string.Empty;
+            return hidden;
         }
 
-        private void CreateItemIdHidden(Control container)
+        private void CreateItemCodeHidden(HtmlContentBuilder container)
         {
-            this.itemIdHidden = new HiddenField();
-            this.itemIdHidden.ID = "ItemIdHidden";
-
-            container.Controls.Add(this.itemIdHidden);
+            this.itemCodeHidden = CreateHiddenField("ItemCodeHidden");
+            container.AppendHtml(this.itemCodeHidden);
         }
 
-        private void CreateModeHidden(Control container)
+        private void CreateItemIdHidden(HtmlContentBuilder container)
         {
-            this.modeHidden = new HiddenField();
-            this.modeHidden.ID = "ModeHiddenField";
-
-            container.Controls.Add(this.modeHidden);
+            this.itemIdHidden = CreateHiddenField("ItemIdHidden");
+            container.AppendHtml(this.itemIdHidden);
         }
 
-        private void CreatePartyCodeHidden(Control container)
+        private void CreateModeHidden(HtmlContentBuilder container)
         {
-            this.partyCodeHidden = new HiddenField();
-            this.partyCodeHidden.ID = "PartyCodeHidden";
-
-            container.Controls.Add(this.partyCodeHidden);
+            this.modeHidden = CreateHiddenField("ModeHiddenField");
+            container.AppendHtml(this.modeHidden);
         }
 
-        private void CreatePartyIdHidden(Control container)
+        private void CreatePartyCodeHidden(HtmlContentBuilder container)
         {
-            this.partyIdHidden = new HiddenField();
-            this.partyIdHidden.ID = "PartyIdHidden";
-
-            container.Controls.Add(this.partyIdHidden);
+            this.partyCodeHidden = CreateHiddenField("PartyCodeHidden");
+            container.AppendHtml(this.partyCodeHidden);
         }
 
-        private void CreateProductGridViewDataHidden(Control container)
+        private void CreatePartyIdHidden(HtmlContentBuilder container)
         {
-            this.productGridViewDataHidden = new HiddenField();
-            this.productGridViewDataHidden.ID = "ProductGridViewDataHidden";
-
-            container.Controls.Add(productGridViewDataHidden);
+            this.partyIdHidden = CreateHiddenField("PartyIdHidden");
+            container.AppendHtml(this.partyIdHidden);
         }
 
-        private void CreatePriceTypeIdHidden(Control container)
+        private void CreateProductGridViewDataHidden(HtmlContentBuilder container)
         {
-            this.priceTypeIdHidden = new HiddenField();
-            this.priceTypeIdHidden.ID = "PriceTypeIdHidden";
-
-            container.Controls.Add(this.priceTypeIdHidden);
+            this.productGridViewDataHidden = CreateHiddenField("ProductGridViewDataHidden");
+            container.AppendHtml(this.productGridViewDataHidden);
         }
 
-        private void CreateTranIdCollectionHidden(Control container)
+        private void CreatePriceTypeIdHidden(HtmlContentBuilder container)
         {
-            this.tranIdCollectionHidden = new HiddenField();
-            this.tranIdCollectionHidden.ID = "TranIdCollectionHiddenField";
-
-            container.Controls.Add(this.tranIdCollectionHidden);
+            this.priceTypeIdHidden = CreateHiddenField("PriceTypeIdHidden");
+            container.AppendHtml(this.priceTypeIdHidden);
         }
 
-        private void CreateUnitIdHidden(Control container)
+        private void CreateTranIdCollectionHidden(HtmlContentBuilder container)
         {
-            this.unitIdHidden = new HiddenField();
-            this.unitIdHidden.ID = "UnitIdHidden";
-
-            container.Controls.Add(this.unitIdHidden);
+            this.tranIdCollectionHidden = CreateHiddenField("TranIdCollectionHiddenField");
+            container.AppendHtml(this.tranIdCollectionHidden);
         }
 
-        private void CreateUnitNameHidden(Control container)
+        private void CreateUnitIdHidden(HtmlContentBuilder container)
         {
-            this.unitNameHidden = new HiddenField();
-            this.unitNameHidden.ID = "UnitNameHidden";
-
-            container.Controls.Add(this.unitNameHidden);
+            this.unitIdHidden = CreateHiddenField("UnitIdHidden");
+            container.AppendHtml(this.unitIdHidden);
         }
 
-        private void CreateStoreIdHidden(Control container)
+        private void CreateUnitNameHidden(HtmlContentBuilder container)
         {
-            this.storeIdHidden = new HiddenField();
-            this.storeIdHidden.ID = "StoreIdHidden";
-
-            container.Controls.Add(this.storeIdHidden);
+            this.unitNameHidden = CreateHiddenField("UnitNameHidden");
+            container.AppendHtml(this.unitNameHidden);
         }
 
-        private void CreateShipperIdHidden(Control container)
+        private void CreateStoreIdHidden(HtmlContentBuilder container)
         {
-            this.shipperIdHidden = new HiddenField();
-            this.shipperIdHidden.ID = "ShipperIdHidden";
-
-            container.Controls.Add(this.shipperIdHidden);
+            this.storeIdHidden = CreateHiddenField("StoreIdHidden");
+            container.AppendHtml(this.storeIdHidden);
         }
 
-        private void CreateShippingAddressCodeHidden(Control container)
+        private void CreateShipperIdHidden(HtmlContentBuilder container)
         {
-            this.shippingAddressCodeHidden = new HiddenField();
-            this.shippingAddressCodeHidden.ID = "ShippingAddressCodeHidden";
-
-            container.Controls.Add(this.shippingAddressCodeHidden);
+            this.shipperIdHidden = CreateHiddenField("ShipperIdHidden");
+            container.AppendHtml(this.shipperIdHidden);
         }
 
-        private void CreateSalesPersonIdHidden(Control container)
+        private void CreateShippingAddressCodeHidden(HtmlContentBuilder container)
         {
-            this.salesPersonIdHidden = new HiddenField();
-            this.salesPersonIdHidden.ID = "SalesPersonIdHidden";
+            this.shippingAddressCodeHidden = CreateHiddenField("ShippingAddressCodeHidden");
+            container.AppendHtml(this.shippingAddressCodeHidden);
+        }
 
-            container.Controls.Add(this.salesPersonIdHidden);
+        private void CreateSalesPersonIdHidden(HtmlContentBuilder container)
+        {
+            this.salesPersonIdHidden = CreateHiddenField("SalesPersonIdHidden");
+            container.AppendHtml(this.salesPersonIdHidden);
         }
     }
 }

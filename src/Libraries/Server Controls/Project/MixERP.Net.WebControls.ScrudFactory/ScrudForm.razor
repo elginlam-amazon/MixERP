@@ -1,0 +1,240 @@
+@*
+    Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+    This file is part of MixERP, licensed under the GNU General Public License v3 or later.
+
+    Blazor replacement of the WebForms ScrudForm (CompositeControl). The markup mirrors the control tree built by
+    CreateChildControls (ScrudForm/Control.cs → LoadScrudContainer): the container panel, the title, the ruler, the
+    description, then the ScrudUpdatePanel region (top command panel, message, grid panel, form panel, bottom command
+    panel, the UserIdHidden / OfficeCodeHidden fields). The render state is prepared by the partial class files under
+    ScrudForm/. Element ids are static (the host uses clientIDMode="Static"): Scrud.js and the host scripts select them.
+
+    The ScrudUpdatePanel region is keyed with updatePanelVersion: a server event increments it, which replaces the
+    whole region content like the UpdatePanel partial update did; OnAfterRenderAsync then calls scrudInitialize().
+    Labels and literals that held HTML (title, description, required field details) render as markup, as Label.Text
+    did; the message text is rendered as text (HTML-encoded).
+*@
+@namespace MixERP.Net.WebControls.ScrudFactory
+@using System
+@using Microsoft.AspNetCore.Components
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.AspNetCore.Components.Web
+@using MixERP.Net.WebControls.Common
+@using MixERP.Net.WebControls.ScrudFactory.Controls
+@implements IDisposable
+
+@if (this.scrudContainer)
+{
+    <PageTitle>@this.pageTitle</PageTitle>
+
+    <div>
+        @if (this.titleLabelCreated)
+        {
+            <div class="@this.titleDivCssClass"><span id="TitleLabel">@((MarkupString)(this.titleLabelText ?? string.Empty))</span></div>
+        }
+        @if (this.rulerCreated)
+        {
+            <div class="ui divider"></div>
+        }
+        @if (this.descriptionLabelCreated)
+        {
+            <span class="@this.descriptionLabelCssClass" style="display:block;">@((MarkupString)(this.descriptionLabelText ?? string.Empty))</span>
+        }
+        @if (this.updatePanelCreated)
+        {
+            <div id="ScrudUpdatePanel" @key="this.updatePanelVersion">
+                @this.RenderCommandPanel(this.topCommandPanel, this.topCommandPanelModel)
+
+                @if (this.messageLabelCreated)
+                {
+                    <span id="@this.messageLabelId" class="@this.messageLabelCssClass" style="@this.messageLabelStyle">@this.messageLabelText</span>
+                }
+
+                @if (this.gridPanelCreated)
+                {
+                    <div id="GridPanel" class="@this.gridPanelCssClass" style="@this.NullIfEmpty(this.GetGridPanelRenderStyle())">
+                        @this.RenderGrid()
+
+                        @if (this.lastValueHiddenCreated)
+                        {
+                            <input name="LastValueHidden" type="text" id="LastValueHidden" value="@this.NullIfEmpty(this.lastValueHiddenText)" style="@LastValueHiddenStyle" />
+                        }
+
+                        @if (this.pager != null)
+                        {
+                            <div class="@this.pager.CssClass">
+                                @foreach (ScrudPagerAnchor anchor in this.pager.Anchors)
+                                {
+                                    <a href="@anchor.Href" class="@anchor.CssClass" title="@anchor.Title">@if (anchor.IconCssClass != null)
+                                        {<i class="@anchor.IconCssClass"></i>}else
+                                        {@anchor.InnerText}</a>
+                                }
+                            </div>
+                        }
+                    </div>
+                }
+
+                @if (this.formPanelCreated)
+                {
+                    <div id="FormPanel" class="@this.formPanelCssClass" style="@this.formPanelStyle">
+                        @if (this.formCreated)
+                        {
+                            <div class="@this.formCssClass" role="form">
+                                @((MarkupString)(this.requiredFieldDetailsLiteral ?? string.Empty))
+                                <div>
+                                    <ScrudFieldTable Rows="this.formContainer" />
+                                </div>
+                                <table>
+                                    <tr>
+                                        <td class="label-cell"></td>
+                                        <td class="control-cell">
+                                            @if (this.useButtonCreated)
+                                            {
+                                                @* OnClientClick "scrudDispalyLoading();" runs through JS interop in UseButton_Click (an inline onclick
+                                                   attribute cannot coexist with the @onclick handler on one element). *@
+                                                <input type="submit" name="UseButton" value="@this.useButtonText" id="UseButton" class="@this.useButtonCssClass"
+                                                       @onclick="() => this.RunServerEventAsync(this.UseButton_Click)" @onclick:preventDefault="true" />
+                                            }
+                                            @if (this.saveButtonCreated)
+                                            {
+                                                @* OnClientClick "return(scrudClientValidation());" runs through JS interop in SaveButton_Click. *@
+                                                <input type="submit" name="SaveButton" value="@this.saveButtonText" id="SaveButton" class="@this.saveButtonCssClass"
+                                                       @onclick="() => this.RunServerEventAsync(this.SaveButton_Click)" @onclick:preventDefault="true" />
+                                            }
+                                            @if (this.cancelButtonCreated)
+                                            {
+                                                @* OnClientClick "$('#FormPanel').hide(500); $('#GridPanel').show(500);" runs through JS interop first in CancelButton_Click. *@
+                                                <input type="submit" name="CancelButton" value="@this.cancelButtonText" id="CancelButton" class="@this.cancelButtonCssClass"
+                                                       @onclick="() => this.RunServerEventAsync(this.CancelButton_Click)" @onclick:preventDefault="true" />
+                                            }
+                                            <input type="reset" value="@this.resetButtonValue" class="@this.resetButtonCssClass" />
+                                        </td>
+                                    </tr>
+                                </table>
+                            </div>
+                        }
+                    </div>
+                }
+
+                @this.RenderCommandPanel(this.bottomCommandPanel, this.bottomCommandPanelModel)
+
+                <input type="hidden" name="UserIdHidden" id="UserIdHidden" value="@this.userIdHiddenValue" />
+                <input type="hidden" name="OfficeCodeHidden" id="OfficeCodeHidden" value="@this.officeCodeHiddenValue" />
+            </div>
+        }
+    </div>
+}
+
+@code {
+    private string NullIfEmpty(string value)
+    {
+        return string.IsNullOrEmpty(value) ? null : value;
+    }
+
+    /// <summary>
+    ///     Renders a command panel: <c>&lt;div role="toolbar" class&gt;</c> with the buttons in the original order.
+    ///     The visible buttons keep their inline onclick strings, which click the hidden postback inputs.
+    /// </summary>
+    private RenderFragment RenderCommandPanel(CommandPanel panel, ScrudCommandPanelModel model) => @<text>
+        @if (model != null)
+        {
+            <div role="@model.Role" class="@model.CssClass">
+                @foreach (ScrudCommandButtonModel button in model.Buttons)
+                {
+                    if (button.Kind == ScrudCommandButtonKind.InputButton)
+                    {
+                        <button class="@button.CssClass" type="button" title="@button.Title" onclick="@button.OnClick">@((MarkupString)(button.InnerHtml ?? string.Empty))</button>
+                    }
+                    else
+                    {
+                        @* OnClientClick "return(scrudConfirmAction());" runs through JS interop in CommandPanelButton_Click. *@
+                        <input type="submit" name="@button.Id" value="@button.Value" id="@button.Id" title="@button.Title" class="@button.CssClass" role="@button.Role"
+                               @onclick="() => this.RunServerEventAsync(() => this.CommandPanelButton_Click(panel, button))" @onclick:preventDefault="true" />
+                    }
+                }
+            </div>
+        }
+    </text>;
+
+    /// <summary>
+    ///     Renders the FormGridView table from the MixERPGrid engine (the MixERPGridView markup), with the select
+    ///     column's data cells styled width:20px (TemplateField.ItemStyle.Width = 20).
+    /// </summary>
+    private RenderFragment RenderGrid() => @<text>
+        @if (this.formGridView != null)
+        {
+            <table cellspacing="0" rules="@this.formGridView.GetRules()" border="@this.formGridView.GetBorder()" id="@this.formGridView.ID" class="@this.formGridView.GetTableCssClass()" style="@this.GetFormGridViewRenderStyle()">
+                @if (this.formGridView.HeaderRow != null && this.formGridView.HeaderInTableHead)
+                {
+                    <thead>
+                        @this.RenderGridHeaderRow(this.formGridView.HeaderRow)
+                    </thead>
+                }
+                <tbody>
+                    @if (this.formGridView.HeaderRow != null && !this.formGridView.HeaderInTableHead)
+                    {
+                        @this.RenderGridHeaderRow(this.formGridView.HeaderRow)
+                    }
+                    @foreach (MixERPGridRow row in this.formGridView.Rows)
+                    {
+                        @this.RenderGridDataRow(row)
+                    }
+                    @if (this.formGridView.EmptyDataRow != null)
+                    {
+                        @this.RenderGridDataRow(this.formGridView.EmptyDataRow)
+                    }
+                </tbody>
+            </table>
+        }
+    </text>;
+
+    private RenderFragment RenderGridHeaderRow(MixERPGridRow row) => @<text>
+        @if (row.Visible)
+        {
+            <tr class="@row.CssClass">
+                @foreach (MixERPGridCell cell in row.Cells)
+                {
+                    <th scope="col" class="@cell.CssClass" colspan="@GetColumnSpan(cell)">@RenderGridCell(cell)</th>
+                }
+            </tr>
+        }
+    </text>;
+
+    private RenderFragment RenderGridDataRow(MixERPGridRow row) => @<text>
+        @if (row.Visible)
+        {
+            <tr class="@row.CssClass">
+                @foreach (MixERPGridCell cell in row.Cells)
+                {
+                    <td class="@cell.CssClass" colspan="@GetColumnSpan(cell)" style="@this.GetGridCellStyle(row, cell)">@RenderGridCell(cell)</td>
+                }
+            </tr>
+        }
+    </text>;
+
+    private string GetGridCellStyle(MixERPGridRow row, MixERPGridCell cell)
+    {
+        if (row.RowType == MixERPGridRowType.DataRow && cell.Column != null && ReferenceEquals(cell.Column, this.formGridViewSelectColumn))
+        {
+            return SelectColumnItemStyle;
+        }
+
+        return null;
+    }
+
+    private static string GetColumnSpan(MixERPGridCell cell)
+    {
+        return cell.ColumnSpan > 0 ? cell.ColumnSpan.ToString(System.Globalization.CultureInfo.InvariantCulture) : null;
+    }
+
+    private static RenderFragment RenderGridCell(MixERPGridCell cell) => builder =>
+    {
+        if (cell.Template != null)
+        {
+            builder.AddContent(0, cell.Template);
+        }
+        else
+        {
+            builder.AddMarkupContent(1, MixERPGrid.GetCellHtml(cell));
+        }
+    };
+}

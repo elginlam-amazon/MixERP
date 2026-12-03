@@ -1,22 +1,48 @@
-﻿var transactionGridView = $("#TransactionGridView");
+﻿/*jshint -W098*/
+/*global createFlaggedRows, getSelectedCheckBoxItemIds, printGridView, Resources, toogleSelection, parseFloat2, showWindow, now, user, office*/
+
+var transactionGridView = $("#TransactionGridView");
 var printButton = $("#PrintButton");
 
-$(document).ready(function () {
+/*
+Binds the print button, the flag colours, the preview buttons and the row selection of the current DOM. It runs on
+document ready and again after the Blazor component re-renders the grid (the WebForms postback re-ran the whole
+script). The handlers use the ".tvf" namespace so that a re-run never binds them twice.
+*/
+var transactionViewInit = function () {
+    transactionGridView = $("#TransactionGridView");
+    printButton = $("#PrintButton");
+
+    printButton.off('click.tvf').on('click.tvf', function () {
+        var templatePath = "/Reports/Print.html";
+        var headerPath = "/Reports/Assets/Header.aspx";
+        var title = $("h1").html();
+        var targetControlId = "TransactionGridView";
+        var date = now;
+        var windowName = "Journal";
+        var offsetFirst = 2;
+        var offsetLast = 2;
+
+        printGridView(templatePath, headerPath, title, targetControlId, date, user, office, windowName, offsetFirst, offsetLast);
+    });
+
     updateFlagColor();
     updatePreviewButtons();
-});
 
-printButton.click(function () {
-    var templatePath = "/Reports/Print.html";
-    var headerPath = "/Reports/Assets/Header.aspx";
-    var title = $("h1").html();
-    var targetControlId = "TransactionGridView";
-    var date = now;
-    var windowName = "Journal";
-    var offsetFirst = 2;
-    var offsetLast = 2;
+    transactionGridView.find('tr').off('click.tvf').on('click.tvf', function () {
+        var checkBox = $(this).find('td input:checkbox');
+        toogleSelection(checkBox);
+    });
 
-    printGridView(templatePath, headerPath, title, targetControlId, date, user, office, windowName, offsetFirst, offsetLast);
+    /*
+    The Blazor component renders a new #TransactionGridView table on every bind. Host scripts that cached the grid
+    element (e.g. VoucherVerification) must look it up again when this event fires, or use delegated handlers.
+    */
+    $(document).trigger('transactionview:rebound', [transactionGridView]);
+};
+
+$(document).ready(function () {
+    transactionViewInit();
 });
 
 var updateFlagColor = function () {
@@ -48,6 +74,8 @@ var updatePreviewButtons = function () {
 };
 
 var getSelectedItems = function () {
+    transactionGridView = $("#TransactionGridView");
+
     //Set the position of the column which contains the checkbox.
     var checkBoxColumnPosition = "2";
 
@@ -64,11 +92,6 @@ var getSelectedItems = function () {
         return false;
     }
 };
-
-transactionGridView.find('tr').click(function () {
-    var checkBox = $(this).find('td input:checkbox');
-    toogleSelection(checkBox);
-});
 
 function showCheckList(element) {
     var current = parseFloat2($(element).parent().parent().find("td:nth-child(3)").html());

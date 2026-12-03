@@ -17,13 +17,14 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
-using MixERP.Net.Common.Helpers;
-using MixERP.Net.Entities.Models.Transactions;
-using MixERP.Net.WebControls.StockTransactionViewFactory.Data.Models;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Linq;
+using System.Threading.Tasks;
+using MixERP.Net.Common.Helpers;
+using MixERP.Net.Entities.Models.Transactions;
+using MixERP.Net.WebControls.StockTransactionViewFactory.Data.Models;
 
 namespace MixERP.Net.WebControls.StockTransactionFactory
 {
@@ -32,33 +33,34 @@ namespace MixERP.Net.WebControls.StockTransactionFactory
         private const string sessionKey = "StockTransactionFactory";
         private const string mergeModelSessionKey = "Product";
 
+        /// <summary>
+        ///     Values read from the session during the prerender request, carried into the interactive render.
+        /// </summary>
+        private FormState restoredState;
+
         private void LoadValuesFromSession()
         {
-            if (this.Page == null || this.Page.Session[mergeModelSessionKey] == null)
+            MergeModel sessionModel = SessionHelper.GetSessionKey<MergeModel>(mergeModelSessionKey);
+
+            if (sessionModel == null)
             {
                 return;
             }
 
-            this.model = this.Page.Session[mergeModelSessionKey] as MergeModel;
+            this.model = sessionModel;
 
-            if (this.model == null)
-            {
-                return;
-            }
+            SetValue(this.partyCodeHidden, ToInvariantString(this.model.PartyCode));
+            SetValue(this.partyCodeInputText, ToInvariantString(this.model.PartyCode));
+            SetValue(this.priceTypeIdHidden, this.model.PriceTypeId.ToString(CultureInfo.InvariantCulture));
+            SetValue(this.storeIdHidden, this.model.StoreId.ToString(CultureInfo.InvariantCulture));
+            SetValue(this.shipperIdHidden, this.model.ShippingCompanyId.ToString(CultureInfo.InvariantCulture));
+            SetValue(this.shippingAddressCodeHidden, ToInvariantString(this.model.ShippingAddressCode));
+            SetValue(this.salesPersonIdHidden, this.model.SalesPersonId.ToString(CultureInfo.InvariantCulture));
+            SetValue(this.referenceNumberInputText, this.model.ReferenceNumber);
+            this.SetStatementReference(this.model.StatementReference);
 
-            this.partyCodeHidden.Value = this.model.PartyCode.ToString(CultureInfo.InvariantCulture);
-            this.partyCodeInputText.Value = this.model.PartyCode.ToString(CultureInfo.InvariantCulture);
-            this.priceTypeIdHidden.Value = this.model.PriceTypeId.ToString(CultureInfo.InvariantCulture);
-            this.storeIdHidden.Value = this.model.StoreId.ToString(CultureInfo.InvariantCulture);
-            this.shipperIdHidden.Value = this.model.ShippingCompanyId.ToString(CultureInfo.InvariantCulture);
-            this.shippingAddressCodeHidden.Value = this.model.ShippingAddressCode.ToString(CultureInfo.InvariantCulture);
-            this.salesPersonIdHidden.Value = this.model.SalesPersonId.ToString(CultureInfo.InvariantCulture);
-
-            this.referenceNumberInputText.Value = this.model.ReferenceNumber;
-            this.statementReferenceTextArea.Value = this.model.StatementReference;
-
-            this.Page.Session[sessionKey] = this.model.View;
-            this.tranIdCollectionHidden.Value = string.Join(",", this.model.TransactionIdCollection);
+            SessionHelper.AddSessionKey(sessionKey, this.model.View);
+            SetValue(this.tranIdCollectionHidden, string.Join(",", this.model.TransactionIdCollection));
         }
 
         private void ClearSession()
@@ -71,16 +73,18 @@ namespace MixERP.Net.WebControls.StockTransactionFactory
         {
             Collection<ProductDetail> productCollection = new Collection<ProductDetail>();
 
-            if (this.Page != null && this.Page.Session[sessionKey] != null)
+            Collection<ProductDetail> stored = SessionHelper.GetSessionKey<Collection<ProductDetail>>(sessionKey);
+
+            if (stored != null)
             {
                 //Get an instance of the ProductDetailsModel collection stored in session.
-                productCollection = (Collection<ProductDetail>)this.Page.Session[sessionKey];
+                productCollection = stored;
 
                 //Summate the collection.
                 productCollection = SummateProducts(productCollection);
 
                 //Store the summated table in session.
-                this.Page.Session[sessionKey] = productCollection;
+                SessionHelper.AddSessionKey(sessionKey, productCollection);
             }
 
             return productCollection;
@@ -119,6 +123,89 @@ namespace MixERP.Net.WebControls.StockTransactionFactory
             }
 
             return collection;
+        }
+
+        private static string ToInvariantString(string value)
+        {
+            // string.ToString(IFormatProvider) returns the string itself.
+            return value == null ? null : value.ToString(CultureInfo.InvariantCulture);
+        }
+
+        private string PersistenceKey
+        {
+            get { return "MixERP.StockTransactionForm." + (this.ID ?? string.Empty); }
+        }
+
+        private void TakePersistedState()
+        {
+            FormState state;
+
+            if (this.ApplicationState.TryTakeFromJson(this.PersistenceKey, out state) && state != null)
+            {
+                this.restoredState = state;
+            }
+        }
+
+        private Task PersistState()
+        {
+            this.ApplicationState.PersistAsJson(this.PersistenceKey, this.CaptureState());
+            return Task.CompletedTask;
+        }
+
+        private FormState CaptureState()
+        {
+            return new FormState
+            {
+                AttachmentCatalog = this.attachmentCatalog,
+                PartyCodeHidden = GetValue(this.partyCodeHidden),
+                PartyCodeInputText = GetValue(this.partyCodeInputText),
+                PriceTypeIdHidden = GetValue(this.priceTypeIdHidden),
+                ProductGridViewDataHidden = GetValue(this.productGridViewDataHidden),
+                ReferenceNumberInputText = GetValue(this.referenceNumberInputText),
+                SalesPersonIdHidden = GetValue(this.salesPersonIdHidden),
+                ShipperIdHidden = GetValue(this.shipperIdHidden),
+                ShippingAddressCodeHidden = GetValue(this.shippingAddressCodeHidden),
+                StatementReference = this.statementReferenceText,
+                StoreIdHidden = GetValue(this.storeIdHidden),
+                TranIdCollectionHidden = GetValue(this.tranIdCollectionHidden)
+            };
+        }
+
+        private void ApplyPersistedState()
+        {
+            FormState state = this.restoredState;
+
+            SetValue(this.partyCodeHidden, state.PartyCodeHidden);
+            SetValue(this.partyCodeInputText, state.PartyCodeInputText);
+            SetValue(this.priceTypeIdHidden, state.PriceTypeIdHidden);
+            SetValue(this.storeIdHidden, state.StoreIdHidden);
+            SetValue(this.shipperIdHidden, state.ShipperIdHidden);
+            SetValue(this.shippingAddressCodeHidden, state.ShippingAddressCodeHidden);
+            SetValue(this.salesPersonIdHidden, state.SalesPersonIdHidden);
+            SetValue(this.referenceNumberInputText, state.ReferenceNumberInputText);
+            this.SetStatementReference(state.StatementReference);
+            SetValue(this.tranIdCollectionHidden, state.TranIdCollectionHidden);
+            SetValue(this.productGridViewDataHidden, state.ProductGridViewDataHidden);
+        }
+
+        /// <summary>
+        ///     Form values carried from the prerender request into the interactive render
+        ///     (see <see cref="Microsoft.AspNetCore.Components.PersistentComponentState" />).
+        /// </summary>
+        internal sealed class FormState
+        {
+            public string AttachmentCatalog { get; set; }
+            public string PartyCodeHidden { get; set; }
+            public string PartyCodeInputText { get; set; }
+            public string PriceTypeIdHidden { get; set; }
+            public string ProductGridViewDataHidden { get; set; }
+            public string ReferenceNumberInputText { get; set; }
+            public string SalesPersonIdHidden { get; set; }
+            public string ShipperIdHidden { get; set; }
+            public string ShippingAddressCodeHidden { get; set; }
+            public string StatementReference { get; set; }
+            public string StoreIdHidden { get; set; }
+            public string TranIdCollectionHidden { get; set; }
         }
     }
 }

@@ -17,56 +17,56 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
-using MixERP.Net.Common.Helpers;
-using MixERP.Net.i18n.Resources;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Web.UI.HtmlControls;
-using System.Web.UI.WebControls;
+using Microsoft.AspNetCore.Html;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using MixERP.Net.Common.Helpers;
+using MixERP.Net.i18n.Resources;
 
 namespace MixERP.Net.WebControls.StockTransactionFactory
 {
     public partial class StockTransactionForm
     {
-        private void AddSalesTypeField(HtmlGenericControl container)
+        private void AddSalesTypeField(TagBuilder container)
         {
-            using (HtmlGenericControl salesTypeDiv = HtmlControlHelper.GetField())
+            TagBuilder salesTypeDiv = HtmlControlHelper.GetField();
+            salesTypeDiv.Attributes["id"] = "SalesTypeDiv";
+            salesTypeDiv.Attributes["style"] = "width:200px";
+
+            TagBuilder field = HtmlControlHelper.GetField();
+
+            TagBuilder label = HtmlControlHelper.GetLabel(Titles.SalesType, "SalesTypeSelect");
+            field.InnerHtml.AppendHtml(label);
+
+            TagBuilder salesTypeSelect = CreateSelect("SalesTypeSelect");
+
+            // The former DataSource/DataTextField="Text"/DataValueField="Value"/DataBind().
+            foreach (SelectListItem item in this.GetSalesTypes())
             {
-                salesTypeDiv.ID = "SalesTypeDiv";
-                salesTypeDiv.Attributes.Add("style", "width:200px");
+                TagBuilder option = new TagBuilder("option");
 
-                using (HtmlGenericControl field = HtmlControlHelper.GetField())
+                if (item.Selected)
                 {
-                    using (HtmlGenericControl label = HtmlControlHelper.GetLabel(Titles.SalesType, "SalesTypeSelect"))
-                    {
-                        field.Controls.Add(label);
-                    }
-
-                    using (HtmlSelect salesTypeSelect = new HtmlSelect())
-                    {
-                        salesTypeSelect.ID = "SalesTypeSelect";
-                        salesTypeSelect.DataSource = this.GetSalesTypes();
-                        salesTypeSelect.DataTextField = "Text";
-                        salesTypeSelect.DataValueField = "Value";
-                        salesTypeSelect.DataBind();
-
-                        field.Controls.Add(salesTypeSelect);
-                    }
-
-                    salesTypeDiv.Controls.Add(field);
+                    option.Attributes["selected"] = "selected";
                 }
 
-                container.Controls.Add(salesTypeDiv);
+                option.Attributes["value"] = item.Value;
+                option.InnerHtml.SetContent(item.Text);
+                salesTypeSelect.InnerHtml.AppendHtml(option);
             }
+
+            field.InnerHtml.AppendHtml(salesTypeSelect);
+            salesTypeDiv.InnerHtml.AppendHtml(field);
+
+            container.InnerHtml.AppendHtml(salesTypeDiv);
         }
 
-        private IEnumerable<ListItem> GetSalesTypes()
+        private IEnumerable<SelectListItem> GetSalesTypes()
         {
-            Collection<ListItem> items = new Collection<ListItem>();
-
-            items.Add(new ListItem(Titles.TaxableSales, "1"));
-            items.Add(new ListItem(Titles.NonTaxableSales, "0"));
-
+            Collection<SelectListItem> items = new Collection<SelectListItem>();
+            items.Add(new SelectListItem(Titles.TaxableSales, "1"));
+            items.Add(new SelectListItem(Titles.NonTaxableSales, "0"));
 
             if (this.model.NonTaxableSales)
             {

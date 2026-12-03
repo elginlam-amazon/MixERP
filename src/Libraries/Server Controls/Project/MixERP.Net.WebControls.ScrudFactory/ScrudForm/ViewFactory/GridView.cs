@@ -19,10 +19,10 @@ along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 
 using MixERP.Net.Common;
 using MixERP.Net.Common.Helpers;
+using MixERP.Net.Common.Models;
 using MixERP.Net.WebControls.ScrudFactory.Data;
 using System.Data;
 using System.Globalization;
-using System.Web.UI.WebControls;
 
 namespace MixERP.Net.WebControls.ScrudFactory
 {
@@ -38,17 +38,24 @@ namespace MixERP.Net.WebControls.ScrudFactory
                 limit = this.GetPageSize();
             }
 
+            //Formerly Page.Request["page"]; read case-insensitively from the query string of the current location.
+            string page = this.GetQueryStringValue("page");
 
-            if (this.Page.Request["page"] != null)
+            if (page != null)
             {
-                offset = (Conversion.TryCastInteger(this.Page.Request["page"]) - 1)*limit;
+                offset = (Conversion.TryCastInteger(page) - 1)*limit;
             }
 
             using (DataTable table = FormHelper.GetView(this.Catalog, this.ViewSchema, this.View, this.KeyColumn, limit, offset))
             {
+                //DataBind materializes the header and data rows (cell text) before the table is disposed.
                 this.formGridView.DataSource = table;
                 this.formGridView.DataBind();
+                this.formGridView.DataSource = null;
             }
+
+            //The radios are created anew by the binding and are not checked (no posted value applies to them).
+            this.selectedRadioValue = null;
         }
 
         private Unit GetGridViewWidth()
@@ -56,7 +63,6 @@ namespace MixERP.Net.WebControls.ScrudFactory
             if (this.GridViewWidth.Value.Equals(0))
             {
                 var width = Conversion.TryCastUnit(DbConfig.GetScrudParameter(this.Catalog, "GridViewDefaultWidth"));
-
                 return width;
             }
 
@@ -66,12 +72,10 @@ namespace MixERP.Net.WebControls.ScrudFactory
         private void LoadGrid()
         {
             this.BindGridView();
-
-            this.formGridView.Width = this.GetGridViewWidth();
-            this.formGridView.Attributes.Add("style", "white-space: nowrap;");
-
-            this.userIdHidden.Value = this.UserId.ToString(CultureInfo.InvariantCulture);
-            this.officeCodeHidden.Value = this.OfficeCode;
+            this.formGridViewWidth = this.GetGridViewWidth();
+            this.formGridViewAttributeStyle = "white-space: nowrap;";
+            this.userIdHiddenValue = this.UserId.ToString(CultureInfo.InvariantCulture);
+            this.officeCodeHiddenValue = this.OfficeCode;
         }
     }
 }

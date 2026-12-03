@@ -17,28 +17,22 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
-using System.Web.UI.HtmlControls;
-using System.Web.UI.WebControls;
+using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace MixERP.Net.WebControls.StockTransactionFactory
 {
     public partial class StockTransactionForm
     {
-        private static void CreatePriceField(TableRow row)
+        private static void CreatePriceField(TagBuilder row)
         {
-            using (TableCell cell = new TableCell())
-            {
-                using (HtmlInputText priceInputText = new HtmlInputText())
-                {
-                    priceInputText.ID = "PriceInputText";
-                    priceInputText.Attributes.Add("title", "Alt + P");
-                    priceInputText.Attributes.Add("class", "currency text-right");
+            TagBuilder cell = new TagBuilder("td");
 
-                    cell.Controls.Add(priceInputText);
-                }
+            TagBuilder priceInputText = CreateInput("PriceInputText", "text");
+            priceInputText.Attributes["title"] = "Alt + P";
+            priceInputText.Attributes["class"] = "currency text-right";
+            cell.InnerHtml.AppendHtml(priceInputText);
 
-                row.Cells.Add(cell);
-            }
+            row.InnerHtml.AppendHtml(cell);
         }
     }
 }

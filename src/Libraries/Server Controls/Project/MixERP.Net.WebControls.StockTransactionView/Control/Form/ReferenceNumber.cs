@@ -17,25 +17,17 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
-using MixERP.Net.Common.Helpers;
-using MixERP.Net.i18n.Resources;
-using System.Web.UI.HtmlControls;
-
 namespace MixERP.Net.WebControls.StockTransactionViewFactory
 {
     public partial class StockTransactionView
     {
-        private void CreateReferenceNumberField(HtmlGenericControl container)
-        {
-            using (HtmlGenericControl field = HtmlControlHelper.GetField())
-            {
-                this.referenceNumberInputText = new HtmlInputText();
-                this.referenceNumberInputText.ID = "ReferenceNumberTextBox";
-                this.referenceNumberInputText.Attributes.Add("placeholder", Titles.ReferenceNumber);
+        /// <summary>Value of the ReferenceNumberTextBox filter input (markup in StockTransactionView.razor).</summary>
+        private string referenceNumberInputText;
 
-                field.Controls.Add(this.referenceNumberInputText);
-                container.Controls.Add(field);
-            }
+        /// <summary>HtmlInputText.Value returned an empty string for an empty input.</summary>
+        private string ReferenceNumberFilter
+        {
+            get { return this.referenceNumberInputText ?? string.Empty; }
         }
     }
 }

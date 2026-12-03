@@ -17,30 +17,26 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
-using MixERP.Net.Common.Helpers;
-using MixERP.Net.Entities;
+using MixERP.Net.ApplicationState;
 using MixERP.Net.WebControls.Common;
-using System.Web.UI.HtmlControls;
 
 namespace MixERP.Net.WebControls.StockTransactionViewFactory
 {
     public partial class StockTransactionView
     {
-        private void CreateDateToField(HtmlGenericControl container)
-        {
-            using (HtmlGenericControl field = HtmlControlHelper.GetField())
-            {
-                this.dateToDateTextBox = new DateTextBox();
-                this.dateToDateTextBox.ID = "DateToDateTextBox";
-                this.dateToDateTextBox.CssClass = "date";
-                this.dateToDateTextBox.Mode = FrequencyType.MonthEndDate;
-                this.dateToDateTextBox.Required = true;
-                this.dateToDateTextBox.Catalog = this.Catalog;
-                this.dateToDateTextBox.OfficeId = this.OfficeId;
+        /// <summary>The DateToDateTextBox (markup in StockTransactionView.razor), used for validation.</summary>
+        private DateTextBox dateToDateTextBox;
 
-                field.Controls.Add(this.dateToDateTextBox);
-                container.Controls.Add(field);
-            }
+        /// <summary>The date text, two-way bound to the date text box.</summary>
+        private string dateToText;
+
+        /// <summary>
+        ///     The original DateTextBox (Mode = FrequencyType.MonthEndDate) initialized its text from the office's
+        ///     frequency dates when OfficeId was assigned.
+        /// </summary>
+        private void InitializeDateTo(FrequencyDates dates)
+        {
+            this.dateToText = dates.MonthEndDate.ToShortDateString();
         }
     }
 }

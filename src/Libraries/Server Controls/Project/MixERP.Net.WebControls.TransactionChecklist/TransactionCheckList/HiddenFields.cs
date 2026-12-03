@@ -17,23 +17,33 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
-using System.Web.UI;
-using System.Web.UI.HtmlControls;
-using System.Web.UI.WebControls;
-
 namespace MixERP.Net.WebControls.TransactionChecklist
 {
     public partial class TransactionChecklistForm
     {
-        private HiddenField emailHidden;
+        /// <summary>
+        ///     Static client id of the hidden field TransactionChecklist.js fills with the e-mail template (the rendered
+        ///     report). The field is deliberately not bound by Blazor: its value is written client-side.
+        /// </summary>
+        private const string EmailHiddenId = "EmailHidden";
 
-        private void AddEmailHidden(HtmlGenericControl p)
+        /// <summary>
+        ///     Returns the client-side value of the EmailHidden field (formerly HiddenField.Value after the postback) as
+        ///     UTF-8 bytes, so that .NET can read it as a stream (IJSStreamReference).
+        /// </summary>
+        private const string ReadEmailHiddenScript = "(function(){var e=document.getElementById('" + EmailHiddenId + "');return new TextEncoder().encode(e?e.value:'');})()";
+
+        /// <summary>
+        ///     Upper bound for the e-mail template read from the page: the 4 MB default request limit that bounded the
+        ///     former form postback.
+        /// </summary>
+        private const long MaxEmailTemplateSize = 4L * 1024 * 1024;
+
+        private bool displayEmailHidden;
+
+        private void AddEmailHidden()
         {
-            this.emailHidden = new HiddenField();
-            this.emailHidden.ID = "EmailHidden";
-            this.emailHidden.ClientIDMode = ClientIDMode.Static;
-
-            p.Controls.Add(this.emailHidden);
+            this.displayEmailHidden = true;
         }
     }
 }

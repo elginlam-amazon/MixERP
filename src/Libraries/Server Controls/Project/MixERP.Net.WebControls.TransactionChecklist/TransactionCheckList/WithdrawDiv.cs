@@ -17,146 +17,44 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
-using MixERP.Net.i18n.Resources;
-using System.Web.UI;
-using System.Web.UI.HtmlControls;
-using System.Web.UI.WebControls;
-
 namespace MixERP.Net.WebControls.TransactionChecklist
 {
     public partial class TransactionChecklistForm
     {
-        private Button okButton;
-        private TextBox reasonTextBox;
+        /// <summary>
+        ///     Text of the former reasonTextBox (multi-line, 5 rows, static id ReasonTextBox).
+        /// </summary>
+        private string reasonText;
 
-        private void AddCancelButton(HtmlGenericControl p)
+        /// <summary>
+        ///     True while the former ReasonTextBoxRequired RequiredFieldValidator has failed (Display=Dynamic: the
+        ///     message is only rendered while invalid).
+        /// </summary>
+        private bool reasonRequiredFailed;
+
+        private bool displayWithdrawDiv;
+
+        private void AddWidthdrawDiv()
         {
-            using (HtmlInputButton button = new HtmlInputButton())
-            {
-                button.ID = "CancelButton";
-                button.CausesValidation = false;
-                button.Value = Titles.Cancel;
-                button.Attributes.Add("class", "ui red small submit button");
-
-                p.Controls.Add(button);
-            }
+            this.displayWithdrawDiv = this.DisplayWithdrawButton;
         }
 
-        private void AddOkButton(HtmlGenericControl p)
+        /// <summary>
+        ///     RequiredFieldValidator semantics: the value is invalid when it is empty after trimming.
+        /// </summary>
+        private bool ValidateReason()
         {
-            this.okButton = new Button();
-            this.okButton.ID = "OKButton";
-            this.okButton.CausesValidation = true;
-            this.okButton.Text = Titles.OK;
-            this.okButton.Attributes.Add("class", "ui red small submit button");
-            this.okButton.Click += this.OkButton_Click;
-
-            p.Controls.Add(this.okButton);
+            this.reasonRequiredFailed = string.IsNullOrWhiteSpace(this.reasonText);
+            return !this.reasonRequiredFailed;
         }
 
-        private void AddReasonTextBox(HtmlGenericControl p)
+        /// <summary>
+        ///     The client-side validator re-validated on every change: clearing the field showed the message, filling
+        ///     it hid the message.
+        /// </summary>
+        private void ReasonTextBox_Changed()
         {
-            this.reasonTextBox = new TextBox();
-            this.reasonTextBox.ID = "ReasonTextBox";
-            this.reasonTextBox.ClientIDMode = ClientIDMode.Static;
-            this.reasonTextBox.TextMode = TextBoxMode.MultiLine;
-            this.reasonTextBox.Rows = 5;
-
-            p.Controls.Add(this.reasonTextBox);
-
-            using (RequiredFieldValidator reasonTextBoxRequired = new RequiredFieldValidator())
-            {
-                reasonTextBoxRequired.ID = "ReasonTextBoxRequired";
-                reasonTextBoxRequired.ControlToValidate = this.reasonTextBox.ID;
-                reasonTextBoxRequired.EnableClientScript = true;
-                reasonTextBoxRequired.ErrorMessage = Labels.ThisFieldIsRequired;
-                reasonTextBoxRequired.CssClass = "error-message";
-                reasonTextBoxRequired.Display = ValidatorDisplay.Dynamic;
-                p.Controls.Add(reasonTextBoxRequired);
-            }
-        }
-
-        private void AddSpacer(HtmlGenericControl div)
-        {
-            using (HtmlGenericControl spacer = new HtmlGenericControl("span"))
-            {
-                spacer.Attributes.Add("class", "spacer");
-                spacer.InnerHtml = "&nbsp;";
-                div.Controls.Add(spacer);
-            }
-        }
-
-        private void AddWidthdrawDiv(HtmlGenericControl p)
-        {
-            if (this.DisplayWithdrawButton)
-            {
-                using (HtmlGenericControl withdrawDiv = new HtmlGenericControl())
-                {
-                    withdrawDiv.TagName = "div";
-                    withdrawDiv.ID = "WithdrawDiv";
-                    withdrawDiv.Attributes.Add("style", "max-width:" + this.GetWidth() + "px;");
-
-                    this.AddWithdrawHeader(withdrawDiv);
-                    this.AddWithdrawPanelBody(withdrawDiv);
-                    this.AddWithdrawFooter(withdrawDiv);
-                    p.Controls.Add(withdrawDiv);
-                }
-            }
-        }
-
-        private void AddWithdrawFooter(HtmlGenericControl div)
-        {
-            using (HtmlGenericControl footer = new HtmlGenericControl("div"))
-            {
-                footer.Attributes.Add("class", "ui bottom attached red info message");
-                footer.InnerHtml = @"<i class='icon help'></i>" + Questions.AreYouSure;
-                div.Controls.Add(footer);
-            }
-        }
-
-        private void AddWithdrawHeader(HtmlGenericControl div)
-        {
-            using (HtmlGenericControl headerContainer = new HtmlGenericControl("div"))
-            {
-                headerContainer.Attributes.Add("class", "ui attached red message");
-                headerContainer.Attributes.Add("style", "display:block;");
-
-                using (HtmlGenericControl header = new HtmlGenericControl("div"))
-                {
-                    header.Attributes.Add("class", "header");
-                    header.InnerText = Questions.WithdrawalReason;
-                    headerContainer.Controls.Add(header);
-                }
-
-                div.Controls.Add(headerContainer);
-            }
-        }
-
-        private void AddWithdrawPanelBody(HtmlGenericControl div)
-        {
-            using (HtmlGenericControl form = new HtmlGenericControl("div"))
-            {
-                form.Attributes.Add("class", "ui form attached fluid segment");
-
-                using (HtmlGenericControl paragraph = new HtmlGenericControl("p"))
-                {
-                    paragraph.InnerText = Labels.TransactionWithdrawalInformation;
-                    form.Controls.Add(paragraph);
-                }
-
-                using (HtmlGenericControl field = new HtmlGenericControl("div"))
-                {
-                    field.Attributes.Add("class", "field");
-                    this.AddReasonTextBox(field);
-                    form.Controls.Add(field);
-                }
-
-                this.AddOkButton(form);
-                this.AddSpacer(form);
-                this.AddCancelButton(form);
-
-                div.Controls.Add(form);
-            }
+            this.ValidateReason();
         }
     }
 }

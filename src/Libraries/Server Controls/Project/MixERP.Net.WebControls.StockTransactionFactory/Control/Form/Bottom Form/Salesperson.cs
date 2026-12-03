@@ -17,34 +17,26 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
+using Microsoft.AspNetCore.Mvc.Rendering;
 using MixERP.Net.Common.Helpers;
 using MixERP.Net.i18n.Resources;
-using System.Web.UI.HtmlControls;
 
 namespace MixERP.Net.WebControls.StockTransactionFactory
 {
     public partial class StockTransactionForm
     {
-        private static void AddSalespersonField(HtmlGenericControl container)
+        private static void AddSalespersonField(TagBuilder container)
         {
-            using (HtmlGenericControl salespersonDiv = HtmlControlHelper.GetField())
-            {
-                salespersonDiv.ID = "SalespersonDiv";
+            TagBuilder salespersonDiv = HtmlControlHelper.GetField();
+            salespersonDiv.Attributes["id"] = "SalespersonDiv";
 
-                using (HtmlGenericControl label = HtmlControlHelper.GetLabel(Titles.Salesperson, "SalesPersonSelect"))
-                {
-                    salespersonDiv.Controls.Add(label);
-                }
+            TagBuilder label = HtmlControlHelper.GetLabel(Titles.Salesperson, "SalesPersonSelect");
+            salespersonDiv.InnerHtml.AppendHtml(label);
 
-                using (HtmlSelect salesPersonSelect = new HtmlSelect())
-                {
-                    salesPersonSelect.ID = "SalesPersonSelect";
-                    salespersonDiv.Controls.Add(salesPersonSelect);
-                }
+            TagBuilder salesPersonSelect = CreateSelect("SalesPersonSelect");
+            salespersonDiv.InnerHtml.AppendHtml(salesPersonSelect);
 
-
-                container.Controls.Add(salespersonDiv);
-            }
+            container.InnerHtml.AppendHtml(salespersonDiv);
         }
     }
 }

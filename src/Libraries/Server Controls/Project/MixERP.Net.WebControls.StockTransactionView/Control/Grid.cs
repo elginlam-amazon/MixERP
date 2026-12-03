@@ -16,76 +16,74 @@ GNU General Public License for more details.
 You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
-
+﻿
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
 using MixERP.Net.Common;
 using MixERP.Net.Entities;
 using MixERP.Net.Entities.Helpers;
 using MixERP.Net.WebControls.Common;
 using MixERP.Net.WebControls.StockTransactionViewFactory.Data.Helpers;
 using MixERP.Net.WebControls.StockTransactionViewFactory.Helpers;
-using System;
-using System.Web.UI;
-using System.Web.UI.HtmlControls;
-using System.Web.UI.WebControls;
 
 namespace MixERP.Net.WebControls.StockTransactionViewFactory
 {
     public partial class StockTransactionView
     {
-        private void AddGridView(Control container)
+        /// <summary>
+        ///     Instantiates the Actions and Select template columns of a data row (TemplateField.ItemTemplate).
+        ///     The action template instance is kept per row so RowDataBound can set its anchors (FindControl).
+        /// </summary>
+        private void ProductViewGridView_RowCreated(MixERPGridRowEventArgs e)
         {
-            using (HtmlGenericControl gridSegment = new HtmlGenericControl("div"))
+            if (e == null || e.Row.RowType != MixERPGridRowType.DataRow)
             {
-                gridSegment.Attributes.Add("style", "width:100%;overflow:auto;");
-
-                this.productViewGridView = new MixERPGridView();
-                this.productViewGridView.ID = "ProductViewGridView";
-                this.productViewGridView.GridLines = GridLines.None;
-                this.productViewGridView.CssClass = "ui nowrap table";
-                this.productViewGridView.AutoGenerateColumns = false;
-                this.productViewGridView.RowDataBound += this.ProductViewGridView_RowDataBound;
-
-                gridSegment.Controls.Add(this.productViewGridView);
-
-
-                container.Controls.Add(gridSegment);
+                return;
             }
+
+            int rowIndex = e.Row.RowIndex;
+
+            GridViewColumnHelper.StockTransactionViewActionTemplate actionTemplate = new GridViewColumnHelper.StockTransactionViewActionTemplate();
+            this.actionTemplates[rowIndex] = actionTemplate;
+            e.Row.Cells[0].Template = actionTemplate.InstantiateIn(rowIndex);
+
+            GridViewColumnHelper.StockTransactionViewSelectTemplate selectTemplate = new GridViewColumnHelper.StockTransactionViewSelectTemplate();
+            this.selectTemplates[rowIndex] = selectTemplate;
+            e.Row.Cells[1].Template = selectTemplate.InstantiateIn(rowIndex);
         }
 
-        private void ProductViewGridView_RowDataBound(object sender, GridViewRowEventArgs e)
+        private void ProductViewGridView_RowDataBound(MixERPGridRowEventArgs e)
         {
             if (e == null)
             {
                 return;
             }
-            if (e.Row.RowType == DataControlRowType.DataRow)
+            if (e.Row.RowType == MixERPGridRowType.DataRow)
             {
                 string id = e.Row.Cells[2].Text;
                 if (!string.IsNullOrWhiteSpace(id))
                 {
+                    GridViewColumnHelper.StockTransactionViewActionTemplate actionTemplate;
+                    this.actionTemplates.TryGetValue(e.Row.RowIndex, out actionTemplate);
+
                     if (!string.IsNullOrWhiteSpace(this.PreviewUrl))
                     {
-                        string popUpQuotationPreviewUrl = this.Page.ResolveUrl(this.PreviewUrl + "?TranId=" + id);
+                        string popUpQuotationPreviewUrl = this.ResolveUrl(this.PreviewUrl + "?TranId=" + id);
 
-                        using (HtmlAnchor printAnchor = (HtmlAnchor) e.Row.Cells[0].FindControl("PrintAnchor"))
+                        if (actionTemplate != null)
                         {
-                            if (printAnchor != null)
-                            {
-                                printAnchor.Attributes.Add("onclick",
-                                    "showWindow('" + popUpQuotationPreviewUrl + "');return false;");
-                            }
+                            actionTemplate.PrintAnchorOnClick = "showWindow('" + popUpQuotationPreviewUrl + "');return false;";
                         }
                     }
 
-                    using (HtmlAnchor checklistAnchor = (HtmlAnchor) e.Row.Cells[0].FindControl("ChecklistAnchor"))
+                    if (!string.IsNullOrWhiteSpace(this.ChecklistUrl))
                     {
-                        if (!string.IsNullOrWhiteSpace(this.ChecklistUrl))
+                        if (actionTemplate != null)
                         {
-                            if (checklistAnchor != null)
-                            {
-                                string checkListUrl = this.Page.ResolveUrl(this.ChecklistUrl + "?TranId=" + id);
-                                checklistAnchor.HRef = checkListUrl;
-                            }
+                            string checkListUrl = this.ResolveUrl(this.ChecklistUrl + "?TranId=" + id);
+                            actionTemplate.ChecklistAnchorHref = checkListUrl;
                         }
                     }
                 }
@@ -94,46 +92,58 @@ namespace MixERP.Net.WebControls.StockTransactionViewFactory
 
         private void LoadGridView()
         {
-            DateTime dateFrom = Conversion.TryCastDate(this.dateFromDateTextBox.Text);
-            DateTime dateTo = Conversion.TryCastDate(this.dateToDateTextBox.Text);
-            string office = this.officeInputText.Value;
-            string party = this.partyInputText.Value;
+            DateTime dateFrom = Conversion.TryCastDate(this.dateFromText);
+            DateTime dateTo = Conversion.TryCastDate(this.dateToText);
+            string office = this.OfficeFilter;
+            string party = this.PartyFilter;
             string priceType = string.Empty;
-            string user = this.userInputText.Value;
-            string referenceNumber = this.referenceNumberInputText.Value;
-            string statementReference = this.statementReferenceInputText.Value;
+            string user = this.UserFilter;
+            string referenceNumber = this.ReferenceNumberFilter;
+            string statementReference = this.StatementReferenceFilter;
             string bookName = TransactionBookHelper.GetInvariantTransactionBookName(this.Book, this.SubBook);
 
-            if (this.priceTypeInputText != null)
+            if (this.PriceTypeFieldVisible)
             {
-                priceType = this.priceTypeInputText.Value;
+                priceType = this.PriceTypeFilter;
             }
 
             int userId = this.UserId;
             int officeId = this.OfficeId;
 
-            GridViewColumnHelper.AddColumns(this.productViewGridView, this.SubBook);
+            // A new column list and data source make MixERPGridView re-bind (the equivalent of DataBind()).
+            List<MixERPGridColumn> columns = new List<MixERPGridColumn>();
+            GridViewColumnHelper.AddColumns(columns, this.SubBook);
+
+            IEnumerable dataSource;
 
             if (this.IsNonGlTransaction)
             {
-                this.productViewGridView.DataSource = NonGlStockTransaction.GetView(this.Catalog, userId, bookName, officeId, dateFrom,
-                    dateTo, office, party, priceType, user, referenceNumber, statementReference);
-                this.productViewGridView.DataBind();
-                return;
+                dataSource = NonGlStockTransaction.GetView(this.Catalog, userId, bookName, officeId, dateFrom,
+                    dateTo, office, party, priceType, user, referenceNumber, statementReference).ToList();
             }
-
-            if (this.Book == TranBook.Sales && this.SubBook == SubTranBook.Receipt)
+            else if (this.Book == TranBook.Sales && this.SubBook == SubTranBook.Receipt)
             {
-                this.productViewGridView.DataSource = CustomerReceipts.GetView(this.Catalog, userId, officeId, dateFrom, dateTo,
-                    office, party, user, referenceNumber, statementReference);
-                this.productViewGridView.DataBind();
-                return;
+                dataSource = CustomerReceipts.GetView(this.Catalog, userId, officeId, dateFrom, dateTo,
+                    office, party, user, referenceNumber, statementReference).ToList();
+            }
+            else
+            {
+                dataSource = GLStockTransaction.GetView(this.Catalog, userId, bookName, officeId, dateFrom,
+                    dateTo, office, party, priceType, user, referenceNumber, statementReference).ToList();
             }
 
+            this.DataBind(columns, dataSource);
+        }
 
-            this.productViewGridView.DataSource = GLStockTransaction.GetView(this.Catalog, userId, bookName, officeId, dateFrom,
-                dateTo, office, party, priceType, user, referenceNumber, statementReference);
-            this.productViewGridView.DataBind();
+        private void DataBind(IList<MixERPGridColumn> columns, object dataSource)
+        {
+            this.ReleaseRowTemplates();
+            this.gridColumns = columns;
+            this.gridDataSource = dataSource;
+
+            // Fresh grid DOM for every bind, so the client script binds the new rows exactly once.
+            this.gridLoadCounter++;
+            this.gridRebound = true;
         }
     }
 }

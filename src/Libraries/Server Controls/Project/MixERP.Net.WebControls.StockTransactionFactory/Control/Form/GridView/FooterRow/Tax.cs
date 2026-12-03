@@ -17,43 +17,33 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
-using System.Web.UI.HtmlControls;
-using System.Web.UI.WebControls;
+using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace MixERP.Net.WebControls.StockTransactionFactory
 {
     public partial class StockTransactionForm
     {
-        private static void CreateTaxFormField(TableRow row)
+        private static void CreateTaxFormField(TagBuilder row)
         {
-            using (TableCell cell = new TableCell())
-            {
-                using (HtmlSelect taxSelect = new HtmlSelect())
-                {
-                    taxSelect.ID = "TaxSelect";
-                    taxSelect.Attributes.Add("title", "Ctrl + T");
-                    cell.Controls.Add(taxSelect);
-                }
+            TagBuilder cell = new TagBuilder("td");
 
-                row.Cells.Add(cell);
-            }
+            TagBuilder taxSelect = CreateSelect("TaxSelect");
+            taxSelect.Attributes["title"] = "Ctrl + T";
+            cell.InnerHtml.AppendHtml(taxSelect);
+
+            row.InnerHtml.AppendHtml(cell);
         }
 
-        private static void CreateTaxtField(TableRow row)
+        private static void CreateTaxtField(TagBuilder row)
         {
-            using (TableCell cell = new TableCell())
-            {
-                using (HtmlInputText taxInputText = new HtmlInputText())
-                {
-                    taxInputText.ID = "TaxInputText";
-                    taxInputText.Attributes.Add("class", "currency text-right");
-                    taxInputText.Attributes.Add("readonly", "readonly");
+            TagBuilder cell = new TagBuilder("td");
 
-                    cell.Controls.Add(taxInputText);
-                }
+            TagBuilder taxInputText = CreateInput("TaxInputText", "text");
+            taxInputText.Attributes["class"] = "currency text-right";
+            taxInputText.Attributes["readonly"] = "readonly";
+            cell.InnerHtml.AppendHtml(taxInputText);
 
-                row.Cells.Add(cell);
-            }
+            row.InnerHtml.AppendHtml(cell);
         }
     }
 }

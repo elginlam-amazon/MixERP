@@ -17,152 +17,136 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
+using System;
+
 namespace MixERP.Net.WebControls.ScrudFactory
 {
     public partial class ScrudForm
     {
         private bool disposed;
 
-        public override void Dispose()
+        public void Dispose()
         {
             if (!this.disposed)
             {
                 this.Dispose(true);
-                base.Dispose();
+                GC.SuppressFinalize(this);
             }
         }
 
-        private void Dispose(bool disposing)
+        /// <summary>
+        ///     Releases the render state in the original order: the container and panel models, the form rows (and
+        ///     their IBrowserFile references), the grid, the required-field details literal, the buttons, the update
+        ///     panel, the hidden fields, the message, the title and the description, the grid panel and the command
+        ///     panels (unsubscribing their events), then the LocationChanged subscription.
+        /// </summary>
+        protected virtual void Dispose(bool disposing)
         {
             if (!disposing)
             {
                 return;
             }
 
-            if (this.scrudContainer != null)
+            if (this.scrudContainer)
             {
-                this.scrudContainer.Dispose();
-                this.scrudContainer = null;
+                this.scrudContainer = false;
             }
 
-            if (this.formPanel != null)
+            if (this.formPanelCreated)
             {
-                this.formPanel.Dispose();
-                this.formPanel = null;
+                this.formPanelCreated = false;
+                this.formPanelStyle = null;
             }
 
-            if (this.form != null)
+            if (this.formCreated)
             {
-                this.form.Dispose();
-                this.form = null;
+                this.formCreated = false;
             }
 
             if (this.formGridView != null)
             {
-                this.formGridView.RowDataBound -= this.FormGridView_RowDataBound;
-                this.formGridView.Dispose();
+                this.formGridView.RowDataBound = null;
+                this.formGridView.DataSource = null;
                 this.formGridView = null;
+                this.formGridViewSelectColumn = null;
             }
 
             if (this.requiredFieldDetailsLiteral != null)
             {
-                this.requiredFieldDetailsLiteral.Dispose();
                 this.requiredFieldDetailsLiteral = null;
             }
 
             if (this.formContainer != null)
             {
-                this.formContainer.Dispose();
+                this.ReleaseFormContainer();
                 this.formContainer = null;
             }
 
-            if (this.saveButton != null)
+            if (this.saveButtonCreated)
             {
-                this.saveButton.Click -= this.SaveButton_Click;
+                this.saveButtonCreated = false;
             }
 
-            if (this.saveButton != null)
+            if (this.useButtonCreated)
             {
-                this.saveButton.Dispose();
-                this.saveButton = null;
+                this.useButtonCreated = false;
             }
 
-            if (this.cancelButton != null)
+            if (this.cancelButtonCreated)
             {
-                this.cancelButton.Click -= this.CancelButton_Click;
+                this.cancelButtonCreated = false;
             }
 
-            if (this.cancelButton != null)
+            if (this.updatePanelCreated)
             {
-                this.cancelButton.Dispose();
-                this.cancelButton = null;
+                this.updatePanelCreated = false;
+                this.asyncPostBackControls.Clear();
             }
 
-            if (this.updatePanel != null)
+            if (this.userIdHiddenValue != null)
             {
-                this.updatePanel.Dispose();
-                this.updatePanel = null;
+                this.userIdHiddenValue = null;
             }
 
-            if (this.userIdHidden != null)
+            if (this.officeCodeHiddenValue != null)
             {
-                this.userIdHidden.Dispose();
-                this.userIdHidden = null;
+                this.officeCodeHiddenValue = null;
             }
 
-            if (this.officeCodeHidden != null)
+            if (this.messageLabelCreated)
             {
-                this.officeCodeHidden.Dispose();
-                this.officeCodeHidden = null;
+                this.messageLabelCreated = false;
+                this.ResetMessage();
             }
 
-            if (this.messageLabel != null)
+            if (this.titleLabelCreated)
             {
-                this.messageLabel.Dispose();
-                this.messageLabel = null;
+                this.titleLabelCreated = false;
+                this.titleLabelText = null;
             }
 
-            if (this.titleLabel != null)
+            if (this.descriptionLabelCreated)
             {
-                this.titleLabel.Dispose();
-                this.titleLabel = null;
+                this.descriptionLabelCreated = false;
+                this.descriptionLabelText = null;
             }
 
-            if (this.descriptionLabel != null)
+            if (this.gridPanelCreated)
             {
-                this.descriptionLabel.Dispose();
-                this.descriptionLabel = null;
+                this.gridPanelCreated = false;
+                this.gridPanelAttributeStyle = null;
+                this.lastValueHiddenCreated = false;
+                this.pager = null;
             }
 
+            //Top and bottom command panels: unsubscribe DeleteButtonClick / EditButtonClick and dispose.
+            this.ReleaseCommandPanels();
 
-            if (this.gridPanel != null)
+            if (this.locationChangedSubscribed && this.Navigation != null)
             {
-                this.gridPanel.Dispose();
-                this.gridPanel = null;
+                this.Navigation.LocationChanged -= this.Navigation_LocationChanged;
+                this.locationChangedSubscribed = false;
             }
-
-            if (this.formGridView != null)
-            {
-                this.formGridView.Dispose();
-                this.formGridView = null;
-            }
-
-            if (this.topCommandPanel != null)
-            {
-                this.topCommandPanel.DeleteButtonClick -= this.DeleteButton_Click;
-                this.topCommandPanel.EditButtonClick -= this.EditButton_Click;
-                this.topCommandPanel.Dispose();
-                this.topCommandPanel = null;
-            }
-
-            if (this.bottomCommandPanel != null)
-            {
-                this.bottomCommandPanel.DeleteButtonClick -= this.DeleteButton_Click;
-                this.bottomCommandPanel.EditButtonClick -= this.EditButton_Click;
-                this.bottomCommandPanel.Dispose();
-                this.bottomCommandPanel = null;
-            }
-
 
             this.disposed = true;
         }

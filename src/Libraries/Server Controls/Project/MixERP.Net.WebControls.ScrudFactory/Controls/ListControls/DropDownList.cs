@@ -24,64 +24,66 @@ using MixERP.Net.WebControls.ScrudFactory.Data;
 using MixERP.Net.WebControls.ScrudFactory.Helpers;
 using System;
 using System.Data;
+using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
-using System.Web.UI;
-using System.Web.UI.HtmlControls;
-using System.Web.UI.WebControls;
 
 namespace MixERP.Net.WebControls.ScrudFactory.Controls.ListControls
 {
     internal static class ScrudDropDownList
     {
-        internal static void AddDropDownList(string catalog, HtmlTable htmlTable, string resourceClassName, string itemSelectorPath, string columnName, bool isNullable, string tableSchema, string tableName, string tableColumn, string defaultValue, string displayFields, string displayViews, bool useDisplayViewsAsParent, string selectedValues, string errorCssClass, bool disabled)
+        internal static void AddDropDownList(string catalog, IList<ScrudFormRow> rows, string resourceClassName, string itemSelectorPath, string columnName, bool isNullable, string tableSchema, string tableName, string tableColumn, string defaultValue, string displayFields, string displayViews, bool useDisplayViewsAsParent, string selectedValues, string errorCssClass, bool disabled)
         {
             string label = ScrudLocalizationHelper.GetResourceString(resourceClassName, columnName);
 
-            using (DropDownList dropDownList = GetDropDownList(columnName + "_dropdownlist"))
+            ScrudFieldControl dropDownList = GetDropDownList(columnName + "_dropdownlist");
+            dropDownList.ColumnName = columnName;
+
+            if (disabled)
             {
-                if (disabled)
-                {
-                    dropDownList.Attributes.Add("disabled", "disabled");
-                }
-
-                using (DataTable table = GetTable(catalog, tableSchema, tableName, tableColumn, displayViews, useDisplayViewsAsParent))
-                {
-                    SetDisplayFields(catalog, dropDownList, table, tableSchema, tableName, tableColumn, displayFields);
-
-                    using (HtmlAnchor itemSelectorAnchor = GetItemSelector(catalog, dropDownList.ClientID, itemSelectorPath, tableSchema, tableName, tableColumn, displayViews, resourceClassName, label))
-                    {
-                        if (disabled)
-                        {
-                            itemSelectorAnchor.Attributes.Add("style", "pointer-events:none;");
-                        }
-
-                        SetSelectedValue(catalog, dropDownList, tableSchema, tableName, tableColumn, defaultValue, selectedValues);
-
-                        if (isNullable)
-                        {
-                            dropDownList.Items.Insert(0, new ListItem(String.Empty, String.Empty));
-                            ScrudFactoryHelper.AddDropDownList(htmlTable, label, dropDownList, itemSelectorAnchor, null);
-                        }
-                        else
-                        {
-                            RequiredFieldValidator required = ScrudFactoryHelper.GetRequiredFieldValidator(dropDownList, errorCssClass);
-                            ScrudFactoryHelper.AddDropDownList(htmlTable, label + Titles.RequiredFieldIndicator, dropDownList, itemSelectorAnchor, required);
-                        }
-                    }
-                }
+                //dropDownList.Attributes.Add("disabled", "disabled")
+                dropDownList.Disabled = true;
             }
 
+            using (DataTable table = GetTable(catalog, tableSchema, tableName, tableColumn, displayViews, useDisplayViewsAsParent))
+            {
+                SetDisplayFields(catalog, dropDownList, table, tableSchema, tableName, tableColumn, displayFields);
+
+                //The id is static, so the ClientID is the id.
+                ScrudItemSelectorAnchor itemSelectorAnchor = GetItemSelector(catalog, dropDownList.Id, itemSelectorPath, tableSchema, tableName, tableColumn, displayViews, resourceClassName, label);
+
+                // Note: the original dereferenced itemSelectorAnchor here without a null check, which threw a
+                // NullReferenceException for a disabled foreign key without an item selector. The null guard
+                // keeps the behaviour for every case that used to work.
+                if (disabled && itemSelectorAnchor != null)
+                {
+                    itemSelectorAnchor.Style = "pointer-events:none;";
+                }
+
+                SetSelectedValue(catalog, dropDownList, tableSchema, tableName, tableColumn, defaultValue, selectedValues);
+
+                if (isNullable)
+                {
+                    dropDownList.Items.Insert(0, new ScrudListItem(String.Empty, String.Empty));
+                    ScrudFactoryHelper.AddDropDownList(rows, label, dropDownList, itemSelectorAnchor, null);
+                }
+                else
+                {
+                    ScrudValidator required = ScrudFactoryHelper.GetRequiredFieldValidator(dropDownList, errorCssClass);
+                    ScrudFactoryHelper.AddDropDownList(rows, label + Titles.RequiredFieldIndicator, dropDownList, itemSelectorAnchor, required);
+                }
+            }
         }
 
-        private static DropDownList GetDropDownList(string id)
+        private static ScrudFieldControl GetDropDownList(string id)
         {
-            using (DropDownList dropDownList = new DropDownList())
+            //The id is static (ClientIDMode.Static).
+            ScrudFieldControl dropDownList = new ScrudFieldControl(ScrudFieldKind.DropDownList)
             {
-                dropDownList.ID = id;
-                dropDownList.ClientIDMode = ClientIDMode.Static;
+                Id = id
+            };
 
-                return dropDownList;
-            }
+            return dropDownList;
         }
 
 
@@ -130,45 +132,44 @@ namespace MixERP.Net.WebControls.ScrudFactory.Controls.ListControls
         /// <param name="resourceClassName">The resource class name containing localization.</param>
         /// <param name="columnNameLocalized">Localized name of the column to which item selector is bound to.</param>
         /// <returns></returns>
-        private static HtmlAnchor GetItemSelector(string catalog, string associatedControlId, string itemSelectorPath, string tableSchema, string tableName, string tableColumn, string displayViews, string resourceClassName, string columnNameLocalized)
+        private static ScrudItemSelectorAnchor GetItemSelector(string catalog, string associatedControlId, string itemSelectorPath, string tableSchema, string tableName, string tableColumn, string displayViews, string resourceClassName, string columnNameLocalized)
         {
             if (string.IsNullOrWhiteSpace(displayViews))
             {
                 return null;
             }
 
-            using (HtmlAnchor itemSelectorAnchor = new HtmlAnchor())
+            //string relation = string.Empty;
+
+            //Get the expression value of display view from comma separated list of expressions.
+            //The expression must be a valid fully qualified table or view name.
+            string viewRelation = GetExpressionValue(catalog, displayViews, tableSchema, tableName, tableColumn);
+
+            string schema = viewRelation.Split('.').First();
+            string view = viewRelation.Split('.').Last();
+
+            //Sanitize the schema and the view
+            schema = Sanitizer.SanitizeIdentifierName(schema);
+            view = Sanitizer.SanitizeIdentifierName(view);
+
+            if (string.IsNullOrWhiteSpace(schema) || string.IsNullOrWhiteSpace(view))
             {
-                //string relation = string.Empty;
-
-                //Get the expression value of display view from comma separated list of expressions.
-                //The expression must be a valid fully qualified table or view name.
-                string viewRelation = GetExpressionValue(catalog, displayViews, tableSchema, tableName, tableColumn);
-
-                string schema = viewRelation.Split('.').First();
-                string view = viewRelation.Split('.').Last();
-
-                //Sanitize the schema and the view
-                schema = Sanitizer.SanitizeIdentifierName(schema);
-                view = Sanitizer.SanitizeIdentifierName(view);
-
-                if (string.IsNullOrWhiteSpace(schema) || string.IsNullOrWhiteSpace(view))
-                {
-                    return null;
-                }
-
-                itemSelectorAnchor.Attributes["class"] = DbConfig.GetScrudParameter(catalog, "ItemSelectorAnchorCssClass");
-
-                itemSelectorAnchor.Attributes.Add("role", "item-selector");
-
-                itemSelectorAnchor.Attributes.Add("tabindex", "10000");
-                itemSelectorAnchor.Attributes.Add("data-title", columnNameLocalized);
-
-                itemSelectorAnchor.HRef = itemSelectorPath + "?Schema=" + schema + "&View=" + view +
-                                          "&AssociatedControlId=" + associatedControlId + "&ResourceClassName=" + resourceClassName;
-
-                return itemSelectorAnchor;
+                return null;
             }
+
+            ScrudItemSelectorAnchor itemSelectorAnchor = new ScrudItemSelectorAnchor();
+
+            itemSelectorAnchor.CssClass = DbConfig.GetScrudParameter(catalog, "ItemSelectorAnchorCssClass");
+
+            itemSelectorAnchor.Role = "item-selector";
+
+            itemSelectorAnchor.TabIndex = "10000";
+            itemSelectorAnchor.DataTitle = columnNameLocalized;
+
+            itemSelectorAnchor.Href = itemSelectorPath + "?Schema=" + schema + "&View=" + view +
+                                      "&AssociatedControlId=" + associatedControlId + "&ResourceClassName=" + resourceClassName;
+
+            return itemSelectorAnchor;
         }
 
         private static DataTable GetTable(string catalog, string tableSchema, string tableName, string tableColumn, string displayViews, bool useDisplayViewsAsParent)
@@ -197,7 +198,7 @@ namespace MixERP.Net.WebControls.ScrudFactory.Controls.ListControls
             return FormHelper.GetTable(catalog, tableSchema, tableName, "1");
         }
 
-        private static void SetDisplayFields(string catalog, DropDownList dropDownList, DataTable table, string tableSchema, string tableName, string tableColumn, string displayFields)
+        private static void SetDisplayFields(string catalog, ScrudFieldControl dropDownList, DataTable table, string tableSchema, string tableName, string tableColumn, string displayFields)
         {
             //See DisplayFields Property for more information.
 
@@ -216,14 +217,18 @@ namespace MixERP.Net.WebControls.ScrudFactory.Controls.ListControls
                     columnOrExpression = "DataTextField";
                 }
 
-                dropDownList.DataSource = table;
-                dropDownList.DataValueField = tableColumn;
-                dropDownList.DataTextField = columnOrExpression;
-                dropDownList.DataBind();
+                //DataSource = table, DataValueField = tableColumn, DataTextField = columnOrExpression, DataBind().
+                foreach (DataRow row in table.Rows)
+                {
+                    string text = Convert.ToString(row[columnOrExpression], CultureInfo.CurrentCulture);
+                    string value = Convert.ToString(row[tableColumn], CultureInfo.CurrentCulture);
+
+                    dropDownList.Items.Add(new ScrudListItem(text, value));
+                }
             }
         }
 
-        private static void SetSelectedValue(string catalog, DropDownList dropDownList, string schema, string table, string column, string postbackValue, string selectedValueExpressions)
+        private static void SetSelectedValue(string catalog, ScrudFieldControl dropDownList, string schema, string table, string column, string postbackValue, string selectedValueExpressions)
         {
             string selectedItemValue = string.Empty;
 
@@ -252,7 +257,7 @@ namespace MixERP.Net.WebControls.ScrudFactory.Controls.ListControls
                     if (value.StartsWith("'", StringComparison.OrdinalIgnoreCase))
                     {
                         //If the value starts with a quote, find the value by the text.
-                        ListItem item = dropDownList.Items.FindByText(value.Replace("'", ""));
+                        ScrudListItem item = dropDownList.Items.FindByText(value.Replace("'", ""));
 
                         if (item != null)
                         {
@@ -268,7 +273,7 @@ namespace MixERP.Net.WebControls.ScrudFactory.Controls.ListControls
 
             if (!string.IsNullOrWhiteSpace(selectedItemValue))
             {
-                dropDownList.SelectedValue = selectedItemValue;
+                dropDownList.Items.SelectedValue = selectedItemValue;
             }
         }
     }

@@ -36,10 +36,10 @@ namespace MixERP.Net.Core.Modules.Purchase.Data
             {
                 for (int i = 0; i < attachments.Count; i++)
                 {
-                    collection.Add(new NpgsqlParameter("@Comment" + i, attachments[i].Comment));
-                    collection.Add(new NpgsqlParameter("@FilePath" + i, attachments[i].FilePath));
-                    collection.Add(new NpgsqlParameter("@OriginalFileName" + i, attachments[i].OriginalFileName));
-                    collection.Add(new NpgsqlParameter("@Extension" + i, Path.GetExtension(attachments[i].OriginalFileName)));
+                    collection.Add(new NpgsqlParameter("@Comment" + i, (object)attachments[i].Comment ?? DBNull.Value));
+                    collection.Add(new NpgsqlParameter("@FilePath" + i, (object)attachments[i].FilePath ?? DBNull.Value));
+                    collection.Add(new NpgsqlParameter("@OriginalFileName" + i, (object)attachments[i].OriginalFileName ?? DBNull.Value));
+                    collection.Add(new NpgsqlParameter("@Extension" + i, (object)Path.GetExtension(attachments[i].OriginalFileName) ?? DBNull.Value));
                 }
             }
 

@@ -18,19 +18,22 @@ along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
 using MixERP.Net.Common.Helpers;
-using System.Security.Permissions;
-using System.Web;
-using System.Web.UI;
 
-[assembly: WebResource("MixERP.Net.WebControls.TransactionChecklist.Scripts.TransactionChecklist.js", "application/x-javascript")]
 namespace MixERP.Net.WebControls.TransactionChecklist
 {
     public partial class TransactionChecklistForm
     {
-        [AspNetHostingPermission(SecurityAction.Demand, Level = AspNetHostingPermissionLevel.Minimal)]
+        /// <summary>
+        ///     Manifest name of the embedded script (see the .csproj LogicalName). It is served by MixERP.Net.Common's
+        ///     MapCommonEmbeddedScripts() endpoint, which replaces [assembly: WebResource] + WebResource.axd.
+        /// </summary>
+        private const string ScriptResourceName = "MixERP.Net.WebControls.TransactionChecklist.Scripts.TransactionChecklist.js";
+
+        private const string ReinitializeScript = "if (typeof window.initializeTransactionChecklist === 'function') { window.initializeTransactionChecklist(); }";
+
         private void AddScript()
         {
-            JSUtility.AddJSReference(this.Page, "MixERP.Net.WebControls.TransactionChecklist.Scripts.TransactionChecklist.js", "TransactionChecklistForm", typeof(TransactionChecklistForm));
+            JSUtility.AddJSReference(this.Registry, ScriptResourceName, "TransactionChecklistForm", typeof(TransactionChecklistForm));
         }
     }
 }

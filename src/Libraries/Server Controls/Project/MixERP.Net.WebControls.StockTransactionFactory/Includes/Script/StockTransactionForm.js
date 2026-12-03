@@ -1143,48 +1143,59 @@ var showShippingAddress = function () {
 
 //Utilities
 function addShortcuts() {
+    shortcut.remove("F2");
     shortcut.add("F2", function () {
         url = "/Modules/Inventory/Setup/PartiesPopup.mix?modal=1&CallBackFunctionName=processCallBackActions&AssociatedControlId=PartyIdHidden";
         showWindow(url);
     });
 
+    shortcut.remove("F4");
     shortcut.add("F4", function () {
         url = "/Modules/Inventory/Setup/ItemsPopup.mix?modal=1&CallBackFunctionName=processCallBackActions&AssociatedControlId=ItemIdHidden";
         showWindow(url);
     });
 
+    shortcut.remove("ALT+C");
     shortcut.add("ALT+C", function () {
         itemCodeInputText.focus();
     });
 
+    shortcut.remove("CTRL+I");
     shortcut.add("CTRL+I", function () {
         itemSelect.focus();
     });
 
+    shortcut.remove("CTRL+Q");
     shortcut.add("CTRL+Q", function () {
         quantityInputText.focus();
     });
 
+    shortcut.remove("ALT+P");
     shortcut.add("ALT+P", function () {
         priceInputText.focus();
     });
 
+    shortcut.remove("CTRL+D");
     shortcut.add("CTRL+D", function () {
         discountInputText.focus();
     });
 
+    shortcut.remove("CTRL+R");
     shortcut.add("CTRL+R", function () {
         initializeAjaxData();
     });
 
+    shortcut.remove("CTRL+T");
     shortcut.add("CTRL+T", function () {
         taxSelect.focus();
     });
 
+    shortcut.remove("CTRL+U");
     shortcut.add("CTRL+U", function () {
         unitSelect.focus();
     });
 
+    shortcut.remove("CTRL+ENTER");
     shortcut.add("CTRL+ENTER", function () {
         if (taxSelect.is(":focus")) {
             addButton.focus();

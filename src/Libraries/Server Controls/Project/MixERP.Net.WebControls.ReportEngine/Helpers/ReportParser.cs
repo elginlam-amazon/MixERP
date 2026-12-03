@@ -20,6 +20,7 @@ along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 using MixERP.Net.Common;
 using MixERP.Net.Common.Helpers;
 using MixERP.Net.Framework;
+using MixERP.Net.Framework.Http;
 using MixERP.Net.i18n;
 using System;
 using System.Collections.Generic;
@@ -28,7 +29,6 @@ using System.Data;
 using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
-using System.Web;
 
 namespace MixERP.Net.WebControls.ReportEngine.Helpers
 {
@@ -72,9 +72,25 @@ namespace MixERP.Net.WebControls.ReportEngine.Helpers
             return expression;
         }
 
-        private static string GetDictionaryValue(string key)
+        /// <summary>
+        ///     The login id of the current request user (formerly read from the static request context).
+        ///     Null when there is no request, e.g. during interactive Blazor rendering; components capture the
+        ///     login id during the initial render and pass it to the 3-argument ParseExpression overload.
+        /// </summary>
+        public static string GetCurrentLoginId()
         {
-            string globalLoginId = HttpContext.Current.User.Identity.Name;
+            var context = HttpContextProvider.Current;
+
+            if (context == null || context.User == null || context.User.Identity == null)
+            {
+                return null;
+            }
+
+            return context.User.Identity.Name;
+        }
+
+        private static string GetDictionaryValue(string key, string globalLoginId)
+        {
 
             if (!string.IsNullOrWhiteSpace(globalLoginId))
             {
@@ -98,6 +114,11 @@ namespace MixERP.Net.WebControls.ReportEngine.Helpers
 
         public static string ParseExpression(string expression, Collection<DataTable> dataTableCollection)
         {
+            return ParseExpression(expression, dataTableCollection, GetCurrentLoginId());
+        }
+
+        public static string ParseExpression(string expression, Collection<DataTable> dataTableCollection, string globalLoginId)
+        {
             if (string.IsNullOrWhiteSpace(expression))
             {
                 return string.Empty;
@@ -118,7 +139,7 @@ namespace MixERP.Net.WebControls.ReportEngine.Helpers
                     sessionKey = sessionKey.Replace("CurrentOffice.", "");
                     sessionKey = sessionKey.Trim();
 
-                    string value = GetDictionaryValue(sessionKey);
+                    string value = GetDictionaryValue(sessionKey, globalLoginId);
 
                     expression = expression.Replace(word, value);
                 }

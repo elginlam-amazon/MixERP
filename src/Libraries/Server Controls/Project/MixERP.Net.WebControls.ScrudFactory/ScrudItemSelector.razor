@@ -1,0 +1,51 @@
+@*
+    Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+    This file is part of MixERP, licensed under the GNU General Public License v3 or later.
+
+    Blazor replacement of the WebForms ScrudItemSelector (CompositeControl). The markup mirrors the control tree
+    built by LoadItemSelector/LoadTopPanel/LoadGridPanel (ScrudItemSelector/ItemSelector.cs); the render state is
+    prepared by the partial class files under ScrudItemSelector/.
+*@
+@namespace MixERP.Net.WebControls.ScrudFactory
+@using System
+@using Microsoft.AspNetCore.Components
+@using Microsoft.AspNetCore.Components.Web
+@using MixERP.Net.WebControls.Common
+@implements IDisposable
+
+<div @ref="this.container">
+    <div class="@this.topPanelCssClass">
+        <div class="ui small form">
+            <div class="inline fields">
+                <div class="field">
+                    <select name="FilterDropDownList" id="FilterDropDownList" class="@this.filterDropDownListCssClass" @ref="this.filterSelect" @bind="this.selectedFilter">
+                        @foreach (FilterItem item in this.filterItems)
+                        {
+                            <option value="@item.Value">@item.Text</option>
+                        }
+                    </select>
+                </div>
+                <div class="field">
+                    <input name="FilterTextBox" type="text" id="FilterTextBox" class="@this.filterTextBoxCssClass" @ref="this.filterInputText" @bind="this.filterText" />
+                </div>
+                <input type="submit" name="GoButton" value="@this.goButtonText" id="GoButton" class="@this.goButtonCssClass" style="@this.goButtonStyle" @ref="this.goButton" @onclick="this.GoButton_Click" @onclick:preventDefault="true" />
+            </div>
+        </div>
+    </div>
+    <div id="GridPanel" class="@this.gridPanelCssClass" style="@this.gridPanelStyle" padding="@this.gridPanelPadding">
+        @if (this.searchGridViewBound)
+        {
+            <MixERPGridView @ref="this.searchGridView"
+                            ID="SearchGridView"
+                            style="@SearchGridViewStyle"
+                            GridLines="MixERPGridLines.None"
+                            CssClass="@this.searchGridViewCssClass"
+                            RowCssClass="@this.searchGridViewRowCssClass"
+                            AlternatingRowCssClass="@this.searchGridViewAlternatingRowCssClass"
+                            AutoGenerateColumns="true"
+                            RowDataBound="this.SearchGridView_RowDataBound"
+                            Columns="this.searchGridViewColumns"
+                            DataSource="this.searchGridViewDataSource" />
+        }
+    </div>
+</div>

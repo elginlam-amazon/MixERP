@@ -17,41 +17,41 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
-using MixERP.Net.Common.Helpers;
-using MixERP.Net.Entities.Models.Transactions;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Globalization;
-using System.Web.Script.Serialization;
-using System.Web.UI;
-using System.Web.UI.HtmlControls;
-using System.Web.UI.WebControls;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using MixERP.Net.Common.Helpers;
+using MixERP.Net.Entities.Models.Transactions;
+using Newtonsoft.Json;
 
 namespace MixERP.Net.WebControls.StockTransactionFactory
 {
     public partial class StockTransactionForm
     {
-        private void CreateGrid(Control container)
+        private void CreateGrid(ICollection<RenderFragment> container)
         {
-            using (HtmlGenericControl div = new HtmlGenericControl("div"))
+            TagBuilder div = new TagBuilder("div");
+            div.Attributes["style"] = "width:100%;overflow:auto;";
+            div.Attributes["class"] = "ui form vpad16";
+
+            TagBuilder productGridView = new TagBuilder("table");
+            productGridView.Attributes["id"] = "ProductGridView";
+            productGridView.Attributes["class"] = "ui table";
+
+            string style = ConfigurationHelper.GetStockTransactionFactoryParameter("GridStyle");
+
+            if (!string.IsNullOrEmpty(style))
             {
-                div.Attributes.Add("style", "width:100%;overflow:auto;");
-                div.Attributes.Add("class", "ui form vpad16");
-
-                using (Table productGridView = new Table())
-                {
-                    productGridView.ID = "ProductGridView";
-                    productGridView.CssClass = "ui table";
-                    productGridView.Style.Value = ConfigurationHelper.GetStockTransactionFactoryParameter("GridStyle");
-
-                    CreateHeaderRow(productGridView);
-                    this.CreateFooterRow(productGridView);
-
-                    div.Controls.Add(productGridView);
-                }
-
-                container.Controls.Add(div);
+                productGridView.Attributes["style"] = style;
             }
+
+            CreateHeaderRow(productGridView);
+            this.CreateFooterRow(productGridView);
+
+            div.InnerHtml.AppendHtml(productGridView);
+            AddContent(container, div);
         }
 
         private void BindGridView()
@@ -75,19 +75,22 @@ namespace MixERP.Net.WebControls.StockTransactionFactory
                     colData[6] = row.Discount.ToString(CultureInfo.CurrentCulture);
                     colData[7] = row.ShippingCharge.ToString(CultureInfo.CurrentCulture);
                     colData[8] = row.Subtotal.ToString(CultureInfo.CurrentCulture);
-                    colData[9] = row.TaxCode.ToString(CultureInfo.CurrentCulture);
+                    colData[9] = row.TaxCode == null ? null : row.TaxCode.ToString(CultureInfo.CurrentCulture);
                     colData[10] = row.Tax.ToString(CultureInfo.CurrentCulture);
                     colData[11] = row.Total.ToString(CultureInfo.CurrentCulture);
 
                     rowData.Add(colData);
                 }
 
-                JavaScriptSerializer serializer = new JavaScriptSerializer();
-                string data = serializer.Serialize(rowData);
+                // JavaScriptSerializer escaped <, >, & and ' as \uXXXX; EscapeHtml keeps that output.
+                JsonSerializerSettings settings = new JsonSerializerSettings
+                {
+                    StringEscapeHandling = StringEscapeHandling.EscapeHtml
+                };
 
-                this.productGridViewDataHidden.Value = data;
+                string data = JsonConvert.SerializeObject(rowData, settings);
+                SetValue(this.productGridViewDataHidden, data);
             }
         }
-
     }
 }

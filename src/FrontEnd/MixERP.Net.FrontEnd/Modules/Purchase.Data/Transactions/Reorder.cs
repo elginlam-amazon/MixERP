@@ -39,7 +39,7 @@ namespace MixERP.Net.Core.Modules.Purchase.Data.Transactions
                 for (int i = 0; i < details.Count; i++)
                 {
                     collection.Add(new NpgsqlParameter("@ItemId" + i, details[i].ItemId));
-                    collection.Add(new NpgsqlParameter("@SupplierCode" + i, details[i].SupplierCode));
+                    collection.Add(new NpgsqlParameter("@SupplierCode" + i, (object)details[i].SupplierCode ?? DBNull.Value));
                     collection.Add(new NpgsqlParameter("@UnitId" + i, details[i].UnitId));
                     collection.Add(new NpgsqlParameter("@Price" + i, details[i].Price));
                     collection.Add(new NpgsqlParameter("@Tax" + i, details[i].Tax ?? string.Empty));

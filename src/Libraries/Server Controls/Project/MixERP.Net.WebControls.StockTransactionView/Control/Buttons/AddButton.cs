@@ -17,27 +17,19 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
-using MixERP.Net.i18n.Resources;
-using System.Web.UI.HtmlControls;
-
 namespace MixERP.Net.WebControls.StockTransactionViewFactory
 {
     public partial class StockTransactionView
     {
-        private void CreateAddButton(HtmlGenericControl container)
+        // The AddNewButton markup is in StockTransactionView.razor; it navigates client-side, as before.
+        private bool ShowAddButton
         {
-            if (!string.IsNullOrWhiteSpace(this.AddNewUrl))
-            {
-                using (HtmlInputButton addButton = new HtmlInputButton())
-                {
-                    addButton.ID = "AddNewButton";
-                    addButton.Value = Titles.AddNew;
-                    addButton.Attributes.Add("class", "ui button");
-                    addButton.Attributes.Add("onclick", "window.location='" + this.ResolveUrl(this.AddNewUrl) + "'");
+            get { return !string.IsNullOrWhiteSpace(this.AddNewUrl); }
+        }
 
-                    container.Controls.Add(addButton);
-                }
-            }
+        private string GetAddButtonOnClick()
+        {
+            return "window.location='" + this.ResolveUrl(this.AddNewUrl) + "'";
         }
     }
 }

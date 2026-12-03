@@ -20,32 +20,20 @@ along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 using MixERP.Net.i18n.Resources;
 using System;
 using System.Collections.ObjectModel;
-using System.Web.UI.HtmlControls;
-using System.Web.UI.WebControls;
+using System.Threading.Tasks;
 
 namespace MixERP.Net.WebControls.StockTransactionViewFactory
 {
     public partial class StockTransactionView
     {
-        private void CreateMergeToGRNButton(HtmlGenericControl container)
+        // The button markup (rendered only when ShowMergeToGRNButton) is in StockTransactionView.razor.
+        private async Task MergeToGRNButton_Click()
         {
-            if (this.ShowMergeToGRNButton)
+            if (!await this.BeginPostBackAsync(SelectedItemsGuardScript).ConfigureAwait(true))
             {
-                this.mergeToGRNButton = new Button();
-                this.mergeToGRNButton.ID = "MergeToGRNButton";
-                this.mergeToGRNButton.CssClass = "ui button";
-                this.mergeToGRNButton.Text = Titles.MergeBatchToGRN;
-                this.mergeToGRNButton.OnClientClick = "if(!getSelectedItems()){return false;};";
-
-                this.mergeToGRNButton.Click += this.MergeToGRNButton_Click;
-
-                container.Controls.Add(this.mergeToGRNButton);
+                return;
             }
-        }
 
-
-        private void MergeToGRNButton_Click(object sender, EventArgs e)
-        {
             Collection<long> values = this.GetSelectedValues();
 
             if (this.IsValid(this.Catalog))
@@ -55,9 +43,8 @@ namespace MixERP.Net.WebControls.StockTransactionViewFactory
                     throw new Exception(Warnings.CannotMergeUrlNull);
                 }
 
-                this.Merge(values, MergeToGRNButtonUrl);
+                await this.MergeAsync(values, this.MergeToGRNButtonUrl).ConfigureAwait(true);
             }
         }
-
     }
 }

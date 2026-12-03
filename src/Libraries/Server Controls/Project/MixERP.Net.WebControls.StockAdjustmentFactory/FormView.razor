@@ -1,0 +1,109 @@
+@*
+    Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+    This file is part of MixERP, licensed under the GNU General Public License v3 or later.
+
+    Blazor replacement of the WebForms StockAdjustmentFactory FormView (CompositeControl).
+    Renders the root container (formerly an HtmlGenericControl, whose default tag is <span>) with the
+    sections of the original CreateChildControls(), in the same order:
+    CreateHeader, AddRuler, CreateTopPanel, CreateGridPanel, AddErrorLabelBottom, CreateBottomPanel.
+    AddInlineScript and AddJavascript register the client scripts (see FormView/JavaScript.cs).
+    Element ids are static and must not change: FormView.js and the Inventory transfer controls select by them.
+*@
+@namespace MixERP.Net.WebControls.StockAdjustmentFactory
+@using Microsoft.AspNetCore.Components
+@using MixERP.Net.Entities
+@using MixERP.Net.i18n.Resources
+@using MixERP.Net.WebControls.Common
+@using MixERP.Net.WebControls.StockAdjustmentFactory.Helpers
+@implements IDisposable
+
+<span @ref="this.container">
+    @* CreateHeader() *@
+    <h2>@this.Text</h2>
+    @* AddRuler() *@
+    <div class="ui divider"></div>
+    @* CreateTopPanel() *@
+    <div class="ui form">
+        <div class="@FormHelper.GetFields()">
+            @* AddDateTextBox(fields) *@
+            <div class="@FormHelper.GetField()">
+                <label for="ValueDateTextBox">@Titles.ValueDate</label>
+                <DateTextBox @ref="this.dateTextBox" ID="ValueDateTextBox" Mode="FrequencyType.Today" Catalog="@this.Catalog" OfficeId="@this.OfficeId" />
+            </div>
+            @* AddReferenceNumberTextBox(fields) *@
+            <div class="@FormHelper.GetField()">
+                <label for="ReferenceNumberInputText">@Titles.RefererenceNumberAbbreviated</label>
+                <input type="text" id="ReferenceNumberInputText" name="ReferenceNumberInputText" maxlength="24" />
+            </div>
+        </div>
+    </div>
+    @* CreateGridPanel() *@
+    <div style="width: 100%;overflow:auto;">
+        <table id="TransferGridView" class="ui table segment" style="min-width:1000px;max-width:2000px;">
+            <thead>
+                @* GetHeaderRow() *@
+                <tr>
+                    @foreach (RenderFragment headerCell in this.GetHeaderRow())
+                    {
+                        @headerCell
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @* GetControlRow() *@
+                <tr class="footer-row ui form">
+                    @if (!this.HideSides)
+                    {
+                        @* AddTransactionTypeSelect(row) *@
+                        <td>
+                            <select id="TransactionTypeSelect" name="TransactionTypeSelect">
+                                <option value="Cr">Cr</option>
+                                <option value="Dr">Dr</option>
+                            </select>
+                        </td>
+                    }
+                    @* AddStoreSelect(row) *@
+                    <td><select id="StoreSelect" name="StoreSelect"></select></td>
+                    @* AddItemCodeInputText(row) *@
+                    <td><input type="text" id="ItemCodeInputText" name="ItemCodeInputText" /></td>
+                    @* AddItemSelect(row) *@
+                    <td><select id="ItemSelect" name="ItemSelect"></select></td>
+                    @* AddUnitSelect(row) *@
+                    <td><select id="UnitSelect" name="UnitSelect"></select></td>
+                    @* AddQuantityInputText(row) *@
+                    <td><input type="text" id="QuantityInputText" name="QuantityInputText" class="text-right integer" /></td>
+                    @* AddButton(row) *@
+                    <td><input type="button" id="AddButton" name="AddButton" value="@Titles.Add" class="ui small red button" /></td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+    @* AddErrorLabelBottom() *@
+    <div id="ErrorLabel" class="big error vpad16"></div>
+    @* CreateBottomPanel(): the original replaced the "inline fields" class of FormHelper.GetFields() with "ui form". *@
+    <div class="@BottomPanelCssClass" style="width:290px;">
+        @if (this.DisplaySourceStore)
+        {
+            @* AddSourceStoreSelect(fields) *@
+            <div class="@FormHelper.GetField()">
+                <label for="SourceStoreSelect">@Titles.DeliverFrom</label>
+                <select id="SourceStoreSelect" name="SourceStoreSelect"></select>
+            </div>
+        }
+        @if (this.DisplayShipper)
+        {
+            @* AddShippingCompanySelect(fields) *@
+            <div class="@FormHelper.GetField()">
+                <label for="ShippingCompanySelect">@Titles.ShippingCompany</label>
+                <select id="ShippingCompanySelect" name="ShippingCompanySelect"></select>
+            </div>
+        }
+        @* AddStatementReferenceTextArea(fields) *@
+        <div class="@FormHelper.GetField()">
+            <label for="StatementReferenceTextArea">@Titles.StatementReference</label>
+            <textarea id="StatementReferenceTextArea" name="StatementReferenceTextArea" rows="4"></textarea>
+        </div>
+        @* AddSaveButton(div) *@
+        <input type="button" id="SaveButton" name="SaveButton" value="@Titles.Save" class="ui small blue button" />
+    </div>
+</span>

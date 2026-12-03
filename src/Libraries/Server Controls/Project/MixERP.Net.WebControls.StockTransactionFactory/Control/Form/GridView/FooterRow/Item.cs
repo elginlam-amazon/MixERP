@@ -17,43 +17,32 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
-using System.Web.UI.HtmlControls;
-using System.Web.UI.WebControls;
+using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace MixERP.Net.WebControls.StockTransactionFactory
 {
     public partial class StockTransactionForm
     {
-        private static void CreateItemCodeField(TableRow row)
+        private static void CreateItemCodeField(TagBuilder row)
         {
-            using (TableCell cell = new TableCell())
-            {
-                using (HtmlInputText itemCodeInputText = new HtmlInputText())
-                {
-                    itemCodeInputText.ID = "ItemCodeInputText";
-                    itemCodeInputText.Attributes.Add("title", "ALT + C");
+            TagBuilder cell = new TagBuilder("td");
 
-                    cell.Controls.Add(itemCodeInputText);
-                }
+            TagBuilder itemCodeInputText = CreateInput("ItemCodeInputText", "text");
+            itemCodeInputText.Attributes["title"] = "ALT + C";
+            cell.InnerHtml.AppendHtml(itemCodeInputText);
 
-                row.Cells.Add(cell);
-            }
+            row.InnerHtml.AppendHtml(cell);
         }
 
-        private static void CreateItemField(TableRow row)
+        private static void CreateItemField(TagBuilder row)
         {
-            using (TableCell cell = new TableCell())
-            {
-                using (HtmlSelect itemSelect = new HtmlSelect())
-                {
-                    itemSelect.ID = "ItemSelect";
-                    itemSelect.Attributes.Add("title", "Ctrl + I");
-                    cell.Controls.Add(itemSelect);
-                }
+            TagBuilder cell = new TagBuilder("td");
 
-                row.Cells.Add(cell);
-            }
+            TagBuilder itemSelect = CreateSelect("ItemSelect");
+            itemSelect.Attributes["title"] = "Ctrl + I";
+            cell.InnerHtml.AppendHtml(itemSelect);
+
+            row.InnerHtml.AppendHtml(cell);
         }
-
     }
 }

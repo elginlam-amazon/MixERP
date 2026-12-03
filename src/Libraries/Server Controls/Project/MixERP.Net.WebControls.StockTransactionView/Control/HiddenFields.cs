@@ -16,26 +16,43 @@ GNU General Public License for more details.
 You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
-
-using MixERP.Net.Common;
+﻿
 using System.Collections.ObjectModel;
-using System.Web.UI;
-using System.Web.UI.WebControls;
+using System.Threading.Tasks;
+using Microsoft.JSInterop;
+using MixERP.Net.Common;
 
 namespace MixERP.Net.WebControls.StockTransactionViewFactory
 {
     public partial class StockTransactionView
     {
-        private void CreateHiddenFields(Control container)
+        private const string ReadSelectedValuesScript =
+            "(function(){var hidden=document.getElementById('SelectedValuesHidden');return hidden?hidden.value:'';})()";
+
+        /// <summary>The value of the SelectedValuesHidden field (formerly HiddenField.Value posted back).</summary>
+        private string selectedValuesHiddenValue;
+
+        /// <summary>
+        ///     Reads the hidden field written by the client script getSelectedItems(); this replaces the value that was
+        ///     posted back with the form.
+        /// </summary>
+        private async Task<string> ReadSelectedValuesAsync()
         {
-            this.selectedValuesHidden = new HiddenField();
-            this.selectedValuesHidden.ID = "SelectedValuesHidden";
-            container.Controls.Add(this.selectedValuesHidden);
+            try
+            {
+                this.selectedValuesHiddenValue = await this.JS.InvokeAsync<string>("eval", ReadSelectedValuesScript).ConfigureAwait(true);
+            }
+            catch (JSDisconnectedException)
+            {
+                // No browser to read from: keep the last known value.
+            }
+
+            return this.selectedValuesHiddenValue;
         }
 
         private Collection<long> GetSelectedValues()
         {
-            string selectedValues = this.selectedValuesHidden.Value;
+            string selectedValues = this.selectedValuesHiddenValue;
 
             //Check if something was selected.
             if (string.IsNullOrWhiteSpace(selectedValues))

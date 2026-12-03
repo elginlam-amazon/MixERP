@@ -1,5 +1,5 @@
-﻿using MixERP.Net.Common;
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
+using MixERP.Net.Common;
 
 namespace MixERP.Net.WebControls.TransactionViewFactory
 {
@@ -7,7 +7,7 @@ namespace MixERP.Net.WebControls.TransactionViewFactory
     {
         private Collection<string> GetSelectedValues()
         {
-            string selectedValues = this.selectedValuesHidden.Value;
+            string selectedValues = this.selectedValuesHiddenValue;
 
             //Check if something was selected.
             if (string.IsNullOrWhiteSpace(selectedValues))

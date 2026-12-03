@@ -17,135 +17,154 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
+using System.Collections.Generic;
+using System.Data;
+using MixERP.Net.Common.Models;
 using MixERP.Net.i18n.Resources;
 using MixERP.Net.WebControls.Common;
 using MixERP.Net.WebControls.ScrudFactory.Helpers;
-using System.Web.UI.HtmlControls;
-using System.Web.UI.WebControls;
 
 namespace MixERP.Net.WebControls.ScrudFactory
 {
     public partial class ScrudItemSelector
     {
-        private TemplateField GetSelectColumnTemplateField()
-        {
-            var selectTemplate = new TemplateField();
-            selectTemplate.HeaderText = Titles.Select;
+        /// <summary>
+        ///     The GridView "style" attribute ("white-space: nowrap;") merged with the GridView's own
+        ///     "border-collapse:collapse;", as WebForms rendered it.
+        /// </summary>
+        private const string SearchGridViewStyle = "white-space: nowrap;border-collapse:collapse;";
 
-            using (var itemTemplate = new ScrudItemSelectorSelectTemplate(this.Catalog))
+        private readonly List<FilterItem> filterItems = new List<FilterItem>();
+        private string selectedFilter;
+        private string filterText;
+
+        private string topPanelCssClass;
+        private string filterDropDownListCssClass;
+        private string filterTextBoxCssClass;
+        private string goButtonCssClass;
+        private string goButtonStyle;
+        private string goButtonText;
+
+        private string gridPanelCssClass;
+        private string gridPanelStyle;
+        private string gridPanelPadding;
+
+        private string searchGridViewCssClass;
+        private string searchGridViewRowCssClass;
+        private string searchGridViewAlternatingRowCssClass;
+        private IList<MixERPGridColumn> searchGridViewColumns;
+        private DataTable searchGridViewDataSource;
+        private bool searchGridViewBound;
+        private ScrudItemSelectorSelectTemplate selectTemplate;
+        private string selectTemplateCatalog;
+
+        private MixERPGridColumn GetSelectColumnTemplateField()
+        {
+            if (this.selectTemplate != null)
             {
-                selectTemplate.ItemTemplate = itemTemplate;
+                this.selectTemplate.Dispose();
             }
 
-            return selectTemplate;
+            this.selectTemplate = new ScrudItemSelectorSelectTemplate(this.Catalog);
+
+            var selectTemplateField = new MixERPGridColumn();
+            selectTemplateField.HeaderText = Titles.Select;
+            selectTemplateField.CellTemplate = this.selectTemplate.GetCellTemplate();
+
+            return selectTemplateField;
         }
 
-        private void LoadGridPanel(Panel gridPanel)
+        private void LoadGridPanel()
         {
-            gridPanel.ID = "GridPanel";
-            gridPanel.CssClass = this.GridPanelCssClass;
-            gridPanel.Attributes.Add("style", "overflow:auto");
-            gridPanel.Attributes.Add("padding", "4px");
+            // gridPanel.ID = "GridPanel" (markup); CssClass; style "overflow:auto"; the bogus padding="4px" attribute.
+            this.gridPanelCssClass = NullIfEmpty(this.GridPanelCssClass);
+            this.gridPanelPadding = "4px";
+
+            Unit height = Unit.Empty;
 
             if (this.GridPanelHeight.Value > 0)
             {
-                gridPanel.Height = this.GridPanelHeight;
+                height = this.GridPanelHeight;
             }
 
+            // Original quirk kept verbatim: GridPanelWidth sets the HEIGHT of the grid panel.
             if (this.GridPanelWidth.Value > 0)
             {
-                gridPanel.Height = this.GridPanelWidth;
+                height = this.GridPanelWidth;
             }
 
-            this.searchGridView = new MixERPGridView();
-            this.searchGridView.ID = "SearchGridView";
+            this.gridPanelStyle = "overflow:auto;";
 
-            this.searchGridView.Attributes.Add("style", "white-space: nowrap;");
-            this.searchGridView.GridLines = GridLines.None;
-            this.searchGridView.CssClass = this.GridViewCssClass;
-            this.searchGridView.PagerStyle.CssClass = this.GridViewPagerCssClass;
-            this.searchGridView.RowStyle.CssClass = this.GridViewRowCssClass;
-            this.searchGridView.AlternatingRowStyle.CssClass = this.GridViewAlternateRowCssClass;
-            this.searchGridView.AutoGenerateColumns = true;
-            this.searchGridView.RowDataBound += this.SearchGridView_RowDataBound;
-            this.searchGridView.Columns.Add(GetSelectColumnTemplateField());
-
-            gridPanel.Controls.Add(this.searchGridView);
-        }
-
-        private void LoadItemSelector(Panel panel)
-        {
-            using (var topPanel = new Panel())
+            if (!height.IsEmpty)
             {
-                this.LoadTopPanel(topPanel);
-                panel.Controls.Add(topPanel);
+                this.gridPanelStyle += "height:" + height + ";";
             }
 
-            using (var gridPanel = new Panel())
+            // searchGridView: ID "SearchGridView", style "white-space: nowrap;", GridLines.None, AutoGenerateColumns,
+            // RowDataBound (markup). PagerStyle.CssClass (GridViewPagerCssClass) had no effect: there is no pager.
+            this.searchGridViewCssClass = this.GridViewCssClass ?? string.Empty;
+            this.searchGridViewRowCssClass = this.GridViewRowCssClass;
+            this.searchGridViewAlternatingRowCssClass = this.GridViewAlternateRowCssClass;
+
+            // The column list keeps its identity across renders so the grid only rebinds when the data changes.
+            if (this.searchGridViewColumns == null || this.selectTemplate == null ||
+                !string.Equals(this.selectTemplateCatalog, this.Catalog, System.StringComparison.Ordinal))
             {
-                this.LoadGridPanel(gridPanel);
-                panel.Controls.Add(gridPanel);
+                this.selectTemplateCatalog = this.Catalog;
+                this.searchGridViewColumns = new List<MixERPGridColumn> { this.GetSelectColumnTemplateField() };
             }
         }
 
-        private void LoadTopPanel(Panel topPanel)
+        private void LoadItemSelector()
         {
-            topPanel.CssClass = this.TopPanelCssClass;
+            this.LoadTopPanel();
+            this.LoadGridPanel();
+        }
 
-            using (HtmlGenericControl form = new HtmlGenericControl("div"))
+        private void LoadTopPanel()
+        {
+            this.topPanelCssClass = NullIfEmpty(this.TopPanelCssClass);
+
+            // <div class="ui small form"><div class="inline fields"> (markup)
+            this.filterDropDownListCssClass = NullIfEmpty(this.FilterDropDownListCssClass);
+            this.filterTextBoxCssClass = NullIfEmpty(this.FilterTextBoxCssClass);
+
+            this.goButtonCssClass = NullIfEmpty(this.ButtonCssClass);
+
+            string style = string.Empty;
+
+            if (this.ButtonHeight.Value > 0)
             {
-                form.Attributes.Add("class", "ui small form");
-                using (var fields = new HtmlGenericControl("div"))
-                {
-                    fields.Attributes.Add("class", "inline fields");
-                    using (var filterSelectField = new HtmlGenericControl("div"))
-                    {
-                        filterSelectField.Attributes.Add("class", "field");
-
-                        this.filterSelect = new DropDownList();
-
-                        this.filterSelect.ID = "FilterDropDownList";
-                        this.filterSelect.CssClass = this.FilterDropDownListCssClass;
-                        this.filterSelect.DataTextField = "ColumnName";
-                        this.filterSelect.DataValueField = "ColumnName";
-                        this.filterSelect.DataBound += this.FilterSelectDataBound;
-
-                        filterSelectField.Controls.Add(this.filterSelect);
-                        fields.Controls.Add(filterSelectField);
-                    }
-                    using (var filterInputTextField = new HtmlGenericControl("div"))
-                    {
-                        filterInputTextField.Attributes.Add("class", "field");
-
-                        this.filterInputText = new TextBox();
-                        this.filterInputText.ID = "FilterTextBox";
-                        this.filterInputText.CssClass = this.FilterTextBoxCssClass;
-                        filterInputTextField.Controls.Add(this.filterInputText);
-                        fields.Controls.Add(filterInputTextField);
-                    }
-
-                    this.goButton = new Button();
-                    this.goButton.ID = "GoButton";
-                    this.goButton.CssClass = this.ButtonCssClass;
-
-                    if (this.ButtonHeight.Value > 0)
-                    {
-                        this.goButton.Height = this.ButtonHeight;
-                    }
-
-                    if (this.ButtonWidth.Value > 0)
-                    {
-                        this.goButton.Width = this.ButtonWidth;
-                    }
-
-                    this.goButton.Click += this.GoButton_Click;
-                    this.goButton.Text = Titles.Go;
-                    fields.Controls.Add(this.goButton);
-
-                    form.Controls.Add(fields);
-                    topPanel.Controls.Add(form);
-                }
+                style += "height:" + this.ButtonHeight + ";";
             }
+
+            if (this.ButtonWidth.Value > 0)
+            {
+                style += "width:" + this.ButtonWidth + ";";
+            }
+
+            this.goButtonStyle = NullIfEmpty(style);
+            this.goButtonText = Titles.Go;
+        }
+
+        /// <summary>WebControls did not render empty class/style attributes.</summary>
+        private static string NullIfEmpty(string value)
+        {
+            return string.IsNullOrEmpty(value) ? null : value;
+        }
+
+        /// <summary>An item of the filter drop-down list (formerly ListItem).</summary>
+        private sealed class FilterItem
+        {
+            public FilterItem(string text, string value)
+            {
+                this.Text = text ?? string.Empty;
+                this.Value = value ?? this.Text;
+            }
+
+            public string Text { get; set; }
+
+            public string Value { get; private set; }
         }
     }
 }

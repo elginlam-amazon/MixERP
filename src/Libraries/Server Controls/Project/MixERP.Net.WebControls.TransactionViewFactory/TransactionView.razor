@@ -1,0 +1,126 @@
+@*
+    Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+    This file is part of MixERP, licensed under the GNU General Public License v3 or later.
+
+    Blazor replacement of the WebForms TransactionView (CompositeControl). The markup follows the original
+    CreateChildControls order: heading, buttons, top panel (filter form), grid panel, hidden field, flag control,
+    all inside the HtmlGenericControl panel (default tag "span"). Element ids are static and must not change:
+    TransactionViewFactory.js, the FlagControl script and host scripts select them. The host renders this component
+    interactively (InteractiveServer) because the Show button and the flag panel raise server-side handlers.
+*@
+@namespace MixERP.Net.WebControls.TransactionViewFactory
+@using Microsoft.AspNetCore.Components
+@using Microsoft.AspNetCore.Components.Web
+@using MixERP.Net.i18n.Resources
+@using MixERP.Net.WebControls.Common
+@using MixERP.Net.WebControls.Flag
+@implements IDisposable
+
+<span>
+    @* AddHeading *@
+    <h1>@this.Text</h1>
+
+    @* AddButtons: AddAddButton, AddFlagButton, AddApproveButton, AddRejectButton, AddPrintButton *@
+    <div class="ui icon buttons">
+        @if (this.DisplayAddButton)
+        {
+            <button type="button" id="AddNewButton" class="ui blue button" onclick="@this.GetAddButtonOnClick()">@Titles.AddNew</button>
+        }
+        @if (this.DisplayFlagButton)
+        {
+            <button type="button" id="FlagButton" class="ui orange button">@Titles.Flag</button>
+        }
+        @if (this.DisplayApproveButton)
+        {
+            <button type="button" id="ApproveButton" title="CTRL + K" class="ui positive button">@Titles.Approve</button>
+        }
+        @if (this.DisplayRejectButton)
+        {
+            <button type="button" id="RejectButton" title="CTRL + SHIFT + K" class="ui negative button">@Titles.Reject</button>
+        }
+        @if (this.DisplayPrintButton)
+        {
+            <button type="button" id="PrintButton" class="ui teal button">@Titles.Print</button>
+        }
+    </div>
+
+    @* AddTopPanel *@
+    <div class="ui form segment">
+        <div class="eight fields">
+            @* AddDateFromDateTextBox *@
+            <div class="field">
+                <div class="ui icon input">
+                    <DateTextBox @ref="this.dateFromDateTextBox" ID="DateFromDateTextBox" CssClass="date" Mode="@this.DateFromFromFrequencyType" Required="true"
+                                 Catalog="@this.Catalog" OfficeId="@this.OfficeId" @bind-Text="this.dateFromText" />
+                    <i class="icon calendar pointer" onclick="$('#DateFromDateTextBox').datepicker('show');"></i>
+                </div>
+            </div>
+            @* AddDatetoDateTextBox *@
+            <div class="field">
+                <div class="ui icon input">
+                    <DateTextBox @ref="this.dateToDateTextBox" ID="DateToDateTextBox" CssClass="date" Mode="@this.DateToFrequencyType" Required="true"
+                                 Catalog="@this.Catalog" OfficeId="@this.OfficeId" @bind-Text="this.dateToText" />
+                    <i class="icon calendar pointer" onclick="$('#DateToDateTextBox').datepicker('show');"></i>
+                </div>
+            </div>
+            @* AddTranIdInputText *@
+            <div class="field">
+                <input type="text" placeholder="@Titles.TranId" class="integer" @bind="this.tranIdInputText" />
+            </div>
+            @* AddTranCodeInputText *@
+            <div class="field">
+                <input type="text" placeholder="@Titles.TranCode" @bind="this.tranCodeInputText" />
+            </div>
+            @* AddBookInputText *@
+            <div class="field">
+                <input type="text" placeholder="@Titles.Book" @bind="this.bookInputText" />
+            </div>
+            @* AddReferenceNumberInputText *@
+            <div class="field">
+                <input type="text" placeholder="@Titles.ReferenceNumber" @bind="this.referenceNumberInputText" />
+            </div>
+            @* AddStatementReferenceInputText *@
+            <div class="field">
+                <input type="text" placeholder="@Titles.StatementReference" @bind="this.statementReferenceInputText" />
+            </div>
+            @* AddPostedByInputText *@
+            <div class="field">
+                <input type="text" placeholder="@Titles.PostedBy" @bind="this.postedByInputText" />
+            </div>
+        </div>
+        <div class="eight fields">
+            @* AddOfficeInputText *@
+            <div class="field">
+                <input type="text" placeholder="@Titles.Office" @bind="this.officeInputText" />
+            </div>
+            @* AddStatusInputText *@
+            <div class="field">
+                <input type="text" placeholder="@Titles.Status" @bind="this.statusInputText" />
+            </div>
+            @* AddVerifiedByInputText *@
+            <div class="field">
+                <input type="text" placeholder="@Titles.VerifiedBy" @bind="this.verifiedByInputText" />
+            </div>
+            @* AddReasonInputText *@
+            <div class="field">
+                <input type="text" placeholder="@Titles.Reason" @bind="this.reasonInputText" />
+            </div>
+            @* AddShowbutton (asp:Button, Click += ShowButton_Click) *@
+            <button type="button" class="blue ui button" @onclick="this.ShowButton_Click">@Titles.Show</button>
+        </div>
+    </div>
+
+    @* AddGridPanel / AddGridView *@
+    <div style="width:100%;overflow:auto" @key="this.gridLoadCounter">
+        <MixERPGridView @ref="this.transactionGridView" ID="TransactionGridView" GridLines="MixERPGridLines.None" AutoGenerateColumns="false"
+                        CssClass="@this.GridViewCssClass" style="min-width:1200px;max-width:2000px;"
+                        Columns="@this.gridColumns" DataSource="@this.gridDataSource" RowDataBound="this.TransactionGridView_RowDataBound" />
+    </div>
+
+    @* AddHiddenFields *@
+    <input type="hidden" id="SelectedValuesHidden" name="SelectedValuesHidden" value="@this.selectedValuesHiddenValue" />
+
+    @* AddFlagControl *@
+    <FlagControl ID="FlagPopUnder" AssociatedControlId="FlagButton" OnClientClick="return getSelectedItems();" CssClass="ui form segment initially hidden"
+                 Catalog="@this.Catalog" Updated="this.Flag_Updated" />
+</span>
