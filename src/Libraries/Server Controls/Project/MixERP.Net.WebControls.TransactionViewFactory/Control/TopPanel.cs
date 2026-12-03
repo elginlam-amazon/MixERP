@@ -1,258 +1,80 @@
-﻿using MixERP.Net.Common.Helpers;
-using MixERP.Net.i18n.Resources;
+﻿using System;
+using System.Threading.Tasks;
+using Microsoft.JSInterop;
 using MixERP.Net.WebControls.Common;
-using System.Web.UI;
-using System.Web.UI.HtmlControls;
-using System.Web.UI.WebControls;
 
 namespace MixERP.Net.WebControls.TransactionViewFactory
 {
     public partial class TransactionView
     {
-        private HtmlInputText bookInputText;
+        private const string ReadDatesScript =
+            "(function(){function v(id){var e=document.getElementById(id);return e?e.value:null;}return [v('DateFromDateTextBox'),v('DateToDateTextBox')];})()";
+
+        // The values of the filter inputs (formerly HtmlInputText.Value). The markup of AddTopPanel and its
+        // Add*InputText / Add*DateTextBox / AddShowbutton helpers is in TransactionView.razor.
+        private string bookInputText = string.Empty;
+        private string officeInputText = string.Empty;
+        private string postedByInputText = string.Empty;
+        private string reasonInputText = string.Empty;
+        private string referenceNumberInputText = string.Empty;
+        private string statementReferenceInputText = string.Empty;
+        private string statusInputText = string.Empty;
+        private string tranCodeInputText = string.Empty;
+        private string tranIdInputText = string.Empty;
+        private string verifiedByInputText = string.Empty;
+
+        /// <summary>The DateFromDateTextBox / DateToDateTextBox components.</summary>
         private DateTextBox dateFromDateTextBox;
         private DateTextBox dateToDateTextBox;
-        private HtmlInputText officeInputText;
-        private HtmlInputText postedByInputText;
-        private HtmlInputText reasonInputText;
-        private HtmlInputText referenceNumberInputText;
-        private Button showButton;
-        private HtmlInputText statementReferenceInputText;
-        private HtmlInputText statusInputText;
-        private HtmlInputText tranCodeInputText;
-        private HtmlInputText tranIdInputText;
-        private HtmlInputText verifiedByInputText;
 
-        private void AddBookInputText(HtmlGenericControl container)
+        /// <summary>The date texts, two-way bound to the date text boxes (formerly DateTextBox.Text).</summary>
+        private string dateFromText;
+        private string dateToText;
+
+        /// <summary>
+        ///     A postback always carried the current input values. The jQuery UI date picker and the ".date" keyboard
+        ///     shortcuts set the input value through jQuery, which raises no native change event, so the bound text can
+        ///     be stale: read both date inputs from the page and push changed values into the date text boxes before
+        ///     they are used as filters.
+        /// </summary>
+        private async Task ReadDatesAsync()
         {
-            using (HtmlGenericControl field = HtmlControlHelper.GetField())
-            {
-                this.bookInputText = new HtmlInputText();
-                this.bookInputText.Attributes.Add("placeholder", Titles.Book);
+            string[] values;
 
-                field.Controls.Add(this.bookInputText);
-                container.Controls.Add(field);
+            try
+            {
+                values = await this.JS.InvokeAsync<string[]>("eval", ReadDatesScript).ConfigureAwait(true);
             }
-        }
-
-        private void AddDateFromDateTextBox(HtmlGenericControl container)
-        {
-            using (HtmlGenericControl field = HtmlControlHelper.GetField())
+            catch (JSDisconnectedException)
             {
-                using (HtmlGenericControl iconInput = new HtmlGenericControl("div"))
-                {
-                    iconInput.Attributes.Add("class", "ui icon input");
-
-                    this.dateFromDateTextBox = new DateTextBox();
-                    this.dateFromDateTextBox.ID = "DateFromDateTextBox";
-                    this.dateFromDateTextBox.CssClass = "date";
-                    this.dateFromDateTextBox.Mode = this.DateFromFromFrequencyType;
-                    this.dateFromDateTextBox.Required = true;
-                    this.dateFromDateTextBox.Catalog = this.Catalog;
-                    this.dateFromDateTextBox.OfficeId = this.OfficeId;
-
-                    iconInput.Controls.Add(this.dateFromDateTextBox);
-
-                    using (HtmlGenericControl icon = new HtmlGenericControl("i"))
-                    {
-                        icon.Attributes.Add("class", "icon calendar pointer");
-                        icon.Attributes.Add("onclick", "$('#DateFromDateTextBox').datepicker('show');");
-                        iconInput.Controls.Add(icon);
-                    }
-
-                    field.Controls.Add(iconInput);
-
-                    container.Controls.Add(field);
-                }
+                // No browser to read from: keep the bound values.
+                return;
             }
-        }
 
-        private void AddDatetoDateTextBox(HtmlGenericControl container)
-        {
-            using (HtmlGenericControl field = HtmlControlHelper.GetField())
+            if (values == null || values.Length < 2)
             {
-                using (HtmlGenericControl iconInput = new HtmlGenericControl("div"))
-                {
-                    iconInput.Attributes.Add("class", "ui icon input");
-
-                    this.dateToDateTextBox = new DateTextBox();
-                    this.dateToDateTextBox.ID = "DateToDateTextBox";
-                    this.dateToDateTextBox.CssClass = "date";
-                    this.dateToDateTextBox.Mode = this.DateToFrequencyType;
-                    this.dateToDateTextBox.Required = true;
-                    this.dateToDateTextBox.Catalog = this.Catalog;
-                    this.dateToDateTextBox.OfficeId = this.OfficeId;
-
-                    iconInput.Controls.Add(this.dateToDateTextBox);
-
-                    using (HtmlGenericControl icon = new HtmlGenericControl("i"))
-                    {
-                        icon.Attributes.Add("class", "icon calendar pointer");
-                        icon.Attributes.Add("onclick", "$('#DateToDateTextBox').datepicker('show');");
-                        iconInput.Controls.Add(icon);
-                    }
-                    field.Controls.Add(iconInput);
-                    container.Controls.Add(field);
-                }
+                return;
             }
-        }
 
-        private void AddOfficeInputText(HtmlGenericControl container)
-        {
-            using (HtmlGenericControl field = HtmlControlHelper.GetField())
+            bool changed = false;
+
+            if (values[0] != null && !string.Equals(values[0], this.dateFromText, StringComparison.Ordinal))
             {
-                this.officeInputText = new HtmlInputText();
-                this.officeInputText.Attributes.Add("placeholder", Titles.Office);
-
-                field.Controls.Add(this.officeInputText);
-                container.Controls.Add(field);
+                this.dateFromText = values[0];
+                changed = true;
             }
-        }
 
-        private void AddPostedByInputText(HtmlGenericControl container)
-        {
-            using (HtmlGenericControl field = HtmlControlHelper.GetField())
+            if (values[1] != null && !string.Equals(values[1], this.dateToText, StringComparison.Ordinal))
             {
-                this.postedByInputText = new HtmlInputText();
-                this.postedByInputText.Attributes.Add("placeholder", Titles.PostedBy);
-
-                field.Controls.Add(this.postedByInputText);
-                container.Controls.Add(field);
+                this.dateToText = values[1];
+                changed = true;
             }
-        }
 
-        private void AddReasonInputText(HtmlGenericControl container)
-        {
-            using (HtmlGenericControl field = HtmlControlHelper.GetField())
+            if (changed)
             {
-                this.reasonInputText = new HtmlInputText();
-                this.reasonInputText.Attributes.Add("placeholder", Titles.Reason);
-
-                field.Controls.Add(this.reasonInputText);
-                container.Controls.Add(field);
-            }
-        }
-
-        private void AddReferenceNumberInputText(HtmlGenericControl container)
-        {
-            using (HtmlGenericControl field = HtmlControlHelper.GetField())
-            {
-                this.referenceNumberInputText = new HtmlInputText();
-                this.referenceNumberInputText.Attributes.Add("placeholder", Titles.ReferenceNumber);
-
-                field.Controls.Add(this.referenceNumberInputText);
-                container.Controls.Add(field);
-            }
-        }
-
-        private void AddShowbutton(HtmlGenericControl container)
-        {
-            this.showButton = new Button();
-            this.showButton.Text = Titles.Show;
-            this.showButton.CssClass = "blue ui button";
-            this.showButton.Click += this.ShowButton_Click;
-
-            container.Controls.Add(this.showButton);
-        }
-
-        private void AddStatementReferenceInputText(HtmlGenericControl container)
-        {
-            using (HtmlGenericControl field = HtmlControlHelper.GetField())
-            {
-                this.statementReferenceInputText = new HtmlInputText();
-                this.statementReferenceInputText.Attributes.Add("placeholder", Titles.StatementReference);
-
-                field.Controls.Add(this.statementReferenceInputText);
-                container.Controls.Add(field);
-            }
-        }
-
-        private void AddStatusInputText(HtmlGenericControl container)
-        {
-            using (HtmlGenericControl field = HtmlControlHelper.GetField())
-            {
-                this.statusInputText = new HtmlInputText();
-                this.statusInputText.Attributes.Add("placeholder", Titles.Status);
-
-                field.Controls.Add(this.statusInputText);
-                container.Controls.Add(field);
-            }
-        }
-
-        private void AddTopPanel(Control container)
-        {
-            using (HtmlGenericControl form = new HtmlGenericControl("div"))
-            {
-                form.Attributes.Add("class", "ui form segment");
-
-                using (HtmlGenericControl fields = new HtmlGenericControl("div"))
-                {
-                    fields.Attributes.Add("class", "eight fields");
-
-                    this.AddDateFromDateTextBox(fields);
-                    this.AddDatetoDateTextBox(fields);
-                    this.AddTranIdInputText(fields);
-                    this.AddTranCodeInputText(fields);
-                    this.AddBookInputText(fields);
-                    this.AddReferenceNumberInputText(fields);
-                    this.AddStatementReferenceInputText(fields);
-                    this.AddPostedByInputText(fields);
-
-                    form.Controls.Add(fields);
-                }
-
-                using (HtmlGenericControl fields = new HtmlGenericControl("div"))
-                {
-                    fields.Attributes.Add("class", "eight fields");
-
-                    this.AddOfficeInputText(fields);
-                    this.AddStatusInputText(fields);
-                    this.AddVerifiedByInputText(fields);
-                    this.AddReasonInputText(fields);
-                    this.AddShowbutton(fields);
-
-                    form.Controls.Add(fields);
-                }
-
-                container.Controls.Add(form);
-            }
-        }
-
-        private void AddTranCodeInputText(HtmlGenericControl container)
-        {
-            using (HtmlGenericControl field = HtmlControlHelper.GetField())
-            {
-                this.tranCodeInputText = new HtmlInputText();
-                this.tranCodeInputText.Attributes.Add("placeholder", Titles.TranCode);
-
-                field.Controls.Add(this.tranCodeInputText);
-                container.Controls.Add(field);
-            }
-        }
-
-        private void AddTranIdInputText(HtmlGenericControl container)
-        {
-            using (HtmlGenericControl field = HtmlControlHelper.GetField())
-            {
-                this.tranIdInputText = new HtmlInputText();
-                this.tranIdInputText.Attributes.Add("placeholder", Titles.TranId);
-                this.tranIdInputText.Attributes.Add("class", "integer");
-
-                field.Controls.Add(this.tranIdInputText);
-
-                container.Controls.Add(field);
-            }
-        }
-
-        private void AddVerifiedByInputText(HtmlGenericControl container)
-        {
-            using (HtmlGenericControl field = HtmlControlHelper.GetField())
-            {
-                this.verifiedByInputText = new HtmlInputText();
-                this.verifiedByInputText.Attributes.Add("placeholder", Titles.VerifiedBy);
-
-                field.Controls.Add(this.verifiedByInputText);
-                container.Controls.Add(field);
+                // Re-render now so the DateTextBox components receive the new Text.
+                await this.InvokeAsync(this.StateHasChanged).ConfigureAwait(true);
+                await Task.Yield();
             }
         }
     }

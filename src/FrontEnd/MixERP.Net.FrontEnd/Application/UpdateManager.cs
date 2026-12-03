@@ -18,9 +18,10 @@ along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
 using System;
-using System.Web;
+using System.Threading.Tasks;
 using MixERP.Net.Common;
 using MixERP.Net.Common.Helpers;
+using MixERP.Net.FrontEnd.Base;
 using MixERP.Net.Updater.Api;
 using Serilog;
 
@@ -28,7 +29,11 @@ namespace MixERP.Net.FrontEnd.Application
 {
     internal static class UpdateManager
     {
-        internal static async void CheckForUpdates(HttpApplicationState application)
+        /// <summary>
+        ///     Application_Start's update check. <c>Application["UpdateAvailable"]</c> became the application-wide
+        ///     <see cref="ApplicationStateBag.UpdateAvailable" />. Runs from <see cref="UpdateCheckHostedService" />.
+        /// </summary>
+        internal static async Task CheckForUpdatesAsync(ApplicationStateBag application)
         {
             bool autoSuggestUpdate =
                 Conversion.TryCastBoolean(ConfigurationHelper.GetUpdaterParameter("AutoSuggestUpdate"));
@@ -42,7 +47,7 @@ namespace MixERP.Net.FrontEnd.Application
 
                     if (release != null)
                     {
-                        application["UpdateAvailable"] = true;
+                        application.UpdateAvailable = true;
                     }
                 }
                 catch (Exception ex)

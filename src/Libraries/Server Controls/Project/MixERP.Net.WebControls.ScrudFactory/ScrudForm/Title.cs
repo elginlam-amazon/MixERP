@@ -17,69 +17,64 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
-using System.Web.UI.HtmlControls;
-using System.Web.UI.WebControls;
-
 namespace MixERP.Net.WebControls.ScrudFactory
 {
     public partial class ScrudForm
     {
-        private Label descriptionLabel;
-        private Label titleLabel;
+        //Render state of the former descriptionLabel / titleLabel Label controls and the ruler.
+        private bool descriptionLabelCreated;
+        private string descriptionLabelCssClass;
+        private string descriptionLabelText;
+        private string pageTitle;
+        private bool rulerCreated;
+        private bool titleLabelCreated;
+        private string titleDivCssClass;
+        private string titleLabelText;
 
-        private static void AddRuler(Panel p)
+        /// <summary>
+        ///     Adds the ruler: <c>&lt;div class="ui divider"&gt;&lt;/div&gt;</c> (formerly an "hr").
+        ///     It is rendered by ScrudForm.razor.
+        /// </summary>
+        private void AddRuler()
         {
-            if (p == null)
-            {
-                return;
-            }
-
-            using (HtmlGenericControl ruler = new HtmlGenericControl("div")) //"hr"
-            {
-                ruler.Attributes.Add("class", "ui divider");
-                p.Controls.Add(ruler);
-            }
+            this.rulerCreated = true;
         }
 
-        private void AddDescription(Panel p)
+        /// <summary>
+        ///     Adds the description label: <c>&lt;span style="display:block;"&gt;</c>. The class and the text are
+        ///     applied by <see cref="LoadDescription" />.
+        /// </summary>
+        private void AddDescription()
         {
-            this.descriptionLabel = new Label();
-            this.descriptionLabel.Attributes.Add("style", "display:block;");
-            p.Controls.Add(this.descriptionLabel);
+            this.descriptionLabelCreated = true;
+            this.descriptionLabelCssClass = null;
+            this.descriptionLabelText = null;
         }
 
-        private void AddTitle(Panel p)
+        /// <summary>
+        ///     Adds the title: <c>&lt;div class="{TitleLabelCssClass}"&gt;&lt;span id="TitleLabel"&gt;&lt;/span&gt;&lt;/div&gt;</c>.
+        /// </summary>
+        private void AddTitle()
         {
-            if (p == null)
-            {
-                return;
-            }
-
-            using (HtmlGenericControl titleDiv = new HtmlGenericControl())
-            {
-                titleDiv.TagName = "div";
-                this.titleLabel = new Label();
-                this.titleLabel.ID = "TitleLabel";
-                titleDiv.Attributes.Add("class", this.GetTitleLabelCssClass());
-
-                titleDiv.Controls.Add(this.titleLabel);
-                p.Controls.Add(titleDiv);
-            }
+            this.titleLabelCreated = true;
+            this.titleDivCssClass = this.GetTitleLabelCssClass();
         }
 
         private void LoadDescription()
         {
             if (!string.IsNullOrWhiteSpace(this.Description))
             {
-                this.descriptionLabel.CssClass = this.GetDescriptionCssClass();
-                this.descriptionLabel.Text = this.Description;
+                this.descriptionLabelCssClass = this.GetDescriptionCssClass();
+                this.descriptionLabelText = this.Description;
             }
         }
 
         private void LoadTitle()
         {
-            this.titleLabel.Text = this.Text;
-            this.Page.Title = this.Text;
+            this.titleLabelText = this.Text;
+
+            //Formerly Page.Title = Text; rendered through <PageTitle> in ScrudForm.razor.
+            this.pageTitle = this.Text;
         }
     }
 }

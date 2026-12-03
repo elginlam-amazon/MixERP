@@ -1,8 +1,8 @@
 ﻿using System;
-using System.ComponentModel;
 using System.Globalization;
 using System.IO;
-using System.Net;
+using System.Net.Http;
+using System.Threading;
 using System.Threading.Tasks;
 using MixERP.Net.Common;
 using MixERP.Net.Framework;
@@ -12,6 +12,13 @@ namespace MixERP.Net.Updater.Installation.Tasks
 {
     internal class DownloadUpdate : UpdateTask
     {
+        // Matches the legacy WebClient read size so progress is reported at the same rate.
+        private const int BufferSize = 65536;
+
+        // Legacy WebClient applied a 300-second read/write timeout; reproduced here as an idle timeout per read.
+        private static readonly TimeSpan IdleTimeout = TimeSpan.FromSeconds(300);
+        private static readonly HttpClient Client = new HttpClient();
+
         public DownloadUpdate(UpdaterConfig config)
             : base(config)
         {
@@ -44,32 +51,77 @@ namespace MixERP.Net.Updater.Installation.Tasks
             task.Wait();
         }
 
-        private Task DownloadTask(string downloadFrom, string destination)
+        private async Task DownloadTask(string downloadFrom, string destination)
         {
-            using (WebClient client = new WebClient())
+            try
             {
-                client.DownloadProgressChanged += this.OnDownloadProgress;
-                client.DownloadFileCompleted += this.OnDownloadComplete;
+                using (HttpResponseMessage response = await Client.GetAsync(new Uri(downloadFrom), HttpCompletionOption.ResponseHeadersRead))
+                {
+                    response.EnsureSuccessStatusCode();
 
-                return client.DownloadFileTaskAsync(new Uri(downloadFrom), destination);
+                    long? totalBytes = response.Content.Headers.ContentLength;
+
+                    using (Stream source = await response.Content.ReadAsStreamAsync())
+                    using (FileStream target = new FileStream(destination, FileMode.Create, FileAccess.Write, FileShare.None, BufferSize, true))
+                    {
+                        byte[] buffer = new byte[BufferSize];
+                        long received = 0;
+                        int read;
+
+                        using (CancellationTokenSource idle = new CancellationTokenSource(IdleTimeout))
+                        {
+                            while ((read = await source.ReadAsync(buffer, 0, buffer.Length, idle.Token)) > 0)
+                            {
+                                idle.CancelAfter(IdleTimeout);
+                                await target.WriteAsync(buffer, 0, read);
+                                received += read;
+
+                                int percent = totalBytes.HasValue && totalBytes.Value > 0 ? (int)(received * 100 / totalBytes.Value) : 0;
+                                this.OnDownloadProgress(percent);
+                            }
+                        }
+                    }
+                }
             }
+            catch (Exception ex)
+            {
+                // WebClient removed the partially downloaded file on failure.
+                try
+                {
+                    if (File.Exists(destination))
+                    {
+                        File.Delete(destination);
+                    }
+                }
+                catch (IOException)
+                {
+                }
+                catch (UnauthorizedAccessException)
+                {
+                }
+
+                this.OnDownloadComplete(ex);
+                throw;
+            }
+
+            this.OnDownloadComplete(null);
         }
 
-        private void OnDownloadComplete(object sender, AsyncCompletedEventArgs e)
+        private void OnDownloadComplete(Exception error)
         {
             string message = Labels.DownloadSuccessful;
 
-            if (e.Cancelled || e.Error != null)
+            if (error != null)
             {
-                message = e.Error.Message;
+                message = error.Message;
             }
 
             this.OnProgress(new ProgressInfo(this.Description, message));
         }
 
-        private void OnDownloadProgress(object sender, DownloadProgressChangedEventArgs e)
+        private void OnDownloadProgress(int progressPercentage)
         {
-            string message = string.Format(CultureInfo.DefaultThreadCurrentCulture, Labels.PercentCompleted, e.ProgressPercentage);
+            string message = string.Format(CultureInfo.DefaultThreadCurrentCulture, Labels.PercentCompleted, progressPercentage);
 
             this.OnProgress(new ProgressInfo(this.Description, message));
         }

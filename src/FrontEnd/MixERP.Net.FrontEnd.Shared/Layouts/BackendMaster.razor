@@ -1,0 +1,191 @@
+@namespace MixERP.Net.FrontEnd
+@inherits MixERPMasterPage
+@*
+    BackendMaster.Master → layout (the default layout of the Router; Modules/Default.aspx used this master).
+    Content placeholders: ScriptContentPlaceholder, StyleSheetContentPlaceholder (head), BodyContentPlaceholder (@Body),
+    BottomScriptContentPlaceholder. Pages fill them with <SectionContent SectionName="..."> (do NOT use <HeadContent>
+    in pages under this layout: the last rendered HeadContent replaces the layout's head) or, from code, with
+    AddToMasterPage("<id>", fragment) (MixERPPlaceHolder, cascaded registry).
+*@
+<PageTitle>MixERP: ASP.net ERP</PageTitle>
+<HeadContent>
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+    <link href="/bundles/stylesheets/master-page.min.css" rel="stylesheet" />
+    @MasterPageMarkup.IEConditionalComments
+    <link href='https://fonts.googleapis.com/css?family=Titillium+Web' rel='stylesheet' type='text/css' />
+    <SectionOutlet SectionName="ScriptContentPlaceholder" />
+    <MixERPPlaceHolder Id="ScriptContentPlaceholder" Registry="this.MasterPlaceHolders" />
+    <SectionOutlet SectionName="StyleSheetContentPlaceholder" />
+    <MixERPPlaceHolder Id="StyleSheetContentPlaceholder" Registry="this.MasterPlaceHolders" />
+    <meta name="description" content="MixERP" />
+    <style>
+        #right {
+            padding: 0;
+            margin: 0;
+        }
+
+        .widget {
+            cursor: move;
+        }
+
+            .widget i {
+                cursor: pointer;
+            }
+    </style>
+    <ClientScriptsOutlet Mode="ClientScriptsOutletMode.Head" />
+</HeadContent>
+
+<CascadingValue TValue="PlaceHolderRegistry" Value="this.MasterPlaceHolders" IsFixed="true">
+    @* <html data-ng-app="MixERPApp">: App.razor owns <html>; the Angular application root is the form (the
+       FirstSteps ng-include lives in the body). defaultbutton="SwallowSubmit": the hidden submit button and the
+       onsubmit guard swallow every implicit submission (pages never post the form; server actions are interactive). *@
+    <form id="form1" enctype="multipart/form-data" method="post" data-ng-app="MixERPApp" onsubmit="return false;">
+        <script src="/Resources.js?Culture=@CultureInfo.CurrentCulture.TwoLetterISOLanguageName"></script>
+        <script src="/bundles/scripts/master-page.js"></script>
+        <input type="submit" name="SwallowSubmit" value="" id="SwallowSubmit" onclick=" return false; " style="display: none;" />
+        <div id="wrapper">
+            <div class="brand theme">
+                <div class="logo">
+                    <a href="/">
+                        <img src="/static/images/mixerp-logo.png" alt="MixERP" />
+                    </a>
+
+                    @* Right Menu Start *@
+                    <div class="right-menu">
+
+                        <div class="ui inverted contrast theme menu">
+                            <a class="item" href="http://mixerp.org/" target="_blank">
+                                <i class="anchor icon"></i>
+                                MixERP
+                                @this.VersionLiteral
+
+                            </a>
+                            <a class="item">
+                                <i class="database icon"></i>
+                                @this.CatalogLiteral
+                            </a>
+                            <a class="item">
+                                <i class="home icon"></i>
+                                @this.BranchNameLiteral
+                            </a>
+                            <div class="ui simple dropdown item" id="NotificationMenu">
+                                <i class="mail icon"></i>
+                                @this.NotificationLiteral
+                                <span></span>
+                                <i class="dropdown icon"></i>
+                                <div id="Notification" class="ui vertical menu">
+                                </div>
+                            </div>
+                            <a class="item" href="http://docs.mixerp.org/" target="_blank">
+                                <i class="book basic icon"></i>
+                                @this.MixERPDocumentationLiteral
+                            </a>
+                            <div class="right menu">
+                                <div class="ui simple dropdown item">
+                                    <i class="icon smile"></i>
+                                    @this.UserGreetingLiteral
+                                    <i class="dropdown icon"></i>
+                                    <div class="ui menu">
+                                        <a class="item" href="/Site/Account/ChangePassword.aspx">
+                                            <i class="flag icon"></i>
+                                            @this.ChangePasswordLiteral
+                                        </a>
+                                        <a class="item" href="/Site/Account/UserProfile.aspx">
+                                            <i class="edit icon"></i>
+                                            @this.ManageProfileLiteral
+                                        </a>
+                                        <a class="item" href="/Site/Account/SignOut.aspx">
+                                            <i class="sign out icon"></i>
+                                            @this.SignOutLiteral
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    @* Right Menu End *@
+                </div>
+                <div style="clear: both;"></div>
+                @* Top Menu Start *@
+                <div id="top-menu" class="ui attached menu">
+                    <a class="item" onclick=" toggleSidebar(this); ">
+                        <i class="options icon"></i>
+                    </a>
+                    <a class='initially hidden item' id="reset-menu" href="javascript:void(0);">
+                        <i class='red remove icon'></i>
+                    </a>
+                </div>
+                @* Top Menu End *@
+
+                <div class="sidebar">
+                    <div id="search">
+                        <div class="ui icon  input" style="width: 100%;">
+                            <input type="text" id="SearchInput" autocomplete="off">
+                            <i class="search link icon"></i>
+                        </div>
+                    </div>
+                    <div id="tree" style='display: none;'>
+                        <ul id='treeData'></ul>
+                    </div>
+                </div>
+            </div>
+            <div id="page-wrapper">
+                <div class="ui grid">
+                    <div class="one column row">
+                        <div class="column">
+                            <div id="MainContent">
+                                <ErrorBoundary>
+                                    <ChildContent>
+                                        @Body
+                                        <MixERPPlaceHolder Id="BodyContentPlaceholder" Registry="this.MasterPlaceHolders" />
+                                    </ChildContent>
+                                    <ErrorContent Context="exception">
+                                        <LayoutErrorHandler Exception="exception" />
+                                    </ErrorContent>
+                                </ErrorBoundary>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <SectionOutlet SectionName="BottomScriptContentPlaceholder" />
+        <MixERPPlaceHolder Id="BottomScriptContentPlaceholder" Registry="this.MasterPlaceHolders" />
+        <div class="ui small modal" id="EODModal">
+            <i class="close icon"></i>
+            <div class="ui icon header">
+                <i class="loading spinner icon"></i>
+                @Titles.EODBegun
+            </div>
+            <div class="content">
+                <p>
+                    @Labels.EODBegunSaveYourWork
+                </p>
+                <div style="margin-left: 150px;">
+                    <div class="ui circular segment" style="width: 120px; height: 120px;">
+                        <h2 class="ui large header" style="font-size: 36px;"></h2>
+                    </div>
+                </div>
+            </div>
+            <div class="actions">
+                <div class="ui button">
+                    @Titles.Cancel
+                </div>
+                <div class="ui button">
+                    @Titles.OK
+                </div>
+            </div>
+        </div>
+
+        @* <script src="/signalr/hubs"> (SignalR 2 proxy) → @microsoft/signalr + the proxy-compatible façade. *@
+        @MasterPageMarkup.SignalRScripts
+        @this.TerminateScript
+
+        <ClientScriptsOutlet Mode="ClientScriptsOutletMode.Scripts" />
+        @* <asp:ScriptManager> → Sys.Application load → pageLoad() (see MasterPageMarkup.PageLoadHook). *@
+        @MasterPageMarkup.PageLoadHook
+    </form>
+</CascadingValue>

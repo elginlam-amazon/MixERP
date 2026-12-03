@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
+using System.Reflection;
 
 namespace MixERP.Net.Framework.Contracts.Checklist
 {
@@ -26,10 +27,22 @@ namespace MixERP.Net.Framework.Contracts.Checklist
             Type type = typeof (FirstStep);
             
             var items = AppDomain.CurrentDomain.GetAssemblies()
-                .SelectMany(s => s.GetTypes())
+                .SelectMany(GetLoadableTypes)
                 .Where(p => p.IsSubclassOf(type));
 
             return items.Select(t => (FirstStep) Activator.CreateInstance(t));
+        }
+
+        private static IEnumerable<Type> GetLoadableTypes(Assembly assembly)
+        {
+            try
+            {
+                return assembly.GetTypes();
+            }
+            catch (ReflectionTypeLoadException ex)
+            {
+                return ex.Types.Where(t => t != null);
+            }
         }
     }
 }

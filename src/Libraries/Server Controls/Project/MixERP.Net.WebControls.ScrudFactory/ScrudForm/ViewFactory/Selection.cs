@@ -17,37 +17,38 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
-using System.Web.UI.HtmlControls;
-using System.Web.UI.WebControls;
+using System.Threading.Tasks;
 
 namespace MixERP.Net.WebControls.ScrudFactory
 {
     public partial class ScrudForm
     {
-        private void ClearSelectedValue()
+        /// <summary>
+        ///     The value of the grid radio that was checked when the current server event started (the posted
+        ///     HtmlInputRadioButton state). The radios are rendered checked when their value equals it, so the selection
+        ///     survives the update-panel refresh exactly like the posted radio did. Cleared by a re-bind of the grid
+        ///     and by <see cref="ClearSelectedValueAsync" />.
+        /// </summary>
+        private string selectedRadioValue;
+
+        /// <summary>
+        ///     Formerly ClearSelectedValue(): unchecks the selected grid radio. The radios are rendered unchecked after
+        ///     the update-panel refresh; scrudClearSelectedRadio() unchecks them in the current DOM right away.
+        /// </summary>
+        private async Task ClearSelectedValueAsync()
         {
-            foreach (GridViewRow row in this.formGridView.Rows)
-            {
-                var r = (HtmlInputRadioButton)row.Controls[0].Controls[0];
-                if (r.Checked)
-                {
-                    r.Checked = false;
-                }
-            }
+            this.selectedRadioValue = null;
+            await this.InvokeScriptVoidAsync("scrudClearSelectedRadio").ConfigureAwait(true);
         }
 
-        private string GetSelectedValue()
+        /// <summary>
+        ///     Formerly GetSelectedValue(): the value of the checked grid radio, or an empty string. The browser DOM is
+        ///     the source of truth, as the posted form was (scrudGetSelectedRadioValue() in Scrud.js).
+        /// </summary>
+        private async Task<string> GetSelectedValueAsync()
         {
-            foreach (GridViewRow row in this.formGridView.Rows)
-            {
-                var r = (HtmlInputRadioButton)row.Controls[0].Controls[0];
-                if (r.Checked)
-                {
-                    return r.Value;
-                }
-            }
-
-            return string.Empty;
+            string value = await this.InvokeScriptAsync<string>("scrudGetSelectedRadioValue").ConfigureAwait(true);
+            return value ?? string.Empty;
         }
     }
 }

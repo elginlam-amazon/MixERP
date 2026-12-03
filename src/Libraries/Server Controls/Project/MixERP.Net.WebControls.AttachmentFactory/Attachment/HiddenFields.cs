@@ -1,18 +1,19 @@
-﻿using System.Web.UI;
-using System.Web.UI.WebControls;
+using Microsoft.AspNetCore.Html;
+using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace MixERP.Net.WebControls.AttachmentFactory
 {
     public sealed partial class Attachment
     {
-        private void CreateHiddenFields(Control container)
+        private static void CreateHiddenFields(HtmlContentBuilder container)
         {
-            using (HiddenField uploadedFilesHidden = new HiddenField())
-            {
-                uploadedFilesHidden.ID = "UploadedFilesHidden";
+            TagBuilder uploadedFilesHidden = new TagBuilder("input");
+            uploadedFilesHidden.TagRenderMode = TagRenderMode.SelfClosing;
+            uploadedFilesHidden.Attributes["type"] = "hidden";
+            uploadedFilesHidden.Attributes["name"] = "UploadedFilesHidden";
+            uploadedFilesHidden.Attributes["id"] = "UploadedFilesHidden";
 
-                container.Controls.Add(uploadedFilesHidden);
-            }
+            container.AppendHtml(uploadedFilesHidden);
         }
     }
 }

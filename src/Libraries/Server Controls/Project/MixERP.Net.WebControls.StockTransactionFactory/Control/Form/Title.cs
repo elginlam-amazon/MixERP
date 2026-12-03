@@ -17,18 +17,20 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
-using System.Web.UI;
-using System.Web.UI.HtmlControls;
+using System.Collections.Generic;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Html;
+using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace MixERP.Net.WebControls.StockTransactionFactory
 {
     public partial class StockTransactionForm
     {
-        private void CreateTitle(Control container)
+        private void CreateTitle(ICollection<RenderFragment> container)
         {
-            this.title = new HtmlGenericControl("h1");
-            this.title.InnerText = this.Text;
-            container.Controls.Add(this.title);
+            this.title = new TagBuilder("h1");
+            this.title.InnerHtml.SetContent(this.Text ?? string.Empty);
+            AddContent(container, this.title);
         }
     }
 }

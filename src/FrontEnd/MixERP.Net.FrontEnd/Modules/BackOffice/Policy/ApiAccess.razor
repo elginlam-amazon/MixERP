@@ -1,0 +1,237 @@
+@*
+Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+
+This file is part of MixERP.
+
+MixERP is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+MixERP is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with MixERP.  If not, see <http://www.gnu.org/licenses />.
+*@
+@page "/Modules/BackOffice/Policy/ApiAccess.mix"
+@namespace MixERP.Net.Core.Modules.BackOffice.Policy
+@using System.Reflection
+@using MixERP.Net.Entities.Contracts
+@attribute [Authorize]
+@inherits MixERPUserControl
+@rendermode InteractiveServer
+@inject ClientPageRegistry Registry
+@inject IJSRuntime JS
+
+@* ScrudPlaceholder + new Scrud{...}. ApiAccessScrudContainer is observed by the script below, which re-runs
+   addPocoSelect() after every Scrud re-render (the old Sys.WebForms.PageRequestManager endRequest hook). *@
+<div id="ApiAccessScrudContainer">
+    <Scrud KeyColumn="api_access_policy_id"
+           TableSchema="policy"
+           Table="api_access_policy"
+           ViewSchema="policy"
+           View="api_access_policy"
+           Text="@this.text"
+           DisplayFields="@this.displayFields"
+           DisplayViews="@this.displayViews"
+           PageSize="100"
+           UseDisplayViewsAsParents="true"
+           DenyAdd="@this.denyToNonAdmins"
+           DenyEdit="@this.denyToNonAdmins"
+           DenyDelete="@this.denyToNonAdmins" />
+</div>
+
+@* The inline script of the original control (jQuery-dependent → after the master page bundle). *@
+<SectionContent SectionName="BottomScriptContentPlaceholder">
+    <script>
+        $(document).ready(function () {
+            addPocoSelect();
+            observeApiAccessScrud();
+        });
+
+        function addPocoSelect() {
+            var pocoTypeNameTextbox = $("#poco_type_name_textbox");
+
+            pocoTypeNameTextbox.hide();
+
+            var select = "<select id='poco_type_name_select'><select>";
+
+            pocoTypeNameTextbox.parent().prepend(select);
+
+            var pocoTypeNameSelect = $("#poco_type_name_select");
+
+            var options = window.pocos.toString().split(',');
+
+            for (i = 0; i < options.length; i++) {
+                pocoTypeNameSelect.append("<option>" + options[i] + "</option>");
+            };
+
+
+            pocoTypeNameSelect.blur(function () {
+                pocoTypeNameTextbox.val($(this).getSelectedText());
+            });
+        };
+
+        //Replaces Sys.WebForms.PageRequestManager.getInstance().add_endRequest(addPocoSelect):
+        //ASP.NET AJAX no longer exists, the Scrud form re-renders through the Blazor circuit inside
+        //#ApiAccessScrudContainer (the first interactive render may also replace the prerendered container).
+        //The DOM changes are collected and, debounced, addPocoSelect() runs once the re-render has settled,
+        //only when the form shows the poco_type_name textbox and the select was not added yet.
+        function observeApiAccessScrud() {
+            if (typeof MutationObserver === "undefined" || window.apiAccessScrudObserver) {
+                return;
+            };
+
+            var timer = null;
+
+            var isApiAccessScrudMutation = function (mutation) {
+                var target = mutation.target;
+
+                if (target && target.nodeType === 1 && $(target).closest("#ApiAccessScrudContainer").length) {
+                    return true;
+                };
+
+                for (var i = 0; i < mutation.addedNodes.length; i++) {
+                    var node = mutation.addedNodes[i];
+
+                    if (node.nodeType === 1 && (node.id === "ApiAccessScrudContainer" || $(node).find("#ApiAccessScrudContainer").length)) {
+                        return true;
+                    };
+                };
+
+                return false;
+            };
+
+            var run = function () {
+                timer = null;
+
+                if (!$("#poco_type_name_textbox").length || $("#poco_type_name_select").length) {
+                    return;
+                };
+
+                //Do not observe the changes made by addPocoSelect itself.
+                observer.disconnect();
+
+                try {
+                    addPocoSelect();
+                } finally {
+                    observer.takeRecords();
+                    observer.observe(document.body, { childList: true, subtree: true });
+                };
+            };
+
+            var observer = new MutationObserver(function (mutations) {
+                var relevant = false;
+
+                for (var i = 0; i < mutations.length; i++) {
+                    if (isApiAccessScrudMutation(mutations[i])) {
+                        relevant = true;
+                        break;
+                    };
+                };
+
+                if (!relevant) {
+                    return;
+                };
+
+                if (timer) {
+                    clearTimeout(timer);
+                };
+
+                timer = setTimeout(run, 100);
+            });
+
+            observer.observe(document.body, { childList: true, subtree: true });
+            window.apiAccessScrudObserver = observer;
+        };
+
+    </script>
+</SectionContent>
+
+@code {
+    private string text;
+    private string displayFields;
+    private string displayViews;
+    private bool denyToNonAdmins;
+
+    public override AccessLevel AccessLevel
+    {
+        get { return AccessLevel.AdminOnly; }
+    }
+
+    public override void OnControlLoad(object sender, EventArgs e)
+    {
+        this.denyToNonAdmins = !AppUsers.GetCurrent().View.IsAdmin.ToBool();
+
+        this.displayFields = GetDisplayFields();
+        this.displayViews = GetDisplayViews();
+
+        this.text = "API Access Policy";
+
+        this.RegisterJavascript();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        //Interactive rendering: execute the registered ApiAccess_Vars script (static rendering emits it through the
+        //layout's ClientScriptsOutlet).
+        await this.Registry.FlushAsync(this.JS).ConfigureAwait(true);
+    }
+
+    private void RegisterJavascript()
+    {
+        var script = "var pocos = [" + this.GetPocos() + "];";
+        PageUtility.RegisterJavascript("ApiAccess_Vars", script, this.Registry, true);
+    }
+
+    private string GetPocos()
+    {
+        Type type = typeof(IPoco);
+        List<Type> types = AppDomain.CurrentDomain.GetAssemblies()
+            .SelectMany(GetLoadableTypes)
+            .Where(p => type.IsAssignableFrom(p)).ToList();
+
+
+        List<string> items = types.Select(t => "'" + t.FullName + "'").ToList();
+        return string.Join(",", items);
+    }
+
+    /// <summary>
+    ///     Assembly.GetTypes(); an assembly whose types cannot all be loaded (possible in the .NET host, never hit in the
+    ///     WebForms AppDomain) contributes the types that did load instead of failing the page.
+    /// </summary>
+    private static IEnumerable<Type> GetLoadableTypes(Assembly assembly)
+    {
+        try
+        {
+            return assembly.GetTypes();
+        }
+        catch (ReflectionTypeLoadException ex)
+        {
+            return ex.Types.Where(t => t != null);
+        }
+    }
+
+    private static string GetDisplayFields()
+    {
+        List<string> displayFields = new List<string>();
+        ScrudHelper.AddDisplayField(displayFields, "office.users.user_id",
+            DbConfig.GetDbParameter(AppUsers.GetCurrentUserDB(), "UserDisplayField"));
+        ScrudHelper.AddDisplayField(displayFields, "office.offices.office_id",
+            DbConfig.GetDbParameter(AppUsers.GetCurrentUserDB(), "OfficeDisplayField"));
+        ScrudHelper.AddDisplayField(displayFields, "policy.http_actions.http_action_code", "http_action_code");
+        return string.Join(",", displayFields);
+    }
+
+    private static string GetDisplayViews()
+    {
+        List<string> displayViews = new List<string>();
+        ScrudHelper.AddDisplayView(displayViews, "office.users.user_id", "office.user_selector_view");
+        ScrudHelper.AddDisplayView(displayViews, "office.offices.office_id", "office.office_selector_view");
+        ScrudHelper.AddDisplayView(displayViews, "policy.http_actions.http_action_code", "policy.http_actions");
+        return string.Join(",", displayViews);
+    }
+}

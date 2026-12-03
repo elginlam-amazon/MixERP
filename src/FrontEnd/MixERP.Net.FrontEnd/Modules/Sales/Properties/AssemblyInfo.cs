@@ -21,6 +21,7 @@ using System;
 using System.Reflection;
 using System.Resources;
 using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
 
 // General Information about an assembly is controlled through the following set of attributes.
 // Change these attribute values to modify the information associated with an assembly.
@@ -51,3 +52,7 @@ using System.Runtime.InteropServices;
 [assembly: AssemblyVersion("1.2.0.1")]
 [assembly: AssemblyFileVersion("1.2.0.1")]
 [assembly: AssemblyInformationalVersion("1.2.0.1 RC")]
+
+// net10.0-windows: depends on MixERP.Net.FrontEnd.Shared / MixERP.Net.WebControls.TransactionChecklist (Windows-only HtmlParser).
+// GenerateAssemblyInfo=false suppresses the SDK-generated platform attribute, so it is declared here.
+[assembly: SupportedOSPlatform("windows")]

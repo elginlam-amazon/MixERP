@@ -21,6 +21,7 @@ using System;
 using System.Reflection;
 using System.Resources;
 using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
 
 // General Information about an assembly is controlled through the following
 // set of attributes. Change these attribute values to modify the information
@@ -57,3 +58,7 @@ using System.Runtime.InteropServices;
 [assembly: AssemblyInformationalVersion("1.2.0.1 RC")]
 
 [assembly: CLSCompliant(true)]
+
+// net10.0-windows: the e-mail image rendering (MixERP.Net.HtmlParser) is Windows-only. GenerateAssemblyInfo=false
+// suppresses the SDK-generated platform attribute, so it is declared here.
+[assembly: SupportedOSPlatform("windows")]

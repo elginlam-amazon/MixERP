@@ -17,101 +17,97 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
-using System.Web.UI;
-using System.Web.UI.WebControls;
+using System;
+using System.Collections.Generic;
+using Microsoft.AspNetCore.Components;
 
 namespace MixERP.Net.Framework.Controls
 {
-    public class MixERPWebPageBase : Page
+    /// <summary>
+    ///     Base class for MixERP pages (Blazor components).
+    ///     The legacy page used a no-op page state persister, so view state was never persisted;
+    ///     Blazor components have no view state, so that behaviour is inherent here.
+    /// </summary>
+    [CLSCompliant(false)]
+    public class MixERPWebPageBase : ComponentBase, IDisposable
     {
-        private MixERPPageStatePersister pageStatePersister;
+        private readonly PlaceHolderRegistry pagePlaceHolders = new PlaceHolderRegistry();
+        private readonly HashSet<string> masterPlaceHolderIds = new HashSet<string>(StringComparer.Ordinal);
 
-        protected override PageStatePersister PageStatePersister
+        /// <summary>
+        ///     Placeholder registry supplied by the layout (the master page equivalent) as a cascading value.
+        /// </summary>
+        [CascadingParameter]
+        public PlaceHolderRegistry MasterPlaceHolders { get; set; }
+
+        /// <summary>
+        ///     Placeholder registry for containers declared in this page's own markup
+        ///     (<c>&lt;MixERPPlaceHolder Id="..." Registry="@PagePlaceHolders" /&gt;</c>).
+        /// </summary>
+        public PlaceHolderRegistry PagePlaceHolders
         {
-            get
-            {
-                if (this.pageStatePersister == null)
-                {
-                    this.pageStatePersister = new MixERPPageStatePersister(this);
-                }
+            get { return this.pagePlaceHolders; }
+        }
 
-                return this.pageStatePersister;
+        /// <summary>
+        ///     Adds the content to the Master Pages' (layout's) Content Place Holder.
+        /// </summary>
+        /// <param name="placeHolderId"></param>
+        /// <param name="content"></param>
+        public void AddToMasterPage(string placeHolderId, RenderFragment content)
+        {
+            var master = this.MasterPlaceHolders;
+
+            if (master != null)
+            {
+                if (content != null)
+                {
+                    master.Add(placeHolderId, content);
+
+                    if (!string.IsNullOrWhiteSpace(placeHolderId))
+                    {
+                        this.masterPlaceHolderIds.Add(placeHolderId);
+                    }
+                }
+            }
+        }
+
+        public void AddToPage(string namingContainerId, RenderFragment content)
+        {
+            if (content != null)
+            {
+                this.pagePlaceHolders.Add(namingContainerId, content);
             }
         }
 
         /// <summary>
-        ///     Adds the control to the Master Pages' Content Place Holder.
+        ///     Content added to the master page lived for one request in WebForms; remove what this
+        ///     page added to the layout's placeholders when the page goes away.
         /// </summary>
-        /// <param name="placeHolderId"></param>
-        /// <param name="control"></param>
-        public void AddToMasterPage(string placeHolderId, Control control)
+        public void Dispose()
         {
-            var master = this.Page.Master;
+            this.Dispose(true);
+            GC.SuppressFinalize(this);
+        }
+
+        protected virtual void Dispose(bool disposing)
+        {
+            if (!disposing)
+            {
+                return;
+            }
+
+            var master = this.MasterPlaceHolders;
 
             if (master != null)
             {
-                using (
-                    ContentPlaceHolder placeHolder = FindControlIterative(master, placeHolderId) as ContentPlaceHolder)
+                foreach (string id in this.masterPlaceHolderIds)
                 {
-                    if (placeHolder != null)
-                    {
-                        placeHolder.Controls.Add(control);
-                    }
+                    master.Clear(id);
                 }
             }
-        }
 
-        public void AddToPage(string namingContainerId, Control control)
-        {
-            using (Control namingContainer = FindControlIterative(this.Page, namingContainerId))
-            {
-                if (namingContainer != null)
-                {
-                    if (control != null)
-                    {
-                        namingContainer.Controls.Add(control);
-                    }
-                }
-            }
-        }
-
-        private static Control FindControlIterative(Control root, string id)
-        {
-            if (root == null)
-            {
-                return null;
-            }
-
-            if (root.ID == id)
-            {
-                return root;
-            }
-            foreach (Control c in root.Controls)
-            {
-                Control t = FindControlIterative(c, id);
-                if (t != null)
-                {
-                    return t;
-                }
-            }
-            return null;
-        }
-
-
-        private class MixERPPageStatePersister : PageStatePersister
-        {
-            public MixERPPageStatePersister(Page p)
-                : base(p)
-            {
-            }
-
-            public override void Load()
-            {
-            }
-
-            public override void Save()
-            {
-            }
+            this.masterPlaceHolderIds.Clear();
         }
     }
 }

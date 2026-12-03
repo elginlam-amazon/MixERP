@@ -17,19 +17,25 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
-using System.Web.UI.HtmlControls;
-using System.Web.UI.WebControls;
-
 namespace MixERP.Net.WebControls.TransactionChecklist
 {
     public partial class TransactionChecklistForm
     {
-        private Label messageLabel;
+        /// <summary>
+        ///     Text (rendered raw, as a Label did) and CSS class of the former messageLabel.
+        /// </summary>
+        private string messageText;
 
-        private void AddMessageLabel(HtmlGenericControl p)
+        private string messageCssClass;
+
+        /// <summary>
+        ///     The message label starts empty; the withdraw handler fills it and the value persists between clicks
+        ///     (formerly through ViewState).
+        /// </summary>
+        private void AddMessageLabel()
         {
-            this.messageLabel = new Label();
-            p.Controls.Add(this.messageLabel);
+            this.messageText = string.Empty;
+            this.messageCssClass = null;
         }
     }
 }

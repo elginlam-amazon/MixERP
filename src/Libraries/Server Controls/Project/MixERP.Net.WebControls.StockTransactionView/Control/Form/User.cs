@@ -17,25 +17,17 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
-using MixERP.Net.Common.Helpers;
-using MixERP.Net.i18n.Resources;
-using System.Web.UI.HtmlControls;
-
 namespace MixERP.Net.WebControls.StockTransactionViewFactory
 {
     public partial class StockTransactionView
     {
-        private void CreateUserField(HtmlGenericControl container)
-        {
-            using (HtmlGenericControl field = HtmlControlHelper.GetField())
-            {
-                this.userInputText = new HtmlInputText();
-                this.userInputText.ID = "UserTextBox";
-                this.userInputText.Attributes.Add("placeholder", Titles.User);
+        /// <summary>Value of the UserTextBox filter input (markup in StockTransactionView.razor).</summary>
+        private string userInputText;
 
-                field.Controls.Add(this.userInputText);
-                container.Controls.Add(field);
-            }
+        /// <summary>HtmlInputText.Value returned an empty string for an empty input.</summary>
+        private string UserFilter
+        {
+            get { return this.userInputText ?? string.Empty; }
         }
     }
 }

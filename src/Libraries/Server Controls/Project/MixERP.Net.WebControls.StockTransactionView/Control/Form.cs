@@ -17,43 +17,74 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
-using MixERP.Net.Common.Helpers;
-using System.Web.UI;
-using System.Web.UI.HtmlControls;
+using System.Threading.Tasks;
+using Microsoft.JSInterop;
 
 namespace MixERP.Net.WebControls.StockTransactionViewFactory
 {
     public partial class StockTransactionView
     {
-        private void CreateFilterSegment(Control container)
+        private const string ReadDatesScript =
+            "(function(){function v(id){var e=document.getElementById(id);return e?e.value:null;}return [v('DateFromDateTextBox'),v('DateToDateTextBox')];})()";
+
+        /// <summary>
+        ///     Client-side validation of the filter form (CausesValidation of the submit buttons): the required-field
+        ///     and compare validators of both date text boxes. Both are evaluated so that both messages show.
+        /// </summary>
+        private async Task<bool> ValidateDatesAsync()
         {
-            using (HtmlGenericControl filterSegment = HtmlControlHelper.GetSegment())
+            await this.ReadDatesAsync().ConfigureAwait(true);
+
+            bool dateFromValid = this.dateFromDateTextBox == null || await this.dateFromDateTextBox.ValidateAsync().ConfigureAwait(true);
+            bool dateToValid = this.dateToDateTextBox == null || await this.dateToDateTextBox.ValidateAsync().ConfigureAwait(true);
+
+            return dateFromValid && dateToValid;
+        }
+
+        /// <summary>
+        ///     A postback always carried the current input values. The jQuery UI date picker and the ".date" keyboard
+        ///     shortcuts set the input value through jQuery, which raises no native change event, so the bound text can
+        ///     be stale: read both date inputs from the page and push changed values into the date text boxes before
+        ///     they are validated and used as filters.
+        /// </summary>
+        private async Task ReadDatesAsync()
+        {
+            string[] values;
+
+            try
             {
-                filterSegment.ID = "FilterDiv";
+                values = await this.JS.InvokeAsync<string[]>("eval", ReadDatesScript).ConfigureAwait(true);
+            }
+            catch (JSDisconnectedException)
+            {
+                // No browser to read from: keep the bound values.
+                return;
+            }
 
-                using (HtmlGenericControl form = HtmlControlHelper.GetForm())
-                {
-                    form.Attributes.Add("margin-left", "8px;");
+            if (values == null || values.Length < 2)
+            {
+                return;
+            }
 
-                    using (HtmlGenericControl nineFields = HtmlControlHelper.GetFields("nine fields"))
-                    {
-                        this.CreateDateFromField(nineFields);
-                        this.CreateDateToField(nineFields);
-                        this.CreateOfficeField(nineFields);
-                        this.CreatePartyField(nineFields);
-                        this.CreatePriceTypeField(nineFields);
-                        this.CreateUserField(nineFields);
-                        this.CreateReferenceNumberField(nineFields);
-                        this.CreateStatementReferenceField(nineFields);
-                        this.CreateShowButtonField(nineFields);
+            bool changed = false;
 
-                        form.Controls.Add(nineFields);
-                    }
+            if (values[0] != null && !string.Equals(values[0], this.dateFromText, System.StringComparison.Ordinal))
+            {
+                this.dateFromText = values[0];
+                changed = true;
+            }
 
-                    filterSegment.Controls.Add(form);
-                }
+            if (values[1] != null && !string.Equals(values[1], this.dateToText, System.StringComparison.Ordinal))
+            {
+                this.dateToText = values[1];
+                changed = true;
+            }
 
-                container.Controls.Add(filterSegment);
+            if (changed)
+            {
+                // Re-render now so the DateTextBox components receive the new Text before they validate it.
+                await this.InvokeAsync(this.StateHasChanged).ConfigureAwait(true);
+                await Task.Yield();
             }
         }
     }

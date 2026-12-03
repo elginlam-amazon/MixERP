@@ -16,20 +16,20 @@ GNU General Public License for more details.
 You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
-
-using System.Web.UI;
-using System.Web.UI.HtmlControls;
-
+﻿
 namespace MixERP.Net.WebControls.StockTransactionViewFactory
 {
     public partial class StockTransactionView
     {
-        private void CreateErrorLabel(Control container)
-        {
-            this.errorLabel = new HtmlGenericControl("div");
-            this.errorLabel.Attributes.Add("class", "big error");
+        /// <summary>The text of the "big error" div (formerly errorLabel.InnerText).</summary>
+        private string errorLabelText;
 
-            container.Controls.Add(this.errorLabel);
+        /// <summary>
+        ///     A WebForms postback re-created the error label empty; every server action starts with an empty label.
+        /// </summary>
+        private void ClearErrorLabel()
+        {
+            this.errorLabelText = string.Empty;
         }
     }
 }

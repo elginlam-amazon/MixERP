@@ -1,0 +1,40 @@
+@*
+Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+
+This file is part of MixERP.
+
+MixERP is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+MixERP is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with MixERP.  If not, see <http://www.gnu.org/licenses />.
+*@
+@page "/Modules/CRM/LeadFollowup.mix"
+@namespace MixERP.Net.Core.Modules.CRM
+@attribute [Authorize]
+@inherits MixERPUserControl
+@*
+    CRM LeadFollowup page. Static SSR (no server events). LeadFollowup.ascx had no markup of its own and an empty OnControlLoad: the
+    response of /Modules/CRM/LeadFollowup.mix consisted of the layout chrome (with the module's sidebar menu tree) and the empty
+    <div class="container"> (DefaultContentPlaceholder) of the Modules/Default.aspx host the control was loaded into.
+    That container is the only body content of the original response, so it is rendered here.
+    The base still runs Initialize() (OnControlLoad → CheckAccessLevel; LeadFollowup is not an ITransaction page).
+*@
+<div class="@HostContainerCssClass"></div>
+
+@code {
+    // CSS class of the Modules/Default.aspx content container that hosted the module control.
+    private const string HostContainerCssClass = "container";
+
+    public override void OnControlLoad(object sender, EventArgs e)
+    {
+        // The original LeadFollowup control loaded no data and created no child controls.
+    }
+}

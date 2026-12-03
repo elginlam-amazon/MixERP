@@ -1,0 +1,160 @@
+@*
+Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+
+This file is part of MixERP.
+
+MixERP is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+MixERP is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with MixERP.  If not, see <http://www.gnu.org/licenses />.
+*@
+@namespace MixERP.Net.Core.Modules.Finance.Reports
+@inherits MixERPUserControl
+@using System.Collections.Generic
+@using MixERP.Net.Entities
+@* Not a page: the markup AccountStatement.ascx.cs built into Placeholder1 (CreateHeader, CreateTopPanel, CreateTabs,
+   CreateFlagPanel, CreateReconcileModal). The code is in AccountStatementBase.cs; AccountStatement.razor and
+   AccountStatementPopup.razor render @Placeholder1. Element ids are static: AccountStatement.js selects by them. *@
+@code {
+    /// <summary>ActionTemplate (ITemplate): the print icon of each statement row.</summary>
+    private RenderFragment<object> ActionTemplate => item => @<i class="icon print" onclick="showPreview(this);"></i>;
+
+    protected RenderFragment Placeholder1 => @<text>
+        @* CreateHeader *@
+        <h2>@Titles.AccountStatement</h2>
+
+        @* CreateTopPanel: AddNewButton, AddFlagButton, AddReconcileButton, AddPrintButton, AddHiddenFields *@
+        <div class="ui icon buttons bpad16">
+            <button id="AddNewButton" type="button" class="ui button" onclick="window.location='/Modules/Finance/Entry/JournalVoucher.mix';return false;"><i class='icon plus'></i>@Titles.NewJournalEntry</button>
+            <button id="FlagButton" type="button" class="ui button" onclick="return false;"><i class='icon flag'></i>@Titles.Flag</button>
+            <button id="ReconcileButton" type="button" class="ui button" onclick="return showReconcileWindow();"><i class='circle notched icon'></i>@Titles.Reconcile</button>
+            <button id="PrintButton" type="button" class="ui button" onclick="return false;"><i class='icon print'></i>@Titles.Print</button>
+            <input type="hidden" id="SelectedValuesHidden" name="SelectedValuesHidden" />
+        </div>
+
+        @* CreateTabs *@
+        <div class="ui top attached tabular menu">
+            <a class="active item" data-tab="first" href="javascript:void(0);">@Titles.TransactionStatement</a>
+            <a class="item" data-tab="second" href="javascript:void(0);">@Titles.AccountOverview</a>
+        </div>
+        <div class="ui bottom attached active form tab segment" data-tab="first">
+            @* CreateFormPanel *@
+            <div class="fields">
+                <div class="field">
+                    <label for="AccountNumberInputText">@Titles.AccountNumber</label>
+                    <input type="text" id="AccountNumberInputText" name="AccountNumberInputText" value="@this.accountNumberInputText" />
+                </div>
+                <div class="four wide field">
+                    <label for="AccountNumberSelect">@Titles.Select</label>
+                    @* Filled by AccountStatement.js (loadAccounts → AccountData.asmx/ListAccounts). *@
+                    <select id="AccountNumberSelect" name="AccountNumberSelect"></select>
+                </div>
+                @* GetDateField: label + "ui icon input". The original built a calendar icon but never added it. *@
+                <div class="field">
+                    <label for="FromDateTextBox">@Titles.From</label>
+                    <div class="ui icon input">
+                        <DateTextBox ID="FromDateTextBox" Mode="FrequencyType.FiscalYearStartDate" Catalog="@this.catalog" OfficeId="@this.officeId" @bind-Text="this.fromDateText" />
+                    </div>
+                </div>
+                <div class="field">
+                    <label for="ToDateTextBox">@Titles.To</label>
+                    <div class="ui icon input">
+                        <DateTextBox ID="ToDateTextBox" Mode="FrequencyType.FiscalYearEndDate" Catalog="@this.catalog" OfficeId="@this.officeId" @bind-Text="this.toDateText" />
+                    </div>
+                </div>
+                <div class="field">
+                    <label for="ShowButton">@Titles.Prepare</label>
+                    <input type="button" id="ShowButton" name="ShowButton" class="ui positive button" value="@Titles.Show" @onclick="this.ShowButton_Click" />
+                </div>
+            </div>
+            @* CreateGridPanel: GridView StatementGridView. A GridView that was not bound (or bound no rows) rendered
+               nothing. AccountStatement.js styles the flagged rows with jQuery, so every bind renders a new table. *@
+            <div class="auto-overflow-panel">
+                @if (this.HasStatementRows)
+                {
+                    <MixERPGridView @key="this.gridBindCounter" ID="StatementGridView" CssClass="ui celled table nowrap" GridLines="MixERPGridLines.None" BorderStyle="None"
+                                    AutoGenerateColumns="false" Columns="@this.statementColumns" DataSource="@this.statementDataSource" />
+                }
+            </div>
+        </div>
+        <div class="ui bottom attached tab segment" data-tab="second">
+            @if (this.accountOverviewCreated)
+            {
+                @* CreateAccountOverviewHeader. The literals were rendered unencoded; the values are encoded here. *@
+                <h2>@this.headerLiteral</h2>
+                <div class="description">@this.descriptionLiteral</div>
+                @* CreateAccountOverviewTable: asp:Table AccountOverViewGrid, header row in <thead>. *@
+                <table id="AccountOverViewGrid" class="ui definition table">
+                    <thead>
+                        <tr>
+                            <th></th>
+                            <th>@Titles.Definition</th>
+                        </tr>
+                    </thead>
+                    @if (this.accountOverviewRows != null && this.accountOverviewRows.Count > 0)
+                    {
+                        <tbody>
+                            @foreach (KeyValuePair<string, string> row in this.accountOverviewRows)
+                            {
+                                <tr>
+                                    <td>@row.Key</td>
+                                    <td>@row.Value</td>
+                                </tr>
+                            }
+                        </tbody>
+                    }
+                </table>
+            }
+        </div>
+
+        @* CreateFlagPanel *@
+        <FlagControl ID="FlagPopUnder" AssociatedControlId="FlagButton" OnClientClick="return getSelectedItems();"
+                     CssClass="ui form segment initially hidden" Catalog="@this.catalog" Updated="this.Flag_Updated" />
+
+        @* CreateReconcileModal: GetModal("ui small modal", "ReconcileModal") > close icon, header, content > form *@
+        <div class="ui small modal" id="ReconcileModal">
+            <i class="close icon"></i>
+            <div class="header"><i class="circle notched icon"></i>@((MarkupString)Titles.Reconcile)</div>
+            <div class="content">
+                <div class="ui form">
+                    @* CreateModalFormFields *@
+                    <div class="two fields">
+                        <div class="field">
+                            <label for="TranCodeInputText">@Titles.TranCode</label>
+                            <input type="text" id="TranCodeInputText" name="TranCodeInputText" disabled="disabled" />
+                        </div>
+                        <div class="field">
+                            <label for="CurrentBookDateInputText">@Titles.CurrentBookDate</label>
+                            <input type="text" id="CurrentBookDateInputText" name="CurrentBookDateInputText" disabled="disabled" />
+                        </div>
+                    </div>
+                    <div class="field">
+                        <label>@Titles.NewBookDate</label>
+                        <div class="three fields">
+                            <div class="field">
+                                <input type="text" id="YearInputText" name="YearInputText" placeholder="@Titles.Year" class="integer" />
+                            </div>
+                            <div class="field">
+                                <input type="text" id="MonthInputText" name="MonthInputText" placeholder="@Titles.Month" class="integer" />
+                            </div>
+                            <div class="field">
+                                <input type="text" id="DayInputText" name="DayInputText" placeholder="@Titles.Day" class="integer" />
+                            </div>
+                        </div>
+                    </div>
+                    @* CreateModalButtons: OK → reconcile() (Transactions.asmx/Reconcile), Close *@
+                    <input type="button" value="@Titles.OK" class="ui green button" onclick="reconcile();" />
+                    <input type="button" value="@Titles.Close" class="ui red button" onclick='$("#ReconcileModal").modal("hide");' />
+                </div>
+            </div>
+        </div>
+    </text>;
+}

@@ -1,0 +1,78 @@
+@*
+Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+
+This file is part of MixERP.
+
+MixERP is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+MixERP is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with MixERP.  If not, see <http://www.gnu.org/licenses />.
+*@
+@page "/Modules/Inventory/Reports/AccountStatementReport.mix"
+@namespace MixERP.Net.Core.Modules.Inventory.Reports
+@attribute [Authorize]
+@inherits MixERPUserControl
+@layout MixERPReportMaster
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+
+@* this.Controls.Add(new WebReport{...}). Host ReportViewer.razor precedent: no SectionContent is supplied, so the page
+   renders interactively without prerendering (the report queries run once). Two datasources: parameter1 (item) and
+   parameter2 (statement), added in that order. *@
+<WebReport Path="~/Modules/Inventory/Reports/Source/Inventory.AccountStatement.xml" AutoInitialize="true"
+           RunningTotalText="@Titles.RunningTotal" Parameters="@this.lists" />
+
+@code {
+    private IEnumerable<Collection<KeyValuePair<string, object>>> lists;
+
+    // this.Page.Request["X"] (GET-only page: the query string; AccountStatement.js opens it with
+    // ?ItemCode={0}&StoreId={1}&From={2}&To={3}).
+    [SupplyParameterFromQuery(Name = "ItemCode")]
+    public string ItemCode { get; set; }
+
+    [SupplyParameterFromQuery(Name = "From")]
+    public string From { get; set; }
+
+    [SupplyParameterFromQuery(Name = "To")]
+    public string To { get; set; }
+
+    [SupplyParameterFromQuery(Name = "StoreId")]
+    public string StoreId { get; set; }
+
+    public AccountStatementReport()
+    {
+        // Directive attribute RemoveTheme="true" (MasterPageId="MixERPReportMaster.Master" → @layout).
+        this.RemoveTheme = true;
+    }
+
+    public override void OnControlLoad(object sender, EventArgs e)
+    {
+        string itemCode = this.ItemCode;
+        DateTime from = Conversion.TryCastDate(this.From);
+        DateTime to = Conversion.TryCastDate(this.To);
+        int storeId = Conversion.TryCastInteger(this.StoreId);
+
+        int userId = AppUsers.GetCurrent().View.UserId.ToInt();
+
+
+        Collection<KeyValuePair<string, object>> parameter1 = new Collection<KeyValuePair<string, object>>();
+        parameter1.Add(new KeyValuePair<string, object>("@ItemCode", itemCode));
+
+        Collection<KeyValuePair<string, object>> parameter2 = new Collection<KeyValuePair<string, object>>();
+        parameter2.Add(new KeyValuePair<string, object>("@From", from));
+        parameter2.Add(new KeyValuePair<string, object>("@To", to));
+        parameter2.Add(new KeyValuePair<string, object>("@UserId", userId.ToString(CultureInfo.InvariantCulture)));
+        parameter2.Add(new KeyValuePair<string, object>("@ItemCode", itemCode));
+        parameter2.Add(new KeyValuePair<string, object>("@StoreId", storeId.ToString(CultureInfo.InvariantCulture)));
+
+        // report.AddParameterToCollection(parameter1); report.AddParameterToCollection(parameter2);
+        this.lists = new List<Collection<KeyValuePair<string, object>>> { parameter1, parameter2 };
+    }
+}

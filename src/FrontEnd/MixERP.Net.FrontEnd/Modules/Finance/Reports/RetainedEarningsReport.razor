@@ -1,0 +1,69 @@
+@*
+Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+
+This file is part of MixERP.
+
+MixERP is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+MixERP is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with MixERP.  If not, see <http://www.gnu.org/licenses />.
+*@
+@page "/Modules/Finance/Reports/RetainedEarningsReport.mix"
+@namespace MixERP.Net.Core.Modules.Finance.Reports
+@attribute [Authorize]
+@inherits MixERPUserControl
+@layout MixERPReportMaster
+@using System.Collections.Generic
+@using System.Collections.ObjectModel
+@using Microsoft.AspNetCore.WebUtilities
+@using Microsoft.Extensions.Primitives
+@using MixERP.Net.ApplicationState.Cache
+@using MixERP.Net.Common.Extensions
+
+@* MasterPageId="MixERPReportMaster.Master" → @layout MixERPReportMaster. Static SSR: the report has no server
+   events. Placeholder1.Controls.Add(new WebReport{...}) → <WebReport/>. *@
+<WebReport Path="~/Modules/Finance/Reports/Source/Transactions.RetainedEarnings.xml" AutoInitialize="true"
+           RunningTotalText="@Titles.RunningTotal" Parameters="@this.lists" />
+
+@code {
+    private Collection<Collection<KeyValuePair<string, object>>> lists;
+
+    public RetainedEarningsReport()
+    {
+        // .ascx directive RemoveTheme="true"
+        this.RemoveTheme = true;
+    }
+
+    public override void OnControlLoad(object sender, EventArgs e)
+    {
+        DateTime date = Conversion.TryCastDate(this.GetQueryValue("Date"));
+        decimal factor = Conversion.TryCastDecimal(this.GetQueryValue("Factor"));
+
+        int officeId = AppUsers.GetCurrent().View.OfficeId.ToInt();
+
+        Collection<KeyValuePair<string, object>> parameter1 = new Collection<KeyValuePair<string, object>>();
+        parameter1.Add(new KeyValuePair<string, object>("@Date", date));
+        parameter1.Add(new KeyValuePair<string, object>("@Factor", factor.ToString(CultureInfo.InvariantCulture)));
+        parameter1.Add(new KeyValuePair<string, object>("@OfficeId", officeId.ToString(CultureInfo.InvariantCulture)));
+
+        // report.AddParameterToCollection(parameter1);
+        this.lists = new Collection<Collection<KeyValuePair<string, object>>>();
+        this.lists.Add(parameter1);
+    }
+
+    // this.Page.Request["X"]: the raw query value (null when missing; case-insensitive, multiple values comma-joined).
+    // NavigationManager.Uri is available both in prerender and in the circuit.
+    private string GetQueryValue(string key)
+    {
+        Dictionary<string, StringValues> query = QueryHelpers.ParseQuery(new Uri(this.Navigation.Uri).Query);
+        return query.TryGetValue(key, out StringValues value) ? value.ToString() : null;
+    }
+}

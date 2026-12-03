@@ -16,17 +16,25 @@ GNU General Public License for more details.
 You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
-
+﻿
+using System;
+using System.Collections.ObjectModel;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Authorization;
 using MixERP.Net.WebControls.StockTransactionViewFactory.Data;
 using MixERP.Net.WebControls.StockTransactionViewFactory.Data.Models;
-using System.Collections.ObjectModel;
-using System.Web;
+using MixERP.Net.WebControls.StockTransactionViewFactory.Helpers;
 
 namespace MixERP.Net.WebControls.StockTransactionViewFactory
 {
     public partial class StockTransactionView
     {
-        private void Merge(Collection<long> ids, string link)
+        /// <summary>The signed-in user of the circuit (when the host cascades authentication state).</summary>
+        [CascadingParameter]
+        private Task<AuthenticationState> AuthenticationStateTask { get; set; }
+
+        private async Task MergeAsync(Collection<long> ids, string link)
         {
             MergeModel model = ModelFactory.GetMergeModel(this.Catalog, ids, this.Book, this.SubBook);
 
@@ -40,8 +48,50 @@ namespace MixERP.Net.WebControls.StockTransactionViewFactory
                 return;
             }
 
-            HttpContext.Current.Session["Product"] = model;
-            HttpContext.Current.Response.Redirect(link);
+            // Formerly: the model was written to Session["Product"] and the response was redirected to the link.
+            // A circuit event has no HTTP request (no session, no response), so the model is handed to a one-time
+            // endpoint that stores it in the session under "Product" and then redirects to the link.
+            string userName = await this.GetUserNameAsync().ConfigureAwait(true);
+            string token = MergeHandoffStore.Add(model, this.GetLocalRedirectUrl(link), userName);
+            this.Navigation.NavigateTo(this.ResolveUrl(StockTransactionViewEndpoints.GetMergeUrl(token)), true);
+        }
+
+        /// <summary>
+        ///     The hand-off token is redeemable only by the same authenticated user; null when the host has no
+        ///     ASP.NET Core authentication state (the token alone then authorizes the hand-off).
+        /// </summary>
+        private async Task<string> GetUserNameAsync()
+        {
+            if (this.AuthenticationStateTask == null)
+            {
+                return null;
+            }
+
+            AuthenticationState state = await this.AuthenticationStateTask.ConfigureAwait(true);
+
+            if (state == null || state.User == null || state.User.Identity == null || !state.User.Identity.IsAuthenticated)
+            {
+                return null;
+            }
+
+            return state.User.Identity.Name;
+        }
+
+        /// <summary>
+        ///     Response.Redirect resolved "~/" and relative URLs against the current request. Returns the resolved
+        ///     local path (with query and fragment).
+        /// </summary>
+        private string GetLocalRedirectUrl(string link)
+        {
+            Uri current = new Uri(this.Navigation.Uri);
+            Uri target = new Uri(current, this.ResolveUrl(link));
+
+            if (!string.Equals(target.GetLeftPart(UriPartial.Authority), current.GetLeftPart(UriPartial.Authority), StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException("The merge URL \"" + link + "\" must be a URL of this application.");
+            }
+
+            return target.PathAndQuery + target.Fragment;
         }
     }
 }

@@ -1,4 +1,4 @@
-﻿/********************************************************************************
+/********************************************************************************
 Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
 
 This file is part of MixERP.
@@ -18,9 +18,11 @@ along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
 using System;
+using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
-using Microsoft.AspNet.SignalR;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.SignalR;
 using MixERP.Net.ApplicationState.Cache;
 using MixERP.Net.Common;
 using MixERP.Net.Common.Extensions;
@@ -34,42 +36,66 @@ using Serilog;
 
 namespace MixERP.Net.FrontEnd.Hubs
 {
+    /// <summary>
+    ///     SignalR 2 <c>UpdateHub</c> → ASP.NET Core SignalR hub, mapped at <c>/signalr/updateHub</c>.
+    ///     <c>InstallUpdates()</c> validates the caller (signed-in, admin, elevated), finds the latest release asset
+    ///     matching <c>Config.UpdateKeyword</c> and runs the <see cref="UpdateInstaller" />, broadcasting
+    ///     <c>updateInstallationNotification(timestamp, description, message)</c> for every progress step.
+    ///     Hub instances are transient, so the progress callback (raised while the installer runs) broadcasts through
+    ///     the injected <see cref="IHubContext{THub}" />.
+    /// </summary>
     [CLSCompliant(false)]
+    [Authorize]
     public class UpdateHub : Hub
     {
-        public void InstallUpdates()
+        private readonly IHubContext<UpdateHub> hubContext;
+
+        public UpdateHub(IHubContext<UpdateHub> hubContext)
         {
-            if (!this.IsValidRequest())
+            this.hubContext = hubContext;
+        }
+
+        public async Task InstallUpdates()
+        {
+            if (!await this.IsValidRequestAsync())
             {
-                this.Notify("Cannot Update", Warnings.AccessIsDenied);
+                await this.NotifyAsync("Cannot Update", Warnings.AccessIsDenied);
                 return;
             }
 
+            string catalog = AppUsers.GetCurrent(this.GetGlobalLoginId()).Catalog;
             string downloadUrl = string.Empty;
             string[] toBackup =
             {
-                DbConfig.GetAttachmentParameter(AppUsers.GetCurrentUserDB(), "AttachmentsDirectory"),
+                DbConfig.GetAttachmentParameter(catalog, "AttachmentsDirectory"),
                 ConfigurationHelper.GetDbServerParameter("DatabaseBackupDirectory")
             };
 
-            Release release = new Release();
+            Release release;
 
             try
             {
                 UpdateManager updater = new UpdateManager();
-                Task task = Task.Run(async () => { release = await updater.GetLatestRelease(); });
-                task.Wait();
+                release = await updater.GetLatestRelease();
             }
             catch
             {
-                this.Notify("Cannot Update", "Cannot start the update because no release was found.");
+                await this.NotifyAsync("Cannot Update", "Cannot start the update because no release was found.");
                 return;
             }
 
+            if (release == null)
+            {
+                // The SignalR 2 hub kept an empty Release instance here and failed on its null asset list.
+                await this.NotifyAsync("Cannot Update", "Cannot start the update because no release was found.");
+                return;
+            }
 
             string keyword = Config.UpdateKeyword;
 
-            Asset ass = release.Assets.FirstOrDefault(a => a.Name.ToUpperInvariant().Contains(keyword.ToUpperInvariant()));
+            Asset ass = release.Assets == null
+                ? null
+                : release.Assets.FirstOrDefault(a => a.Name.ToUpperInvariant().Contains(keyword.ToUpperInvariant()));
 
             if (ass != null)
             {
@@ -78,28 +104,38 @@ namespace MixERP.Net.FrontEnd.Hubs
 
             if (string.IsNullOrWhiteSpace(downloadUrl))
             {
-                this.Notify("Cannot Update", "Cannot start the update because no download was found on the release.");
+                await this.NotifyAsync("Cannot Update", "Cannot start the update because no download was found on the release.");
                 return;
             }
 
-            this.InstallUpdate(downloadUrl, toBackup);
+            await this.InstallUpdateAsync(downloadUrl, toBackup);
         }
 
-        private bool IsValidRequest()
+        private long GetGlobalLoginId()
         {
-            System.Threading.Thread.Sleep(2000);
+            if (this.Context == null || this.Context.User == null || this.Context.User.Identity == null)
+            {
+                return 0;
+            }
+
+            return Conversion.TryCastLong(this.Context.User.Identity.Name);
+        }
+
+        private async Task<bool> IsValidRequestAsync()
+        {
+            await Task.Delay(2000);
 
             if (this.Context == null)
             {
-                this.Clients.Caller.getNotification(Warnings.AccessIsDenied);
+                await this.Clients.Caller.SendAsync("getNotification", Warnings.AccessIsDenied);
                 return false;
             }
 
-            long globalLoginId = Conversion.TryCastLong(this.Context.User.Identity.Name);
+            long globalLoginId = this.GetGlobalLoginId();
 
             if (globalLoginId <= 0)
             {
-                this.Clients.Caller.getNotification(Warnings.AccessIsDenied);
+                await this.Clients.Caller.SendAsync("getNotification", Warnings.AccessIsDenied);
                 return false;
             }
 
@@ -116,33 +152,42 @@ namespace MixERP.Net.FrontEnd.Hubs
             return true;
         }
 
-        private void InstallUpdate(string downloadUrl, string[] toBackup)
+        private async Task InstallUpdateAsync(string downloadUrl, string[] toBackup)
         {
             UpdateInstaller installer = new UpdateInstaller(downloadUrl, toBackup);
-            installer.Progress += installer_Progress;
+            installer.Progress += this.Installer_Progress;
 
+            await this.NotifyAsync("Update Started", "The update process has started.");
 
-            this.Notify("Update Started", "The update process has started.");
             try
             {
-                installer.Update();
+                // UpdateInstaller.Update() is synchronous (download, backup, extract, patch); keep it off the hub
+                // dispatch loop. The request/user context flows into the task.
+                await Task.Run(() => installer.Update());
             }
             catch (Exception ex)
             {
                 Log.Error("Exception occurred. {Exception}.", ex);
-                this.Notify(Titles.UnknownError, ex.Message);
+                await this.NotifyAsync(Titles.UnknownError, ex.Message);
+            }
+            finally
+            {
+                installer.Progress -= this.Installer_Progress;
             }
         }
 
-        private void Notify(string description, string message)
+        private Task NotifyAsync(string description, string message)
         {
-            this.Clients.All.updateInstallationNotification(DateTime.UtcNow, description, message);
+            return this.Clients.All.SendAsync("updateInstallationNotification", DateTime.UtcNow, description, message);
         }
 
-        private void installer_Progress(ProgressInfo progressInfo)
+        private void Installer_Progress(ProgressInfo progressInfo)
         {
-            this.Clients.All.updateInstallationNotification(progressInfo.Timestamp, progressInfo.Description,
-                progressInfo.Message);
+            Task send = this.hubContext.Clients.All.SendAsync("updateInstallationNotification", progressInfo.Timestamp,
+                progressInfo.Description, progressInfo.Message);
+
+            send.ContinueWith(t => Log.Warning("Could not broadcast the update progress. {Exception}.", t.Exception),
+                TaskContinuationOptions.OnlyOnFaulted);
         }
     }
 }

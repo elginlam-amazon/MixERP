@@ -1,0 +1,243 @@
+@*
+Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+
+This file is part of MixERP.
+
+MixERP is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+MixERP is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
+*@
+@*
+    Install.aspx (+ .cs + designer) → static SSR page. The client is jQuery/AJAX (scripts/Pages/Install.aspx.js →
+    /Services/Install.asmx/SaveOffice); element ids are kept exactly as the script expects.
+    Culture="auto" UICulture="auto" → the host's request localization (Accept-Language).
+*@
+@page "/Install.aspx"
+@namespace MixERP.Net.FrontEnd
+@layout MixERP.Net.FrontEnd.Components.Layout.EmptyLayout
+@attribute [AllowAnonymous]
+@using System.Linq
+@using MixERP.Net.ApplicationState.Cache
+@using MixERP.Net.FrontEnd.Data.Office
+@inject NavigationManager Navigation
+@inject ClientPageRegistry Registry
+
+<PageTitle></PageTitle>
+<HeadContent>
+    <link href="/scripts/semantic-ui/semantic.min.css" rel="stylesheet" />
+    <script src="/scripts/jquery-1.9.1.js"></script>
+    <script src="/scripts/semantic-ui/semantic.min.js"></script>
+    <script src="/bundles/scripts/libraries.js"></script>
+    <style type="text/css">
+        body {
+            background-color: #FFF;
+        }
+    </style>
+    <ClientScriptsOutlet Mode="ClientScriptsOutletMode.Head" />
+</HeadContent>
+
+@if (!this.redirecting)
+{
+    <form id="form1" method="post" onsubmit="return false;">
+        <div class="ui page grid">
+            <div class="column">
+                <img src="/static/images/mixerp-logo-light.png" />
+                <div class="ui header">
+                    <div class="content">
+                        @Titles.InstallMixERP
+                    </div>
+                </div>
+
+                <div class="ui small form segment" style="width: 700px;">
+                    <div class="ui header">
+                        <div class="content">
+                            @Titles.AboutYourOffice
+                        </div>
+                    </div>
+                    <div class="ui divider"></div>
+                    <div class="field">
+                        <label for="OfficeNameInputText">
+                            @Titles.OfficeName
+                        </label>
+                        <input type="text" maxlength="150" id="OfficeNameInputText" />
+                    </div>
+                    <div class="three fields">
+                        <div class="field">
+                            <label for="OfficeCodeInputText">
+                                @Titles.OfficeCode
+                            </label>
+                            <input type="text" maxlength="12" id="OfficeCodeInputText" />
+                        </div>
+                        <div class="field">
+                            <label for="NickNameInputText">
+                                @Titles.OfficeNickName
+                            </label>
+                            <input type="text" maxlength="50" id="NickNameInputText" />
+                        </div>
+                        <div class="field">
+                            <label for="RegistrationDateInputText">
+                                @Titles.RegistrationDate
+                            </label>
+                            <input type="text" maxlength="50" id="RegistrationDateInputText" placeholder="yyyy-mm-dd" />
+                        </div>
+                    </div>
+                    <div class="ui header">
+                        <div class="content">
+                            @Questions.WhatIsYourHomeCurrency
+                        </div>
+                    </div>
+                    <div class="ui divider"></div>
+                    <div class="four fields">
+                        <div class="field">
+                            <label for="CurrencyCodeInputText">
+                                @Titles.CurrencyCode
+                            </label>
+                            <input type="text" maxlength="12" id="CurrencyCodeInputText" />
+                        </div>
+                        <div class="field">
+                            <label for="CurrencySymbolInputText">
+                                @Titles.CurrencySymbol
+                            </label>
+                            <input type="text" maxlength="48" id="CurrencySymbolInputText" />
+                        </div>
+                        <div class="field">
+                            <label for="CurrencyNameInputText">
+                                @Titles.CurrencyName
+                            </label>
+                            <input type="text" maxlength="48" id="CurrencyNameInputText" />
+                        </div>
+                        <div class="field">
+                            <label for="HundredthNameInputText">
+                                @Titles.HundredthName
+                            </label>
+                            <input type="text" maxlength="48" id="HundredthNameInputText" />
+                        </div>
+                    </div>
+
+                    <div class="ui header">
+                        <div class="content">
+                            @Titles.FiscalYear
+                        </div>
+                    </div>
+                    <div class="ui divider"></div>
+                    <div class="four fields">
+                        <div class="field">
+                            <label for="FiscalYearCodeInputText">
+                                @ScrudResource.fiscal_year_code
+                            </label>
+                            <input type="text" maxlength="12" id="FiscalYearCodeInputText" />
+                        </div>
+                        <div class="field">
+                            <label for="FiscalYearNameInputText">
+                                @ScrudResource.fiscal_year_name
+                            </label>
+                            <input type="text" maxlength="48" id="FiscalYearNameInputText" />
+                        </div>
+                        <div class="field">
+                            <label for="StartsFromInputText">
+                                @ScrudResource.starts_from
+                            </label>
+                            <input type="text" maxlength="48" id="StartsFromInputText" placeholder="yyyy-mm-dd" />
+                        </div>
+                        <div class="field">
+                            <label for="EndsOnInputText">
+                                @ScrudResource.ends_on
+                            </label>
+                            <input type="text" maxlength="48" id="EndsOnInputText" placeholder="yyyy-mm-dd" />
+                        </div>
+                    </div>
+
+                    <div class="ui header">
+                        <div class="content">
+                            @Titles.CreateaUserAccountforYourself
+                        </div>
+                    </div>
+                    <div class="ui divider"></div>
+                    <div class="two fields">
+                        <div class="field">
+                            <label for="AdminNameInputText">
+                                @Titles.YourName
+                            </label>
+                            <input type="text" maxlength="100" id="AdminNameInputText" />
+                        </div>
+                        <div class="field">
+                            <label for="UsernameInputText">
+                                @Titles.Username
+                            </label>
+                            <input type="text" maxlength="50" id="UsernameInputText" />
+                        </div>
+                    </div>
+                    <div class="two fields">
+                        <div class="field">
+                            <label for="PasswordInputPassword">
+                                @Titles.Password
+                            </label>
+                            <input type="password" maxlength="50" id="PasswordInputPassword" />
+                        </div>
+                        <div class="field">
+                            <label for="ConfirmPasswordInputPassword">
+                                @Titles.ConfirmPassword
+                            </label>
+                            <input type="password" maxlength="50" id="ConfirmPasswordInputPassword" />
+                        </div>
+                    </div>
+
+                    <button type="button" class="ui small red button" id="SaveButton">
+                        @Titles.Save
+                    </button>
+                </div>
+                <div class="ui page dimmer">
+                    <div class="content">
+                        <div class="center">
+                            <div class="ui yellow huge icon header">
+                                <i class="ui inverted yellow setting loading icon"></i>
+                                @Titles.Saving
+                                <div class="ui yellow sub header">
+                                    @Labels.JustAMomentPlease
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </form>
+    @* RegisterJavascript("InstallPage_Vars") is emitted by the EmptyLayout's ClientScriptsOutlet (after the body);
+       Install.aspx.js reads allFieldsRequiredLocalized / confirmedPasswordDoesNotMatch only when SaveButton is
+       clicked, so the variables are defined by then. *@
+    <script src="/scripts/Pages/Install.aspx.js"></script>
+}
+
+@code {
+    private bool redirecting;
+
+    protected override void OnInitialized()
+    {
+        //Page_Init
+        if (Offices.GetOffices(AppUsers.GetCurrentUserDB()).Any())
+        {
+            this.redirecting = true;
+            this.Navigation.NavigateTo(PageUtility.ResolveUrl("~/SignIn.aspx"), true);
+            return;
+        }
+
+        this.RegisterJavascript();
+    }
+
+    private void RegisterJavascript()
+    {
+        string script = JSUtility.GetVar("allFieldsRequiredLocalized", Labels.AllFieldsRequired);
+        script += JSUtility.GetVar("confirmedPasswordDoesNotMatch", Labels.ConfirmedPasswordDoesNotMatch);
+
+        PageUtility.RegisterJavascript("InstallPage_Vars", script, this.Registry, true);
+    }
+}

@@ -24,18 +24,21 @@ var uploadedFilesHidden = $("#UploadedFilesHidden");
 var uploadButton = $("#UploadButton");
 var warningLabel = $("#WarningLabel");
 
-$(window).load(function () {
-    $('.browse').on('click', function () {
+//The bindings below are namespaced (".attachment") and use off().on() so that they can be applied again when the
+//Attachment component is rendered again in the same page session (Blazor interactive navigation). The script itself
+//is only delivered once per session, so the component calls initializeAttachmentFactory() on every later mount.
+var bindBrowseButtons = function () {
+    $('.browse').off('click.attachment').on('click.attachment', function () {
         var counter = this.id.replace("BrowseButton", "");
         var targetControlSelector = "#FileUpload" + counter;
 
         $(targetControlSelector).click();
         return false;
     });
-});
+};
 
-$(function () {
-    $("input:file").change(function () {
+var bindFileUploads = function () {
+    $("input:file").off("change.attachment").on("change.attachment", function () {
         var counter = this.id.replace("FileUpload", "");
         var filePathSelector = "#FilePath" + counter;
         var fileName = $(this).val();
@@ -52,6 +55,33 @@ $(function () {
             $(this).val("");
         };
     });
+};
+
+var bindAttachmentButtons = function () {
+    undoButton = $("#UndoButton");
+    uploadedFilesHidden = $("#UploadedFilesHidden");
+    uploadButton = $("#UploadButton");
+    warningLabel = $("#WarningLabel");
+
+    undoButton.off("click.attachment").on("click.attachment", undoButtonClick);
+    uploadButton.off("click.attachment").on("click.attachment", uploadButtonClick);
+};
+
+window.initializeAttachmentFactory = function () {
+    bindAttachmentButtons();
+    bindFileUploads();
+    bindBrowseButtons();
+};
+
+//The script may be injected after window.load (interactive rendering), in which case the load event never fires.
+if (document.readyState === "complete") {
+    bindBrowseButtons();
+} else {
+    $(window).on("load", bindBrowseButtons);
+};
+
+$(function () {
+    bindFileUploads();
 });
 
 function validateFileName(fileName) {
@@ -73,7 +103,7 @@ $.fn.enable = function () {
     });
 };
 
-undoButton.on("click", function () {
+function undoButtonClick() {
     $(".browse").prop('disabled', false);
     if (uploadedFilesHidden.val() !== "") {
         if (confirm(Resources.Questions.AreYouSure())) {
@@ -89,7 +119,7 @@ undoButton.on("click", function () {
             });
         };
     };
-});
+};
 
 
 function resetAttachmentForm() {
@@ -126,7 +156,7 @@ var hasFile = function () {
     return files.length > 0;
 };
 
-uploadButton.on("click", function () {
+function uploadButtonClick() {
     if (hasFile()) {
         if (validateDuplicates()) {
             if (confirm(Resources.Questions.AreYouSure())) {
@@ -162,7 +192,7 @@ uploadButton.on("click", function () {
             }
         }
     }
-});
+};
 
 
 var validateDuplicates = function () {
@@ -194,3 +224,5 @@ var validateDuplicates = function () {
         return false;
     }
 };
+
+bindAttachmentButtons();

@@ -1,0 +1,48 @@
+@*
+Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+
+This file is part of MixERP.
+
+MixERP is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+MixERP is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
+*@
+@* Site/Account/UserProfile.aspx (+ .cs + designer), BackendMaster → static SSR page (the original was a placeholder page as well). *@
+@page "/Site/Account/UserProfile.aspx"
+@namespace MixERP.Net.FrontEnd.Site.Account
+@inherits MixERPWebpage
+@attribute [Authorize]
+
+@if (!this.IsRedirecting)
+{
+    <h2><em>I'm under development.</em></h2>
+    @* Placeholder1 (nothing was ever added to it) *@
+    <MixERPPlaceHolder Id="Placeholder1" Registry="this.PagePlaceHolders" />
+}
+
+@code {
+    /// <summary>
+    ///     Kept from the legacy page (<c>public LinkButton emailLinkButton;</c>): it was never assigned, rendered or
+    ///     wired to a handler there either. The LinkButton (an anchor) maps to an element reference.
+    /// </summary>
+    public ElementReference emailLinkButton;
+
+    public UserProfile()
+    {
+        //Page_Init
+        this.IsLandingPage = true;
+    }
+
+    // The original code-behind carried a commented-out, never-wired handler
+    // EmailReportLinkButton_Click(object sender, EventArgs e) whose body only threw a "not implemented" exception.
+    // It was dead code in WebForms (commented out, no markup referenced it) and remains a comment here.
+}

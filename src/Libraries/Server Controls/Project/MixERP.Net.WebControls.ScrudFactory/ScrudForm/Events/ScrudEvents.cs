@@ -17,9 +17,13 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
+using Microsoft.AspNetCore.Components;
+using Microsoft.JSInterop;
 using MixERP.Net.Framework;
 using MixERP.Net.i18n.Resources;
+using MixERP.Net.WebControls.ScrudFactory.Controls;
 using MixERP.Net.WebControls.ScrudFactory.Data;
+using Serilog;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -27,21 +31,64 @@ using System.Data;
 using System.Globalization;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 
 namespace MixERP.Net.WebControls.ScrudFactory
 {
     public partial class ScrudForm
     {
-        public event EventHandler SaveButtonClick;
-        public event EventHandler UseButtonClick;
+        /// <summary>
+        ///     Formerly <c>public event EventHandler SaveButtonClick</c>. When a delegate is assigned, it replaces the
+        ///     built-in save (insert/update) of the Save button, after the form was validated.
+        /// </summary>
+        [Parameter]
+        public EventCallback<EventArgs> SaveButtonClick { get; set; }
 
-        private void CancelButton_Click(object sender, EventArgs e)
+        /// <summary>
+        ///     Formerly <c>public event EventHandler UseButtonClick</c>. When a delegate is assigned, it replaces the
+        ///     built-in save of the Use button (modal forms), after the form was validated.
+        /// </summary>
+        [Parameter]
+        public EventCallback<EventArgs> UseButtonClick { get; set; }
+
+        /// <summary>
+        ///     Runs a server event (former postback handler). An exception that is not handled by the event itself
+        ///     (anything other than a MixERPException, e.g. the InvalidUserId check or a database failure) was shown on
+        ///     the client by the ASP.NET AJAX partial postback while the page stayed usable. Here it is logged and shown
+        ///     in the form's message label (id ScrudError) instead of terminating the Blazor circuit.
+        /// </summary>
+        private async Task RunServerEventAsync(Func<Task> serverEvent)
         {
+            try
+            {
+                await serverEvent().ConfigureAwait(true);
+            }
+            catch (JSDisconnectedException)
+            {
+                //The circuit is gone; there is no page to update.
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "ScrudFactory: an unhandled exception occurred while processing a server event.");
+
+                MixERPException mixerpException = ex as MixERPException ?? new MixERPException(ex.Message, ex);
+                this.DisplayError(mixerpException);
+                this.RefreshUpdatePanel();
+            }
+        }
+
+        private async Task CancelButton_Click()
+        {
+            //Formerly OnClientClick = "$('#FormPanel').hide(500); $('#GridPanel').show(500);". CausesValidation = false.
+            await this.InvokeScriptVoidAsync("eval", CancelButtonOnClientClick).ConfigureAwait(true);
+
+            await this.BeginPostBackAsync(null).ConfigureAwait(true);
+
             //Clear the form.
-            this.formContainer.Controls.Clear();
+            this.ReleaseFormContainer();
 
             //Clear grid selection.
-            this.ClearSelectedValue();
+            await this.ClearSelectedValueAsync().ConfigureAwait(true);
 
             //Load the form again.
             using (DataTable table = new DataTable())
@@ -49,13 +96,46 @@ namespace MixERP.Net.WebControls.ScrudFactory
                 table.Locale = Thread.CurrentThread.CurrentCulture;
                 this.LoadForm(this.formContainer, table);
             }
+
+            await this.EndPostBackAsync().ConfigureAwait(true);
         }
 
-        private void DeleteButton_Click(object sender, EventArgs e)
+        /// <summary>
+        ///     The click of a hidden Edit/Delete postback button. Its former OnClientClick,
+        ///     <c>return(scrudConfirmAction());</c>, runs first: the server action is raised only when it returns true.
+        /// </summary>
+        private async Task CommandPanelButton_Click(CommandPanel panel, ScrudCommandButtonModel button)
         {
-            string id = this.GetSelectedValue();
+            if (panel == null || button == null)
+            {
+                return;
+            }
+
+            if (!await this.InvokeScriptNotVetoedAsync("scrudConfirmAction").ConfigureAwait(true))
+            {
+                return;
+            }
+
+            switch (button.Kind)
+            {
+                case ScrudCommandButtonKind.HiddenEditButton:
+                    await panel.RaiseEditButtonClick(EventArgs.Empty).ConfigureAwait(true);
+                    break;
+                case ScrudCommandButtonKind.HiddenDeleteButton:
+                    await panel.RaiseDeleteButtonClick(EventArgs.Empty).ConfigureAwait(true);
+                    break;
+            }
+        }
+
+        private async Task DeleteButton_Click(object sender, EventArgs e)
+        {
+            await this.BeginPostBackAsync(null).ConfigureAwait(true);
+
+            string id = await this.GetSelectedValueAsync().ConfigureAwait(true);
+
             if (string.IsNullOrWhiteSpace(id))
             {
+                await this.EndPostBackAsync().ConfigureAwait(true);
                 return;
             }
 
@@ -70,7 +150,6 @@ namespace MixERP.Net.WebControls.ScrudFactory
                 {
                     //Refresh the grid.
                     this.BindGridView();
-
                     this.DisplaySuccess();
                 }
             }
@@ -78,13 +157,19 @@ namespace MixERP.Net.WebControls.ScrudFactory
             {
                 this.DisplayError(ex);
             }
+
+            await this.EndPostBackAsync().ConfigureAwait(true);
         }
 
-        private void EditButton_Click(object sender, EventArgs e)
+        private async Task EditButton_Click(object sender, EventArgs e)
         {
-            string id = this.GetSelectedValue();
+            await this.BeginPostBackAsync(null).ConfigureAwait(true);
+
+            string id = await this.GetSelectedValueAsync().ConfigureAwait(true);
+
             if (string.IsNullOrWhiteSpace(id))
             {
+                await this.EndPostBackAsync().ConfigureAwait(true);
                 return;
             }
 
@@ -93,19 +178,21 @@ namespace MixERP.Net.WebControls.ScrudFactory
                 if (table.Rows.Count.Equals(1))
                 {
                     //Clear the form container.
-                    this.formContainer.Controls.Clear();
+                    this.ReleaseFormContainer();
 
                     //Load the form again in the container with values
                     //retrieved from database.
                     this.LoadForm(this.formContainer, table, true);
-                    this.gridPanel.Attributes["style"] = "display:none;";
-                    this.formPanel.Attributes["style"] = "display:block;";
+                    this.gridPanelAttributeStyle = "display:none;";
+                    this.formPanelStyle = "display:block;";
                 }
             }
+
+            await this.EndPostBackAsync().ConfigureAwait(true);
         }
 
         // ReSharper disable once UnusedParameter.Local
-        private void Save(bool closeForm)
+        private async Task Save(bool closeForm)
         {
             int userId = this.UserId;
 
@@ -114,10 +201,10 @@ namespace MixERP.Net.WebControls.ScrudFactory
                 throw new InvalidOperationException(Errors.InvalidUserId);
             }
 
-            Collection<KeyValuePair<string, object>> list = this.GetFormCollection(true);
-            string id = this.GetSelectedValue();
-            this.lastValueHiddenTextBox.Text = id;
+            Collection<KeyValuePair<string, object>> list = await this.GetFormCollection(true).ConfigureAwait(true);
+            string id = await this.GetSelectedValueAsync().ConfigureAwait(true);
 
+            this.lastValueHiddenText = id;
 
             if (string.IsNullOrWhiteSpace(id))
             {
@@ -132,9 +219,9 @@ namespace MixERP.Net.WebControls.ScrudFactory
 
                     if (lastValue > 0)
                     {
-                        this.lastValueHiddenTextBox.Text = lastValue.ToString(CultureInfo.InvariantCulture);
+                        this.lastValueHiddenText = lastValue.ToString(CultureInfo.InvariantCulture);
                         //Clear the form container.
-                        this.formContainer.Controls.Clear();
+                        this.ReleaseFormContainer();
 
                         using (DataTable table = new DataTable())
                         {
@@ -142,11 +229,18 @@ namespace MixERP.Net.WebControls.ScrudFactory
                             this.LoadForm(this.formContainer, table);
                         }
 
+                        string returnUrl = this.GetQueryStringValue("ReturnUrl");
 
-                        if (this.Page.Request.QueryString["ReturnUrl"] != null)
+                        if (returnUrl != null)
                         {
-                            this.Page.Response.Redirect(this.Page.Request.QueryString["ReturnUrl"]);
-                            return;
+                            //Formerly Response.Redirect(ReturnUrl). Only a local URL is followed (open redirect hardening).
+                            if (this.IsLocalReturnUrl(returnUrl))
+                            {
+                                this.Navigation.NavigateTo(GetNavigableReturnUrl(returnUrl), true);
+                                return;
+                            }
+
+                            Log.Warning("ScrudFactory: the ReturnUrl {ReturnUrl} is not a local URL and was ignored.", returnUrl);
                         }
 
                         //Refresh the grid.
@@ -179,7 +273,7 @@ namespace MixERP.Net.WebControls.ScrudFactory
                     if (FormHelper.UpdateRecord(this.Catalog, userId, this.TableSchema, this.Table, list, this.KeyColumn, id, this.imageColumn, exclusion))
                     {
                         //Clear the form container.
-                        this.formContainer.Controls.Clear();
+                        this.ReleaseFormContainer();
 
                         //Load the form again.
                         using (DataTable table = new DataTable())
@@ -191,7 +285,6 @@ namespace MixERP.Net.WebControls.ScrudFactory
 
                         //Refresh the grid.
                         this.BindGridView();
-
                         this.DisplaySuccess();
                     }
                     else
@@ -206,39 +299,108 @@ namespace MixERP.Net.WebControls.ScrudFactory
             }
         }
 
-        private void SaveButton_Click(object sender, EventArgs e)
+        private async Task SaveButton_Click()
         {
-            this.Page.Validate();
+            //The posted form values (read from the DOM), then Page.Validate() / Page.IsValid.
+            Dictionary<string, string> postedValues = await this.ReadPostedValuesAsync().ConfigureAwait(true);
 
-            if (!this.Page.IsValid)
+            if (!this.ValidateForm())
             {
                 return;
             }
 
-            if (this.SaveButtonClick != null)
+            //Formerly OnClientClick = "return(scrudClientValidation());": the custom validator and the loading indicator.
+            if (!await this.InvokeScriptNotVetoedAsync("scrudClientValidation").ConfigureAwait(true))
             {
-                this.SaveButtonClick(sender, e);
                 return;
             }
 
-            this.Save(false);
+            await this.BeginPostBackAsync(postedValues).ConfigureAwait(true);
+
+            if (this.SaveButtonClick.HasDelegate)
+            {
+                await this.SaveButtonClick.InvokeAsync(EventArgs.Empty).ConfigureAwait(true);
+                await this.EndPostBackAsync().ConfigureAwait(true);
+                return;
+            }
+
+            await this.Save(false).ConfigureAwait(true);
+            await this.EndPostBackAsync().ConfigureAwait(true);
         }
 
-        private void UseButton_Click(object sender, EventArgs e)
+        private async Task UseButton_Click()
         {
-            this.Page.Validate();
-            if (!this.Page.IsValid)
+            //Formerly OnClientClick = "scrudDispalyLoading();".
+            await this.InvokeScriptVoidAsync("eval", UseButtonOnClientClick).ConfigureAwait(true);
+
+            Dictionary<string, string> postedValues = await this.ReadPostedValuesAsync().ConfigureAwait(true);
+
+            if (!this.ValidateForm())
             {
                 return;
             }
 
-            if (this.UseButtonClick != null)
+            await this.BeginPostBackAsync(postedValues).ConfigureAwait(true);
+
+            if (this.UseButtonClick.HasDelegate)
             {
-                this.UseButtonClick(sender, e);
+                await this.UseButtonClick.InvokeAsync(EventArgs.Empty).ConfigureAwait(true);
+                await this.EndPostBackAsync().ConfigureAwait(true);
                 return;
             }
 
-            this.Save(true);
+            await this.Save(true).ConfigureAwait(true);
+            await this.EndPostBackAsync().ConfigureAwait(true);
+        }
+
+        /// <summary>
+        ///     True for a local return URL: an app-relative ("~/") or root-relative path (not "//" or "/\"), a relative
+        ///     path, or an absolute URL on the host of the application.
+        /// </summary>
+        private bool IsLocalReturnUrl(string url)
+        {
+            if (string.IsNullOrWhiteSpace(url))
+            {
+                return false;
+            }
+
+            if (url[0] == '/')
+            {
+                return url.Length == 1 || (url[1] != '/' && url[1] != '\\');
+            }
+
+            if (url.Length > 1 && url[0] == '~' && url[1] == '/')
+            {
+                return url.Length == 2 || (url[2] != '/' && url[2] != '\\');
+            }
+
+            if (url[0] == '\\')
+            {
+                return false;
+            }
+
+            Uri absolute;
+
+            if (Uri.TryCreate(url, UriKind.Absolute, out absolute))
+            {
+                Uri baseUri = new Uri(this.Navigation.BaseUri);
+
+                return (absolute.Scheme == Uri.UriSchemeHttp || absolute.Scheme == Uri.UriSchemeHttps) &&
+                       string.Equals(absolute.Authority, baseUri.Authority, StringComparison.OrdinalIgnoreCase);
+            }
+
+            return Uri.IsWellFormedUriString(url, UriKind.Relative) || !url.Contains(':');
+        }
+
+        private static string GetNavigableReturnUrl(string url)
+        {
+            //An app-relative URL is resolved against the base URI of the application.
+            if (url.StartsWith("~/", StringComparison.Ordinal))
+            {
+                return url.Substring(2);
+            }
+
+            return url;
         }
     }
 }

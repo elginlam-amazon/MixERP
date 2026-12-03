@@ -1,0 +1,80 @@
+@*
+Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+
+This file is part of MixERP.
+
+MixERP is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+MixERP is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with MixERP.  If not, see <http://www.gnu.org/licenses />.
+*@
+@page "/Modules/Finance/Setup/MerchantFeeSetup.mix"
+@namespace MixERP.Net.Core.Modules.Finance.Setup
+@using System.Collections.Generic
+@using MixERP.Net.ApplicationState.Cache
+@attribute [Authorize]
+@inherits MixERPUserControl
+@rendermode InteractiveServer
+
+@* ScrudPlaceholder + new Scrud{...}: the Scrud form's postback handlers need a circuit. *@
+<Scrud KeyColumn="@this.keyColumn"
+       TableSchema="@this.tableSchema"
+       Table="@this.table"
+       ViewSchema="@this.viewSchema"
+       View="@this.view"
+       Text="@this.text"
+       DisplayFields="@this.displayFields"
+       DisplayViews="@this.displayViews"
+       UseDisplayViewsAsParents="@this.useDisplayViewsAsParents" />
+
+@code {
+    private string keyColumn;
+    private string tableSchema;
+    private string table;
+    private string viewSchema;
+    private string view;
+    private string text;
+    private string displayFields;
+    private string displayViews;
+    private bool useDisplayViewsAsParents;
+
+    public override void OnControlLoad(object sender, EventArgs e)
+    {
+        this.keyColumn = "merchant_fee_setup_id";
+        this.tableSchema = "core";
+        this.table = "merchant_fee_setup";
+        this.viewSchema = "core";
+        this.view = "merchant_fee_setup";
+        this.text = Titles.MerchantFeeSetup;
+
+        this.displayFields = GetDisplayFields();
+        this.displayViews = GetDisplayViews();
+        this.useDisplayViewsAsParents = true;
+    }
+
+    private static string GetDisplayFields()
+    {
+        List<string> displayFields = new List<string>();
+        ScrudHelper.AddDisplayField(displayFields, "core.bank_accounts.account_id", DbConfig.GetDbParameter(AppUsers.GetCurrentUserDB(), "BankAccountDisplayField"));
+        ScrudHelper.AddDisplayField(displayFields, "core.payment_cards.payment_card_id", DbConfig.GetDbParameter(AppUsers.GetCurrentUserDB(), "PaymentCardDisplayField"));
+        ScrudHelper.AddDisplayField(displayFields, "core.accounts.account_id", DbConfig.GetDbParameter(AppUsers.GetCurrentUserDB(), "AccountDisplayField"));
+        return string.Join(",", displayFields);
+    }
+
+    private static string GetDisplayViews()
+    {
+        List<string> displayViews = new List<string>();
+        ScrudHelper.AddDisplayView(displayViews, "core.bank_accounts.account_id", "core.merchant_account_selector_view");
+        ScrudHelper.AddDisplayView(displayViews, "core.payment_cards.payment_card_id", "core.payment_cards");
+        ScrudHelper.AddDisplayView(displayViews, "core.accounts.account_id", "core.merchant_fee_setup_account_selector_view");
+        return string.Join(",", displayViews);
+    }
+}

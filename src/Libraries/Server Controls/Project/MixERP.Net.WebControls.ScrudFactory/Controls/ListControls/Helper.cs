@@ -21,15 +21,22 @@ using MixERP.Net.i18n.Resources;
 using System;
 using System.Linq;
 using System.Threading;
-using System.Web.UI.WebControls;
 
 namespace MixERP.Net.WebControls.ScrudFactory.Controls.ListControls
 {
     internal static class Helper
     {
-        internal static void AddListItems(ListControl control, string keys, string values, string selectedValues)
+        /// <param name="items">The item collection of the list control.</param>
+        /// <param name="keys">Comma separated item texts.</param>
+        /// <param name="values">Comma separated item values.</param>
+        /// <param name="selectedValues">The selected value(s).</param>
+        /// <param name="isCheckBoxList">
+        ///     True for a multi-select list (the original <c>control is CheckBoxList</c> test); every
+        ///     matching value is selected. Otherwise the last comma separated value is selected.
+        /// </param>
+        internal static void AddListItems(ScrudListItemCollection items, string keys, string values, string selectedValues, bool isCheckBoxList)
         {
-            if (control == null)
+            if (items == null)
             {
                 return;
             }
@@ -56,13 +63,13 @@ namespace MixERP.Net.WebControls.ScrudFactory.Controls.ListControls
 
             for (int i = 0; i < key.Length; i++)
             {
-                ListItem item = new ListItem(key[i].Trim(), value[i].Trim());
-                control.Items.Add(item);
+                ScrudListItem item = new ScrudListItem(key[i].Trim(), value[i].Trim());
+                items.Add(item);
             }
 
-            foreach (ListItem item in control.Items)
+            foreach (ScrudListItem item in items)
             {
-                if (control is CheckBoxList)
+                if (isCheckBoxList)
                 {
                     if (!string.IsNullOrWhiteSpace(selectedValues))
                     {

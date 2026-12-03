@@ -1,0 +1,45 @@
+@*
+    Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+    This file is part of MixERP, licensed under the GNU General Public License v3 or later.
+    Blazor replacement of the WebForms Report (CompositeControl). Renders the former reportContainer panel and
+    its child controls in the original order. The element ids are static (the host used clientIDMode="Static")
+    and are used by the host scripts: ReportHidden, ReportTitleHidden, ReportParameterPanel, the image buttons,
+    report and GridView{index} (preparePieChart). Literals are raw HTML, like the former Literal controls.
+*@
+@namespace MixERP.Net.WebControls.ReportEngine
+@using Microsoft.AspNetCore.Components
+@using Microsoft.AspNetCore.Components.Web
+@if (!string.IsNullOrWhiteSpace(this.pageTitle))
+{
+    <PageTitle>@this.pageTitle</PageTitle>
+}
+<div>
+    <input type="hidden" name="ReportHidden" id="ReportHidden" value="@GetHiddenFieldValue(this.reportHiddenValue)" />
+    <input type="hidden" name="ReportTitleHidden" id="ReportTitleHidden" value="@GetHiddenFieldValue(this.reportTitleHiddenValue)" />
+    <div id="ReportParameterPanel" class="report-command hide">
+        @if (this.commandPanel != null)
+        {
+            foreach (CommandButton button in this.commandPanel)
+            {
+                <input type="image" name="@button.ID" id="@button.ID" title="@button.ToolTip" class="@button.CssClass" src="@button.ImageUrl" onclick="@button.OnClientClick" />
+            }
+        }
+    </div>
+    <div id="report">
+        @if (this.header != null)
+        {
+            <ReportHeader Path="@this.header" />
+        }
+        @((MarkupString)(this.reportTitleLiteral ?? string.Empty))
+        @((MarkupString)(this.topSectionLiteral ?? string.Empty))
+        @((MarkupString)(this.bodyContentsLiteral ?? string.Empty))
+        @if (this.gridPlaceHolder != null)
+        {
+            foreach (ReportGrid grid in this.gridPlaceHolder)
+            {
+                @((MarkupString)GetGridHtml(grid))
+            }
+        }
+        @((MarkupString)(this.bottomSectionLiteral ?? string.Empty))
+    </div>
+</div>

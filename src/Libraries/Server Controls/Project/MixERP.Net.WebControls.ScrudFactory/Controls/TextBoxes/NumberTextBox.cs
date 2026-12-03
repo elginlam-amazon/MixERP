@@ -20,17 +20,15 @@ along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 using MixERP.Net.i18n.Resources;
 using MixERP.Net.WebControls.ScrudFactory.Helpers;
 using System;
-using System.Web.UI;
-using System.Web.UI.HtmlControls;
-using System.Web.UI.WebControls;
+using System.Collections.Generic;
 
 namespace MixERP.Net.WebControls.ScrudFactory.Controls.TextBoxes
 {
     internal static class ScrudNumberTextBox
     {
-        internal static void AddNumberTextBox(HtmlTable htmlTable, string resourceClassName, string columnName, string defaultValue, bool isSerial, bool isNullable, int maxLength, string domain, string errorCssClass, bool disabled)
+        internal static void AddNumberTextBox(IList<ScrudFormRow> rows, string resourceClassName, string columnName, string defaultValue, bool isSerial, bool isNullable, int maxLength, string domain, string errorCssClass, bool disabled)
         {
-            if (htmlTable == null)
+            if (rows == null)
             {
                 return;
             }
@@ -40,71 +38,67 @@ namespace MixERP.Net.WebControls.ScrudFactory.Controls.TextBoxes
                 return;
             }
 
-            using (TextBox textBox = ScrudTextBox.GetTextBox(columnName + "_textbox", maxLength))
+            ScrudFieldControl textBox = ScrudTextBox.GetTextBox(columnName + "_textbox", maxLength);
+            textBox.ColumnName = columnName;
+
+            ScrudValidator numberValidator = GetNumberValidator(textBox, domain, errorCssClass);
+            string label = ScrudLocalizationHelper.GetResourceString(resourceClassName, columnName);
+
+            if (!string.IsNullOrWhiteSpace(defaultValue))
             {
-                using (CompareValidator numberValidator = GetNumberValidator(textBox, domain, errorCssClass))
+                if (!defaultValue.StartsWith("nextVal", StringComparison.OrdinalIgnoreCase))
                 {
-                    string label = ScrudLocalizationHelper.GetResourceString(resourceClassName, columnName);
-
-                    if (!string.IsNullOrWhiteSpace(defaultValue))
-                    {
-                        if (!defaultValue.StartsWith("nextVal", StringComparison.OrdinalIgnoreCase))
-                        {
-                            textBox.Text = defaultValue;
-                        }
-                    }
-
-                    textBox.ReadOnly = disabled;
-
-                    if (isSerial)
-                    {
-                        textBox.ReadOnly = true;
-                    }
-                    else
-                    {
-                        if (!isNullable)
-                        {
-                            using (RequiredFieldValidator required = ScrudFactoryHelper.GetRequiredFieldValidator(textBox, errorCssClass))
-                            {
-                                ScrudFactoryHelper.AddRow(htmlTable, label + Titles.RequiredFieldIndicator, textBox, numberValidator, required);
-                                return;
-                            }
-                        }
-                    }
-
-                    ScrudFactoryHelper.AddRow(htmlTable, label, textBox, numberValidator);
+                    textBox.Value = defaultValue;
                 }
             }
+
+            textBox.ReadOnly = disabled;
+
+            if (isSerial)
+            {
+                textBox.ReadOnly = true;
+            }
+            else
+            {
+                if (!isNullable)
+                {
+                    ScrudValidator required = ScrudFactoryHelper.GetRequiredFieldValidator(textBox, errorCssClass);
+                    ScrudFactoryHelper.AddRow(rows, label + Titles.RequiredFieldIndicator, textBox, numberValidator, required);
+                    return;
+                }
+            }
+
+            ScrudFactoryHelper.AddRow(rows, label, textBox, numberValidator);
         }
 
 
-        private static CompareValidator GetNumberValidator(Control controlToValidate, string domain, string cssClass)
+        private static ScrudValidator GetNumberValidator(ScrudFieldControl controlToValidate, string domain, string cssClass)
         {
-            using (CompareValidator validator = new CompareValidator())
+            ScrudValidator validator = new ScrudValidator
             {
-                validator.ID = controlToValidate.ID + "NumberValidator";
-                validator.ErrorMessage = @"<br/>" + Titles.OnlyNumbersAllowed;
-                validator.CssClass = cssClass;
-                validator.ControlToValidate = controlToValidate.ID;
-                validator.EnableClientScript = true;
-                validator.SetFocusOnError = true;
-                validator.Display = ValidatorDisplay.Dynamic;
-                validator.Type = ValidationDataType.Integer;
+                Kind = ScrudValidatorKind.CompareInteger,
+                Id = controlToValidate.Id + "NumberValidator",
+                ErrorMessage = @"<br/>" + Titles.OnlyNumbersAllowed,
+                CssClass = cssClass,
+                ControlToValidate = controlToValidate.Id,
+                EnableClientScript = true,
+                SetFocusOnError = true,
+                Display = "Dynamic"
+            };
 
-                //MixERP strict data type
-                if (domain.EndsWith("strict"))
-                {
-                    validator.Operator = ValidationCompareOperator.GreaterThan;
-                }
-                else
-                {
-                    validator.Operator = ValidationCompareOperator.GreaterThanEqual;
-                }
-
-                validator.ValueToCompare = "0";
-
-                return validator;
+            //MixERP strict data type
+            if (domain.EndsWith("strict"))
+            {
+                validator.Operator = ScrudCompareOperator.GreaterThan;
             }
+            else
+            {
+                validator.Operator = ScrudCompareOperator.GreaterThanEqual;
+            }
+
+            validator.ValueToCompare = "0";
+
+            return validator;
         }
     }
 }

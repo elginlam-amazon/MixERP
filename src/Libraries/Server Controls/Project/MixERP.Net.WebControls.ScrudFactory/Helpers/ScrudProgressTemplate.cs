@@ -17,12 +17,16 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
-using System.Web.UI;
-using System.Web.UI.HtmlControls;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Rendering;
 
 namespace MixERP.Net.WebControls.ScrudFactory.Helpers
 {
-    internal sealed class AjaxProgressTemplate : ITemplate
+    /// <summary>
+    /// Formerly a WebForms template for the UpdateProgress control. Produces the same
+    /// div &gt; img markup as a RenderFragment. Unused, as in the original.
+    /// </summary>
+    internal sealed class AjaxProgressTemplate
     {
         private readonly string cssClass;
         private readonly string spinnerImageCssClass;
@@ -35,22 +39,20 @@ namespace MixERP.Net.WebControls.ScrudFactory.Helpers
             this.spinnerImagePath = spinnerImagePath;
         }
 
-        public void InstantiateIn(Control container)
+        public RenderFragment InstantiateIn()
         {
-            using (HtmlGenericControl ajaxProgressDiv = new HtmlGenericControl("div"))
+            return (RenderTreeBuilder builder) =>
             {
-                ajaxProgressDiv.Attributes.Add("class", this.cssClass);
+                builder.OpenElement(0, "div");
+                builder.AddAttribute(1, "class", this.cssClass);
 
-                using (HtmlGenericControl ajaxImage = new HtmlGenericControl("img"))
-                {
-                    ajaxImage.Attributes.Add("src", this.spinnerImagePath);
-                    ajaxImage.Attributes.Add("class", this.spinnerImageCssClass);
+                builder.OpenElement(2, "img");
+                builder.AddAttribute(3, "src", this.spinnerImagePath);
+                builder.AddAttribute(4, "class", this.spinnerImageCssClass);
+                builder.CloseElement();
 
-                    ajaxProgressDiv.Controls.Add(ajaxImage);
-
-                    container.Controls.Add(ajaxProgressDiv);
-                }
-            }
+                builder.CloseElement();
+            };
         }
     }
 }

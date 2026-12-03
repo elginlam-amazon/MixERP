@@ -19,176 +19,114 @@ along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 
 using System;
 using System.Globalization;
-using System.Web.UI.HtmlControls;
-using System.Web.UI.WebControls;
+using System.IO;
+using System.Text.Encodings.Web;
+using Microsoft.AspNetCore.Html;
+using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace MixERP.Net.Common.Helpers
 {
+    /// <summary>
+    ///     Builders for the Semantic UI markup fragments used across MixERP. Each method returns a
+    ///     <see cref="TagBuilder" /> (replaces the WebForms HtmlGenericControl); Blazor consumers render it with
+    ///     <c>(MarkupString)tag.ToMarkupString()</c>, Razor consumers can write it directly.
+    /// </summary>
+    [CLSCompliant(false)]
     public static class HtmlControlHelper
     {
-        public static HtmlGenericControl GetDivider()
+        public static TagBuilder GetDivider()
         {
-            using (HtmlGenericControl divider = new HtmlGenericControl("div"))
-            {
-                divider.Attributes.Add("class", "ui divider");
-
-                return divider;
-            }
+            return CreateElement("div", "ui divider");
         }
 
-        public static HtmlGenericControl GetModalHeader(string text = "", string icon = "")
+        public static TagBuilder GetModalHeader(string text = "", string icon = "")
         {
-            using (HtmlGenericControl header = new HtmlGenericControl("div"))
+            TagBuilder header = CreateElement("div", "header");
+
+
+            if (!string.IsNullOrWhiteSpace(icon))
             {
-                header.Attributes.Add("class", "header");
-
-
-                if (!string.IsNullOrWhiteSpace(icon))
-                {
-                    using (HtmlGenericControl headerIcon = GetIcon(icon))
-                    {
-                        header.Controls.Add(headerIcon);
-                    }
-                }
-
-                using (Literal literal = new Literal())
-                {
-                    literal.Text = text;
-                    header.Controls.Add(literal);
-                }
-
-                return header;
+                TagBuilder headerIcon = GetIcon(icon);
+                header.InnerHtml.AppendHtml(headerIcon);
             }
+
+            // The legacy Literal control was rendered in PassThrough mode (no encoding).
+            header.InnerHtml.AppendHtml(text ?? string.Empty);
+
+            return header;
         }
 
-        public static HtmlGenericControl GetField()
+        public static TagBuilder GetField()
         {
-            using (HtmlGenericControl field = new HtmlGenericControl("div"))
-            {
-                field.Attributes.Add("class", "field");
-
-                return field;
-            }
+            return CreateElement("div", "field");
         }
 
-        public static HtmlGenericControl GetField(string cssClass)
+        public static TagBuilder GetField(string cssClass)
         {
-            using (HtmlGenericControl field = new HtmlGenericControl("div"))
-            {
-                field.Attributes.Add("class", cssClass);
-
-                return field;
-            }
+            return CreateElement("div", cssClass);
         }
 
-        public static HtmlGenericControl GetFields()
+        public static TagBuilder GetFields()
         {
-            using (HtmlGenericControl fields = new HtmlGenericControl("div"))
-            {
-                fields.Attributes.Add("class", "fields");
-
-                return fields;
-            }
+            return CreateElement("div", "fields");
         }
 
-        public static HtmlGenericControl GetFields(string cssClass)
+        public static TagBuilder GetFields(string cssClass)
         {
-            using (HtmlGenericControl fields = new HtmlGenericControl("div"))
-            {
-                fields.Attributes.Add("class", cssClass);
-
-                return fields;
-            }
+            return CreateElement("div", cssClass);
         }
 
-        public static HtmlGenericControl GetForm()
+        public static TagBuilder GetForm()
         {
-            using (HtmlGenericControl field = new HtmlGenericControl("div"))
-            {
-                field.Attributes.Add("class", "ui form");
-
-                return field;
-            }
+            return CreateElement("div", "ui form");
         }
 
-        public static HtmlGenericControl GetFormSegment()
+        public static TagBuilder GetFormSegment()
         {
-            using (HtmlGenericControl field = new HtmlGenericControl("div"))
-            {
-                field.Attributes.Add("class", "ui form segment");
-
-                return field;
-            }
+            return CreateElement("div", "ui form segment");
         }
 
-        public static HtmlGenericControl GetFormSegment(string cssClass)
+        public static TagBuilder GetFormSegment(string cssClass)
         {
-            using (HtmlGenericControl field = new HtmlGenericControl("div"))
-            {
-                field.Attributes.Add("class", cssClass);
-
-                return field;
-            }
+            return CreateElement("div", cssClass);
         }
 
-        public static HtmlGenericControl GetIcon(string cssClass)
+        public static TagBuilder GetIcon(string cssClass)
         {
-            using (HtmlGenericControl field = new HtmlGenericControl("i"))
-            {
-                field.Attributes.Add("class", cssClass);
-
-                return field;
-            }
+            return CreateElement("i", cssClass);
         }
 
-        public static HtmlGenericControl GetInlineFields()
+        public static TagBuilder GetInlineFields()
         {
-            using (HtmlGenericControl fields = new HtmlGenericControl("div"))
-            {
-                fields.Attributes.Add("class", "inline fields");
-
-                return fields;
-            }
+            return CreateElement("div", "inline fields");
         }
 
-        public static HtmlGenericControl GetLabel(string text)
+        public static TagBuilder GetLabel(string text)
         {
-            using (HtmlGenericControl label = new HtmlGenericControl("label"))
-            {
-                label.InnerText = text;
-                return label;
-            }
+            TagBuilder label = new TagBuilder("label");
+            label.InnerHtml.SetContent(text ?? string.Empty);
+            return label;
         }
 
-        public static HtmlGenericControl GetLabel(string text, string targetControlId)
+        public static TagBuilder GetLabel(string text, string targetControlId)
         {
-            using (HtmlGenericControl label = new HtmlGenericControl("label"))
-            {
-                label.Attributes.Add("for", targetControlId);
-                label.InnerText = text;
-                return label;
-            }
+            TagBuilder label = new TagBuilder("label");
+            label.Attributes["for"] = targetControlId;
+            label.InnerHtml.SetContent(text ?? string.Empty);
+            return label;
         }
 
-        public static HtmlGenericControl GetPageHeader(string text)
+        public static TagBuilder GetPageHeader(string text)
         {
-            using (HtmlGenericControl header = new HtmlGenericControl("div"))
-            {
-                using (HtmlGenericControl h1 = new HtmlGenericControl("h1"))
-                {
-                    h1.Attributes.Add("class", "ui purple header");
-                    h1.InnerText = text;
+            TagBuilder header = new TagBuilder("div");
 
-                    header.Controls.Add(h1);
-                }
+            TagBuilder h1 = CreateElement("h1", "ui purple header");
+            h1.InnerHtml.SetContent(text ?? string.Empty);
+            header.InnerHtml.AppendHtml(h1);
 
-                using (HtmlGenericControl divider = GetDivider())
-                {
-                    header.Controls.Add(divider);
-                }
+            header.InnerHtml.AppendHtml(GetDivider());
 
-                return header;
-            }
+            return header;
         }
 
         public static string GetLabelHtml(string text)
@@ -201,78 +139,83 @@ namespace MixERP.Net.Common.Helpers
             return String.Format(CultureInfo.InvariantCulture, "<label for='{1}'>{0}</label>", text, targetControlId);
         }
 
-        public static HtmlGenericControl GetLeftIconInput()
+        public static TagBuilder GetLeftIconInput()
         {
-            using (HtmlGenericControl field = new HtmlGenericControl("div"))
-            {
-                field.Attributes.Add("class", "ui left icon input");
+            return CreateElement("div", "ui left icon input");
+        }
 
-                return field;
+        public static TagBuilder GetModal()
+        {
+            return CreateElement("div", "ui modal");
+        }
+
+        public static TagBuilder GetModal(string cssClass, string id = "")
+        {
+            TagBuilder field = CreateElement("div", cssClass);
+
+            if (!string.IsNullOrWhiteSpace(id))
+            {
+                field.Attributes["id"] = id;
+            }
+
+            return field;
+        }
+
+        public static TagBuilder GetSegment()
+        {
+            return CreateElement("div", "ui segment");
+        }
+
+        public static TagBuilder GetSegment(string cssClass)
+        {
+            return CreateElement("div", cssClass);
+        }
+
+        public static void AddListItem(TagBuilder container, string key, object value)
+        {
+            if (container == null)
+            {
+                return;
+            }
+
+            TagBuilder li = new TagBuilder("li");
+            li.InnerHtml.SetContent(key + " : " + value);
+            container.InnerHtml.AppendHtml(li);
+        }
+
+        public static TagBuilder GetToggleCheckBox()
+        {
+            return CreateElement("div", "ui toggle checkbox");
+        }
+
+        /// <summary>
+        ///     Renders the element to an HTML string (attribute values and text content are HTML-encoded).
+        /// </summary>
+        public static string ToMarkupString(this TagBuilder tag)
+        {
+            if (tag == null)
+            {
+                return string.Empty;
+            }
+
+            using (StringWriter writer = new StringWriter(CultureInfo.InvariantCulture))
+            {
+                tag.WriteTo(writer, HtmlEncoder.Default);
+                return writer.ToString();
             }
         }
 
-        public static HtmlGenericControl GetModal()
+        private static TagBuilder CreateElement(string tagName, string cssClass)
         {
-            using (HtmlGenericControl field = new HtmlGenericControl("div"))
+            TagBuilder element = new TagBuilder(tagName);
+
+            if (cssClass != null)
             {
-                field.Attributes.Add("class", "ui modal");
-
-                return field;
+                // Set verbatim (AddCssClass would reorder the class list).
+                element.Attributes["class"] = cssClass;
             }
-        }
 
-        public static HtmlGenericControl GetModal(string cssClass, string id = "")
-        {
-            using (HtmlGenericControl field = new HtmlGenericControl("div"))
-            {
-                field.Attributes.Add("class", cssClass);
-
-                if (!string.IsNullOrWhiteSpace(id))
-                {
-                    field.ID = id;
-                }
-
-                return field;
-            }
-        }
-
-        public static HtmlGenericControl GetSegment()
-        {
-            using (HtmlGenericControl field = new HtmlGenericControl("div"))
-            {
-                field.Attributes.Add("class", "ui segment");
-
-                return field;
-            }
-        }
-
-        public static HtmlGenericControl GetSegment(string cssClass)
-        {
-            using (HtmlGenericControl field = new HtmlGenericControl("div"))
-            {
-                field.Attributes.Add("class", cssClass);
-
-                return field;
-            }
-        }
-
-        public static void AddListItem(HtmlGenericControl container, string key, object value)
-        {
-            using (HtmlGenericControl li = new HtmlGenericControl("li"))
-            {
-                li.InnerText = key + " : " + value;
-                container.Controls.Add(li);
-            }
-        }
-
-        public static HtmlGenericControl GetToggleCheckBox()
-        {
-            using (HtmlGenericControl toggleCheckBox = new HtmlGenericControl("div"))
-            {
-                toggleCheckBox.Attributes.Add("class", "ui toggle checkbox");
-
-                return toggleCheckBox;
-            }
+            return element;
         }
     }
 }

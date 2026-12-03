@@ -23,14 +23,35 @@ namespace MixERP.Net.Common.Helpers
 {
     public static class PathHelper
     {
+        private static bool IsBackslashPlatform
+        {
+            get { return Path.DirectorySeparatorChar == '\\'; }
+        }
+
         public static string Combine(string path1, string path2)
         {
             string normalized = NormalizePhysicalPath(path2);
+
+            if (!IsBackslashPlatform)
+            {
+                // On Unix a leading separator makes the path absolute; strip it so it is combined, as on Windows.
+                normalized = normalized.TrimStart(Path.DirectorySeparatorChar);
+            }
+
             return Path.Combine(path1, normalized);
         }
 
+        /// <summary>
+        ///     Normalizes directory separators to the platform separator. On Windows the leading separator is removed
+        ///     (legacy behavior); on Unix an absolute path ("/var/...") keeps its root.
+        /// </summary>
         public static string NormalizePhysicalPath(string path)
         {
+            if (!IsBackslashPlatform)
+            {
+                return path.Replace("\\", "/");
+            }
+
             string normalized = path.Replace("/", "\\");
 
             if (normalized.StartsWith("\\"))

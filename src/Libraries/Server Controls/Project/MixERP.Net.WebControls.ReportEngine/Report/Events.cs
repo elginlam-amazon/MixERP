@@ -17,22 +17,23 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
-
+using System.Threading;
 using MixERP.Net.Common;
 using MixERP.Net.Common.Helpers;
 using MixERP.Net.i18n;
-using System;
-using System.Threading;
-using System.Web.UI.WebControls;
+using MixERP.Net.WebControls.Common;
 
 namespace MixERP.Net.WebControls.ReportEngine
 {
     public partial class Report
     {
-        private void GridView_DataBound(object sender, EventArgs e)
+        /// <summary>
+        ///     Ports GridView_DataBound: shows the footer row with the running total text and the running totals.
+        ///     Raised by <see cref="MixERPGrid" /> after binding, only when the grid has rows.
+        /// </summary>
+        private void GridView_DataBound(ReportGrid model)
         {
-            GridView grid = (GridView) sender;
-
+            MixERPGrid grid = model.Grid;
             int arg = Conversion.TryCastInteger(grid.ID.Replace("GridView", ""));
 
             if (string.IsNullOrWhiteSpace(this.runningTotalFieldIndicesCollection[arg]))
@@ -40,54 +41,52 @@ namespace MixERP.Net.WebControls.ReportEngine
                 return;
             }
 
-            if (grid.FooterRow == null)
+            if (model.FooterRow == null)
             {
                 return;
             }
 
-            grid.FooterRow.Visible = true;
+            model.FooterRow.Visible = true;
 
             for (int i = 0; i < this.runningTotalTextColumnIndexCollection[arg]; i++)
             {
-                grid.FooterRow.Cells[i].Visible = false;
+                model.FooterRow.Cells[i].Visible = false;
             }
 
-            grid.FooterRow.Cells[this.runningTotalTextColumnIndexCollection[arg]].ColumnSpan = this.runningTotalTextColumnIndexCollection[arg] + 1;
-            grid.FooterRow.Cells[this.runningTotalTextColumnIndexCollection[arg]].Text = this.RunningTotalText;
-            grid.FooterRow.Cells[this.runningTotalTextColumnIndexCollection[arg]].Style.Add("text-align", "right");
-            grid.FooterRow.Cells[this.runningTotalTextColumnIndexCollection[arg]].Font.Bold = true;
+            model.FooterRow.Cells[this.runningTotalTextColumnIndexCollection[arg]].ColumnSpan = this.runningTotalTextColumnIndexCollection[arg] + 1;
+            model.FooterRow.Cells[this.runningTotalTextColumnIndexCollection[arg]].Text = this.RunningTotalText;
+            model.FooterRow.Cells[this.runningTotalTextColumnIndexCollection[arg]].Style = "text-align:right;";
+            model.FooterRow.Cells[this.runningTotalTextColumnIndexCollection[arg]].Bold = true;
 
             foreach (string field in this.runningTotalFieldIndicesCollection[arg].Split(','))
             {
                 int index = Conversion.TryCastInteger(field.Trim());
-
                 decimal total = 0;
 
                 if (index > 0)
                 {
-                    foreach (GridViewRow row in grid.Rows)
+                    foreach (MixERPGridRow row in grid.Rows)
                     {
-                        if (row.RowType == DataControlRowType.DataRow)
+                        if (row.RowType == MixERPGridRowType.DataRow)
                         {
                             total += Conversion.TryCastDecimal(row.Cells[index].Text);
                         }
                     }
 
-                    grid.FooterRow.Cells[index].Text = string.Format(Thread.CurrentThread.CurrentCulture, "{0:N}", total);
-                    grid.FooterRow.Cells[index].CssClass = "text right";
-                    grid.FooterRow.Cells[index].Font.Bold = true;
+                    model.FooterRow.Cells[index].Text = string.Format(Thread.CurrentThread.CurrentCulture, "{0:N}", total);
+                    model.FooterRow.Cells[index].CssClass = "text right";
+                    model.FooterRow.Cells[index].Bold = true;
                 }
             }
         }
 
-        private void GridView_RowDataBound(object sender, GridViewRowEventArgs e)
+        private void GridView_RowDataBound(MixERPGrid grid, MixERPGridRowEventArgs e)
         {
-            if (e.Row.RowType == DataControlRowType.Header)
+            if (e.Row.RowType == MixERPGridRowType.Header)
             {
                 for (int i = 0; i < e.Row.Cells.Count; i++)
                 {
                     string cellText = e.Row.Cells[i].Text;
-
                     string className = ConfigurationHelper.GetReportParameter("ResourceClassName");
 
                     string localized = ResourceManager.GetString(className, cellText);
@@ -97,11 +96,9 @@ namespace MixERP.Net.WebControls.ReportEngine
                 }
             }
 
-            if (e.Row.RowType == DataControlRowType.DataRow)
+            if (e.Row.RowType == MixERPGridRowType.DataRow)
             {
-                GridView grid = (GridView) sender;
                 int arg = Conversion.TryCastInteger(grid.ID.Replace("GridView", ""));
-
 
                 //Apply formatting on decimal fields
                 if (string.IsNullOrWhiteSpace(this.decimalFieldIndicesCollection[arg]))

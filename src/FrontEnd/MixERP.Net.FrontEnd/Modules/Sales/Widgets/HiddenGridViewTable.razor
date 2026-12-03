@@ -1,0 +1,54 @@
+@*
+Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+
+This file is part of MixERP.
+
+MixERP is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+MixERP is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with MixERP.  If not, see <http://www.gnu.org/licenses />.
+*@
+@namespace MixERP.Net.Core.Modules.Sales.Widgets
+
+@* Replacement of the hidden asp:GridView data sources the widgets fed to prepareChart / preparePieChart
+   (CssClass="hidden" + Attributes["style"] = "display:none;"). Same rendering as a plain GridView: the header row of
+   <th scope="col"> cells (HeaderText) is the first row and every data row holds the raw value of each DataField (no
+   format string; an empty value renders &nbsp;, as BoundField did). GridView rendered nothing for an empty or null data
+   source (no EmptyDataText), so no table is rendered then either. *@
+@if (this.Rows != null && this.Rows.Count > 0)
+{
+    <table class="hidden" cellspacing="0" rules="all" border="1" id="@this.Id" style="border-collapse:collapse;display:none;">
+        <tbody>
+            <tr>
+                @foreach (string header in this.Headers)
+                {
+                    <th scope="col">@header</th>
+                }
+            </tr>
+            @foreach (string[] row in this.Rows)
+            {
+                <tr>
+                    @foreach (string cell in row)
+                    {
+                        @if (string.IsNullOrEmpty(cell))
+                        {
+                            <td>&nbsp;</td>
+                        }
+                        else
+                        {
+                            <td>@cell</td>
+                        }
+                    }
+                </tr>
+            }
+        </tbody>
+    </table>
+}

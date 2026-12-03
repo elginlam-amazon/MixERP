@@ -22,21 +22,37 @@ along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 
 var printButton = $("#PrintButton");
 
-printButton.click(function () {
-    var templatePath = "/Reports/Print.html";
-    var headerPath = "/Reports/Assets/Header.aspx";
-    var title = $("h2").html();
-    var targetControlId = "ProductViewGridView";
-    var date = now;
-    var windowName = "ProductView";
-    var offsetFirst = 2;
-    var offsetLast = 2;
+/*
+Binds the print button, the flag colours and the row selection of the current DOM. It runs on document ready and
+again after the Blazor component re-renders the grid (the WebForms postback re-ran the whole script). The handlers
+use a namespace so that a re-run never binds them twice.
+*/
+var stockTransactionViewInit = function () {
+    printButton = $("#PrintButton");
 
-    printGridView(templatePath, headerPath, title, targetControlId, date, user, office, windowName, offsetFirst, offsetLast);
-});
+    printButton.off('click.stv').on('click.stv', function () {
+        var templatePath = "/Reports/Print.html";
+        var headerPath = "/Reports/Assets/Header.aspx";
+        var title = $("h2").html();
+        var targetControlId = "ProductViewGridView";
+        var date = now;
+        var windowName = "ProductView";
+        var offsetFirst = 2;
+        var offsetLast = 2;
+
+        printGridView(templatePath, headerPath, title, targetControlId, date, user, office, windowName, offsetFirst, offsetLast);
+    });
+
+    updateFlagColor();
+
+    $('#ProductViewGridView tr').off('click.stv').on('click.stv', function () {
+        var checkBox = $(this).find('td input:checkbox');
+        toogleSelection(checkBox);
+    });
+};
 
 $(document).ready(function () {
-    updateFlagColor();
+    stockTransactionViewInit();
 });
 
 var updateFlagColor = function () {
@@ -65,11 +81,6 @@ var getSelectedItems = function () {
         return false;
     }
 };
-
-$('#ProductViewGridView tr').click(function () {
-    var checkBox = $(this).find('td input:checkbox');
-    toogleSelection(checkBox);
-});
 
 $(document).ready(function () {
     shortcut.add("ALT+O", function () {

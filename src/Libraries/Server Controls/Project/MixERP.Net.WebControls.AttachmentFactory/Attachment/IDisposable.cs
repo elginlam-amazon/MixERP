@@ -1,21 +1,19 @@
-﻿using System.Web.UI.HtmlControls;
-using System.Web.UI.WebControls;
-
 namespace MixERP.Net.WebControls.AttachmentFactory
 {
     public sealed partial class Attachment
     {
         private bool disposed;
 
-        private PlaceHolder placeHolder;
-        private HtmlGenericControl warningLabel;
+        /// <summary>
+        ///     Text of the WarningLabel span (formerly the HtmlGenericControl warningLabel.InnerText).
+        /// </summary>
+        private string warningText;
 
-        public override void Dispose()
+        public void Dispose()
         {
             if (!this.disposed)
             {
                 this.Dispose(true);
-                base.Dispose();
             }
         }
 
@@ -26,19 +24,7 @@ namespace MixERP.Net.WebControls.AttachmentFactory
                 return;
             }
 
-
-            if (this.placeHolder != null)
-            {
-                this.placeHolder.Dispose();
-                this.placeHolder = null;
-            }
-
-            if (this.warningLabel != null)
-            {
-                this.warningLabel.Dispose();
-                this.warningLabel = null;
-            }
-
+            this.warningText = null;
             this.disposed = true;
         }
     }

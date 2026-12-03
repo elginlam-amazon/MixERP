@@ -17,6 +17,7 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
+using System;
 using System.Linq;
 using PetaPoco;
 
@@ -49,9 +50,19 @@ namespace MixERP.Net.TransactionGovernor.Data.Verification
             }
 
 
-            return
+            Entities.Models.Transactions.Verification verification =
                 Factory.Get<Entities.Models.Transactions.Verification>(catalog, sql, transactionMasterId)
                     .SingleOrDefault();
+
+            // last_verified_on / authorized_on are TIMESTAMP WITH TIME ZONE. Npgsql 2.x materialized them
+            // as local time; Npgsql 6+ returns UTC. Normalize to local time to preserve the original contract
+            // (a no-op when the host enables Npgsql.EnableLegacyTimestampBehavior, since Kind is then Local).
+            if (verification != null && verification.VerifiedDate.Kind == DateTimeKind.Utc)
+            {
+                verification.VerifiedDate = verification.VerifiedDate.ToLocalTime();
+            }
+
+            return verification;
         }
     }
 }

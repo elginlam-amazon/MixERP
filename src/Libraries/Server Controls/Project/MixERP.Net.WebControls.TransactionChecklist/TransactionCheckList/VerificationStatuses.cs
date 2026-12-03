@@ -17,18 +17,23 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
+using System.Globalization;
+using System.Net;
 using MixERP.Net.Common;
 using MixERP.Net.i18n;
 using MixERP.Net.i18n.Resources;
-using System.Globalization;
-using System.Web.UI.WebControls;
 using MixERP.Net.TransactionGovernor.Verification;
 
 namespace MixERP.Net.WebControls.TransactionChecklist
 {
     public partial class TransactionChecklistForm
     {
-        private void ShowVerificationStatus(string tranId, Label label)
+        /// <summary>
+        ///     Sets the verification label text and CSS class. The resource templates are rendered raw (as the Label
+        ///     did); the user-supplied values inserted into them (verifier name, verification reason) are HTML-encoded
+        ///     so that a reason typed by a user cannot inject markup.
+        /// </summary>
+        private void ShowVerificationStatus(string tranId)
         {
             if (this.HideVerificationMessage)
             {
@@ -49,36 +54,34 @@ namespace MixERP.Net.WebControls.TransactionChecklist
 
             Entities.Models.Transactions.Verification model = VerificationStatus.GetVerificationStatus(this.Catalog, transactionMasterId, this.IsStockTransferRequest);
 
+            string verifierName = WebUtility.HtmlEncode(model.VerifierName);
+            string verificationReason = WebUtility.HtmlEncode(model.VerificationReason);
+
             switch (model.VerificationStatusId)
             {
                 case -3:
-                    label.CssClass = "ui block message red";
-                    label.Text = string.Format(CultureInfo.CurrentCulture, Labels.TransactionRejectedDetails, model.VerifierName, model.VerifiedDate.ToString(CurrentCulture.GetCurrentUICulture()), model.VerificationReason);
+                    this.verificationCssClass = "ui block message red";
+                    this.verificationText = string.Format(CultureInfo.CurrentCulture, Labels.TransactionRejectedDetails, verifierName, model.VerifiedDate.ToString(CurrentCulture.GetCurrentUICulture()), verificationReason);
                     break;
-
                 case -2:
-                    label.CssClass = "ui block message yellow";
-                    label.Text = string.Format(CultureInfo.CurrentCulture, Labels.TransactionClosedDetails, model.VerifierName, model.VerifiedDate.ToString(CurrentCulture.GetCurrentUICulture()), model.VerificationReason);
+                    this.verificationCssClass = "ui block message yellow";
+                    this.verificationText = string.Format(CultureInfo.CurrentCulture, Labels.TransactionClosedDetails, verifierName, model.VerifiedDate.ToString(CurrentCulture.GetCurrentUICulture()), verificationReason);
                     break;
-
                 case -1:
-                    label.Text = string.Format(CultureInfo.CurrentCulture, Labels.TransactionWithdrawnDetails, model.VerifierName, model.VerifiedDate.ToString(CurrentCulture.GetCurrentUICulture()), model.VerificationReason);
-                    label.CssClass = "ui block message yellow";
+                    this.verificationText = string.Format(CultureInfo.CurrentCulture, Labels.TransactionWithdrawnDetails, verifierName, model.VerifiedDate.ToString(CurrentCulture.GetCurrentUICulture()), verificationReason);
+                    this.verificationCssClass = "ui block message yellow";
                     break;
-
                 case 0:
-                    label.Text = Labels.TransactionAwaitingVerification;
-                    label.CssClass = "ui block message blue";
+                    this.verificationText = Labels.TransactionAwaitingVerification;
+                    this.verificationCssClass = "ui block message blue";
                     break;
-
                 case 1:
-                    label.Text = string.Format(CultureInfo.CurrentCulture, Labels.TransactionAutoApprovedDetails, model.VerifierName, model.VerifiedDate.ToString(CurrentCulture.GetCurrentUICulture()));
-                    label.CssClass = "ui block message green";
+                    this.verificationText = string.Format(CultureInfo.CurrentCulture, Labels.TransactionAutoApprovedDetails, verifierName, model.VerifiedDate.ToString(CurrentCulture.GetCurrentUICulture()));
+                    this.verificationCssClass = "ui block message green";
                     break;
-
                 case 2:
-                    label.Text = string.Format(CultureInfo.CurrentCulture, Labels.TransactionApprovedDetails, model.VerifierName, model.VerifiedDate.ToString(CurrentCulture.GetCurrentUICulture()));
-                    label.CssClass = "ui block message green";
+                    this.verificationText = string.Format(CultureInfo.CurrentCulture, Labels.TransactionApprovedDetails, verifierName, model.VerifiedDate.ToString(CurrentCulture.GetCurrentUICulture()));
+                    this.verificationCssClass = "ui block message green";
                     break;
             }
         }

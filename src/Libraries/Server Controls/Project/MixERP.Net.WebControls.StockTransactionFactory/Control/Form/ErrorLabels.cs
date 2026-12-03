@@ -17,33 +17,28 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
-using System.Web.UI;
-using System.Web.UI.HtmlControls;
+using System.Collections.Generic;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace MixERP.Net.WebControls.StockTransactionFactory
 {
     public partial class StockTransactionForm
     {
-        private static void CreateErrorLabel(Control container)
+        private static void CreateErrorLabel(ICollection<RenderFragment> container)
         {
-            using (HtmlGenericControl errorLabel = new HtmlGenericControl("span"))
-            {
-                errorLabel.ID = "ErrorLabel";
-                errorLabel.Attributes.Add("class", "big error");
-
-                container.Controls.Add(errorLabel);
-            }
+            TagBuilder errorLabel = new TagBuilder("span");
+            errorLabel.Attributes["id"] = "ErrorLabel";
+            errorLabel.Attributes["class"] = "big error";
+            AddContent(container, errorLabel);
         }
 
-        private static void CreateErrorLabelBottom(Control container)
+        private static void CreateErrorLabelBottom(ICollection<RenderFragment> container)
         {
-            using (HtmlGenericControl errorLabel = new HtmlGenericControl("span"))
-            {
-                errorLabel.ID = "ErrorLabelBottom";
-                errorLabel.Attributes.Add("class", "big error");
-
-                container.Controls.Add(errorLabel);
-            }
+            TagBuilder errorLabel = new TagBuilder("span");
+            errorLabel.Attributes["id"] = "ErrorLabelBottom";
+            errorLabel.Attributes["class"] = "big error";
+            AddContent(container, errorLabel);
         }
     }
 }

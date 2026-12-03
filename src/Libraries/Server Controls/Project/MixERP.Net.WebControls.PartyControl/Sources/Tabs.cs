@@ -1,4 +1,4 @@
-﻿/********************************************************************************
+/********************************************************************************
 Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
 
 This file is part of MixERP.
@@ -17,40 +17,30 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
+using Microsoft.AspNetCore.Mvc.Rendering;
 using MixERP.Net.i18n.Resources;
-using System.Web.UI;
-using System.Web.UI.HtmlControls;
 
 namespace MixERP.Net.WebControls.PartyControl
 {
     public partial class PartyControl
     {
-        private Control GetTabs()
+        private TagBuilder GetTabs()
         {
-            using (HtmlGenericControl tabList = ControlHelper.GetGenericControl(@"div", @"ui tabular top attached menu"))
-            {
-                using (HtmlAnchor homeAnchor = ControlHelper.GetAnchor("active item", Titles.Home, "home", "home icon"))
-                {
-                    tabList.Controls.Add(homeAnchor);
-                }
+            TagBuilder tabList = ControlHelper.GetGenericControl(@"div", @"ui tabular top attached menu");
 
-                using (HtmlAnchor partySummaryAnchor = ControlHelper.GetAnchor("item", Titles.PartySummary, "party-summary", "user icon"))
-                {
-                    tabList.Controls.Add(partySummaryAnchor);
-                }
+            TagBuilder homeAnchor = ControlHelper.GetAnchor("active item", Titles.Home, "home", "home icon");
+            tabList.InnerHtml.AppendHtml(homeAnchor);
 
-                using (HtmlAnchor transactionSummaryAnchor = ControlHelper.GetAnchor("item", Titles.TransactionSummary, "transaction-summary", "book icon"))
-                {
-                    tabList.Controls.Add(transactionSummaryAnchor);
-                }
+            TagBuilder partySummaryAnchor = ControlHelper.GetAnchor("item", Titles.PartySummary, "party-summary", "user icon");
+            tabList.InnerHtml.AppendHtml(partySummaryAnchor);
 
-                using (HtmlAnchor contactInfoAnchor = ControlHelper.GetAnchor("item", Titles.AddressAndContactInfo, "contact-info", "globe icon"))
-                {
-                    tabList.Controls.Add(contactInfoAnchor);
-                }
+            TagBuilder transactionSummaryAnchor = ControlHelper.GetAnchor("item", Titles.TransactionSummary, "transaction-summary", "book icon");
+            tabList.InnerHtml.AppendHtml(transactionSummaryAnchor);
 
-                return tabList;
-            }
+            TagBuilder contactInfoAnchor = ControlHelper.GetAnchor("item", Titles.AddressAndContactInfo, "contact-info", "globe icon");
+            tabList.InnerHtml.AppendHtml(contactInfoAnchor);
+
+            return tabList;
         }
     }
 }

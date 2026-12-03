@@ -17,24 +17,24 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
+using MixERP.Net.Common.Helpers;
+using MixERP.Net.Common.Models;
+using MixERP.Net.Framework.Http;
 using MixERP.Net.i18n;
 using Serilog;
+using SkiaSharp;
 using System;
-using System.Drawing.Imaging;
 using System.Globalization;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
-using System.Web;
-using System.Web.UI;
-using System.Web.UI.WebControls;
-using Image = System.Drawing.Image;
 
 namespace MixERP.Net.Common
 {
     public static class Conversion
     {
-        public static byte[] ConvertImageToByteArray(Image imageToConvert, ImageFormat formatOfImage)
+        [CLSCompliant(false)]
+        public static byte[] ConvertImageToByteArray(SKBitmap imageToConvert, SKEncodedImageFormat formatOfImage)
         {
             if (imageToConvert == null)
             {
@@ -43,7 +43,14 @@ namespace MixERP.Net.Common
 
             using (MemoryStream ms = new MemoryStream())
             {
-                imageToConvert.Save(ms, formatOfImage);
+                ImageEncoder encoder = ImageHelper.GetEncoder(formatOfImage);
+
+                if (encoder == null)
+                {
+                    throw new ArgumentException("No encoder is available for the image format " + formatOfImage + ".", nameof(formatOfImage));
+                }
+
+                encoder.Save(imageToConvert, ms);
                 return ms.ToArray();
             }
         }
@@ -74,10 +81,8 @@ namespace MixERP.Net.Common
                 return null;
             }
 
-            using (SHA512CryptoServiceProvider provider = new SHA512CryptoServiceProvider())
-            {
-                return BitConverter.ToString(provider.ComputeHash(Encoding.UTF8.GetBytes(password + salt))).Replace("-", "").ToLower(CultureInfo.InvariantCulture);
-            }
+            byte[] hash = SHA512.HashData(Encoding.UTF8.GetBytes(password + salt));
+            return BitConverter.ToString(hash).Replace("-", "").ToLower(CultureInfo.InvariantCulture);
         }
 
         public static bool IsEmptyDate(DateTime date)
@@ -102,11 +107,17 @@ namespace MixERP.Net.Common
             {
                 return null;
             }
-            string physicalApplicationPath = HttpContext.Current.Request.PhysicalApplicationPath;
+            string physicalApplicationPath = CommonConfiguration.ContentRootPath;
 
             if (string.IsNullOrWhiteSpace(physicalApplicationPath))
             {
                 return null;
+            }
+
+            // Request.PhysicalApplicationPath always ended with a directory separator.
+            if (!physicalApplicationPath.EndsWith(Path.DirectorySeparatorChar.ToString(), StringComparison.Ordinal))
+            {
+                physicalApplicationPath += Path.DirectorySeparatorChar;
             }
 
             return @"~/" + fullServerPath.Replace(physicalApplicationPath, String.Empty).Replace(@"\", "/");
@@ -114,14 +125,7 @@ namespace MixERP.Net.Common
 
         public static string ResolveUrl(string url)
         {
-            Page page = HttpContext.Current.Handler as Page;
-
-            if (page == null)
-            {
-                return url;
-            }
-
-            return (page).ResolveUrl(url);
+            return PageUtility.ResolveAppRelativeUrl(HttpContextProvider.Current, url);
         }
 
         public static bool TryCastBoolean(object value)
@@ -152,7 +156,8 @@ namespace MixERP.Net.Common
             return retVal;
         }
 
-        public static byte[] TryCastByteArray(Image image)
+        [CLSCompliant(false)]
+        public static byte[] TryCastByteArray(SKBitmap image)
         {
             if (image == null)
             {
@@ -161,7 +166,7 @@ namespace MixERP.Net.Common
 
             using (var ms = new MemoryStream())
             {
-                image.Save(ms, ImageFormat.Jpeg);
+                ImageHelper.GetEncoder(SKEncodedImageFormat.Jpeg).Save(image, ms);
                 return ms.ToArray();
             }
         }

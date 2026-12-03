@@ -73,10 +73,8 @@ var scrudPrintGridView = function () {
     printGridView(reportTemplatePath, reportHeaderPath, title, formGridViewId, date, user, office, 'ScrudReport', 1, 0);
 };
 
-Sys.WebForms.PageRequestManager.getInstance().add_endRequest(function () {
-    //Fired on each ASP.net AJAX request.
-    scrudInitialize();
-});
+//The ASP.net AJAX endRequest hook was removed during the migration to Blazor.
+//The ScrudForm component now calls scrudInitialize() through JS interop after each server event.
 
 $(document).ready(function () {
     scrudInitialize();
@@ -303,19 +301,56 @@ $(document).ready(function () {
 });
 
 function scrudClientValidation() {
-    if (Page_ClientValidate("")) {
-        scrudDispalyLoading();
+    //The WebForms client-side validation gate was removed during the migration to Blazor.
+    //The ScrudForm component validates its fields on the server before invoking this function.
+    scrudDispalyLoading();
 
-        if (typeof scrudCustomValidator === "function") {
-            var isValid = scrudCustomValidator();
+    if (typeof scrudCustomValidator === "function") {
+        var isValid = scrudCustomValidator();
 
-            if (!isValid) {
-                scrudRemoveLoading();
-            };
-
-            return isValid;
+        if (!isValid) {
+            scrudRemoveLoading();
         };
 
-        return true;
+        return isValid;
     };
+
+    return true;
+};
+
+function scrudReadValues(ids) {
+    //Reads the live DOM values of the form fields (the WebForms form-post equivalent).
+    //Returns an object of {id: value}.
+    var values = {};
+
+    if (!ids) {
+        return values;
+    };
+
+    for (var i = 0; i < ids.length; i++) {
+        var id = ids[i];
+        var element = document.getElementById(id);
+        var value = "";
+
+        if (element) {
+            var tagName = (element.tagName || "").toLowerCase();
+
+            if (tagName === "table") {
+                var checked = $(element).find("input:radio:checked");
+                value = checked.length ? (checked.val() || "") : "";
+            } else if (tagName === "input" && (element.type || "").toLowerCase() === "file") {
+                value = (element.files && element.files.length) ? element.files[0].name : "";
+            } else if (tagName === "select" || tagName === "input" || tagName === "textarea") {
+                value = element.value || "";
+            };
+        };
+
+        values[id] = value;
+    };
+
+    return values;
+};
+
+function scrudClearSelectedRadio() {
+    $('[id^="SelectRadio"]').prop('checked', false);
 };

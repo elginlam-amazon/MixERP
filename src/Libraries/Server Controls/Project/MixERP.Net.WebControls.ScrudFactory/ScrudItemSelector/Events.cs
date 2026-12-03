@@ -17,30 +17,33 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
+using System;
+using System.Collections.Generic;
+using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.Extensions.Primitives;
 using MixERP.Net.Common;
 using MixERP.Net.Common.Helpers;
+using MixERP.Net.WebControls.Common;
 using MixERP.Net.WebControls.ScrudFactory.Data;
 using MixERP.Net.WebControls.ScrudFactory.Helpers;
-using System;
-using System.Web.UI.WebControls;
 
 namespace MixERP.Net.WebControls.ScrudFactory
 {
     public partial class ScrudItemSelector
     {
-        private void FilterSelectDataBound(object sender, EventArgs e)
+        /// <summary>
+        ///     Formerly the DataBound handler of the filter DropDownList: localizes the text of every item.
+        /// </summary>
+        private void FilterSelectDataBound()
         {
-            using (DropDownList dropDownList = sender as DropDownList)
+            if (this.filterItems == null)
             {
-                if (dropDownList == null)
-                {
-                    return;
-                }
+                return;
+            }
 
-                foreach (ListItem item in dropDownList.Items)
-                {
-                    item.Text = ScrudLocalizationHelper.GetResourceString(this.GetResourceClassName(), item.Text);
-                }
+            foreach (FilterItem item in this.filterItems)
+            {
+                item.Text = ScrudLocalizationHelper.GetResourceString(this.GetResourceClassName(), item.Text);
             }
         }
 
@@ -54,17 +57,44 @@ namespace MixERP.Net.WebControls.ScrudFactory
             return this.ResourceClassName;
         }
 
+        /// <summary>Formerly Page.Request["Schema"]; read from the query string of the current location.</summary>
         private string GetSchema()
         {
-            return Conversion.TryCastString(this.Page.Request["Schema"]);
+            return Conversion.TryCastString(this.GetRequestValue("Schema"));
         }
 
+        /// <summary>Formerly Page.Request["View"]; read from the query string of the current location.</summary>
         private string GetView()
         {
-            return Conversion.TryCastString(this.Page.Request["View"]);
+            return Conversion.TryCastString(this.GetRequestValue("View"));
         }
 
-        private void GoButton_Click(object sender, EventArgs e)
+        /// <summary>
+        ///     Looks up a query string value case-insensitively, like the NameValueCollection behind HttpRequest[key].
+        ///     Returns null when the key is absent (as HttpRequest[key] did).
+        /// </summary>
+        private string GetRequestValue(string key)
+        {
+            if (this.Navigation == null)
+            {
+                return null;
+            }
+
+            Dictionary<string, StringValues> query = QueryHelpers.ParseQuery(new Uri(this.Navigation.Uri).Query);
+            Dictionary<string, StringValues> lookup = new Dictionary<string, StringValues>(query, StringComparer.OrdinalIgnoreCase);
+
+            StringValues value;
+            if (lookup.TryGetValue(key, out value))
+            {
+                // NameValueCollection joins repeated keys with a comma; StringValues.ToString() does the same.
+                return value.ToString();
+            }
+
+            return null;
+        }
+
+        /// <summary>Formerly the Click handler of the GoButton postback button.</summary>
+        private void GoButton_Click()
         {
             if (string.IsNullOrWhiteSpace(this.GetSchema()))
             {
@@ -75,23 +105,19 @@ namespace MixERP.Net.WebControls.ScrudFactory
                 return;
             }
 
-            using (
-                var table = FormHelper.GetTable(this.Catalog, this.GetSchema(), this.GetView(),
-                    this.filterSelect.SelectedItem.Value, this.filterInputText.Text, 10, "1"))
-            {
-                this.searchGridView.DataSource = table;
-                this.searchGridView.DataBind();
-            }
+            // filterSelect.SelectedItem.Value: the selected option (the first one when nothing was chosen).
+            this.SetGridDataSource(FormHelper.GetTable(this.Catalog, this.GetSchema(), this.GetView(),
+                this.selectedFilter, this.filterText, 10, "1"));
         }
 
-        private void SearchGridView_RowDataBound(object sender, GridViewRowEventArgs e)
+        private void SearchGridView_RowDataBound(MixERPGridRowEventArgs e)
         {
             if (e == null)
             {
                 return;
             }
 
-            if (e.Row.RowType == DataControlRowType.Header)
+            if (e.Row.RowType == MixERPGridRowType.Header)
             {
                 for (int i = 1; i < e.Row.Cells.Count; i++)
                 {

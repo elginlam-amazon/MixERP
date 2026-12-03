@@ -57,18 +57,18 @@ namespace MixERP.Net.Core.Modules.Purchase.Data.Transactions
             string sql = string.Format(CultureInfo.InvariantCulture, "SELECT * FROM transactions.post_purchase(@BookName::national character varying(48), @OfficeId::integer, @UserId::integer, @LoginId::bigint, @ValueDate::date, @CostCenterId::integer, @ReferenceNumber::national character varying(12), @StatementReference::text, @IsCredit::boolean, @PartyCode::national character varying(12), @PriceTypeId::integer, @ShipperId::integer, @StoreId::integer, ARRAY[{0}]::bigint[], ARRAY[{1}], ARRAY[{2}])", tranIds, detail, attachment);
             using (NpgsqlCommand command = new NpgsqlCommand(sql))
             {
-                command.Parameters.AddWithValue("@BookName", book);
+                command.Parameters.AddWithValue("@BookName", (object)book ?? DBNull.Value);
                 command.Parameters.AddWithValue("@OfficeId", officeId);
                 command.Parameters.AddWithValue("@UserId", userId);
                 command.Parameters.AddWithValue("@LoginId", loginId);
                 command.Parameters.AddWithValue("@ValueDate", valueDate);
                 command.Parameters.AddWithValue("@CostCenterId", costCenterId);
-                command.Parameters.AddWithValue("@ReferenceNumber", referenceNumber);
-                command.Parameters.AddWithValue("@StatementReference", statementReference);
+                command.Parameters.AddWithValue("@ReferenceNumber", (object)referenceNumber ?? DBNull.Value);
+                command.Parameters.AddWithValue("@StatementReference", (object)statementReference ?? DBNull.Value);
 
 
                 command.Parameters.AddWithValue("@IsCredit", stockMaster.IsCredit);
-                command.Parameters.AddWithValue("@PartyCode", stockMaster.PartyCode);
+                command.Parameters.AddWithValue("@PartyCode", (object)stockMaster.PartyCode ?? DBNull.Value);
 
                 if (stockMaster.PriceTypeId.Equals(0))
                 {

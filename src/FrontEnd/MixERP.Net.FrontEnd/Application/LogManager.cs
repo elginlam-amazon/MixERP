@@ -19,8 +19,8 @@ along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 
 using System;
 using System.IO;
-using System.Web.Hosting;
 using MixERP.Net.ApplicationState.Cache;
+using MixERP.Net.Common;
 using MixERP.Net.Common.Helpers;
 using Serilog;
 using Serilog.Core;
@@ -30,13 +30,23 @@ namespace MixERP.Net.FrontEnd.Application
 {
     internal static class LogManager
     {
+        /// <summary>
+        ///     The catalog that AppUsers.GetCurrentUserDB() returned at Application_Start, where no user was signed in
+        ///     (global login id 0 → an empty MetaLogin). There is no request at host startup, so the unauthenticated
+        ///     login is read directly.
+        /// </summary>
+        private static string GetStartupCatalog()
+        {
+            return AppUsers.GetCurrent(0).Catalog;
+        }
+
         private static string GetLogDirectory()
         {
-            string path = DbConfig.GetMixERPParameter(AppUsers.GetCurrentUserDB(), "ApplicationLogDirectory");
+            string path = DbConfig.GetMixERPParameter(GetStartupCatalog(), "ApplicationLogDirectory");
 
             if (string.IsNullOrWhiteSpace(path))
             {
-                return HostingEnvironment.MapPath("~/Resource/Temp");
+                path = PageUtility.MapPath("~/Resource/Temp");
             }
 
             if (!Directory.Exists(path))
@@ -57,7 +67,7 @@ namespace MixERP.Net.FrontEnd.Application
 
         private static LoggerConfiguration GetConfiguration()
         {
-            string minimumLogLevel = DbConfig.GetMixERPParameter(AppUsers.GetCurrentUserDB(), "MinimumLogLevel");
+            string minimumLogLevel = DbConfig.GetMixERPParameter(GetStartupCatalog(), "MinimumLogLevel");
 
             LoggingLevelSwitch levelSwitch = new LoggingLevelSwitch();
 
@@ -68,14 +78,53 @@ namespace MixERP.Net.FrontEnd.Application
 
             return
                 new LoggerConfiguration().MinimumLevel.ControlledBy(levelSwitch)
-                    .WriteTo.RollingFile(GetLogFileName());
+                    .WriteTo.File(GetLogFileName(), rollingInterval: RollingInterval.Day);
         }
 
         internal static void IntializeLogger()
         {
-            Log.Logger = GetConfiguration().CreateLogger();
+            LoggerConfiguration configuration;
+            Exception configurationError = null;
+
+            try
+            {
+                configuration = GetConfiguration();
+            }
+            catch (Exception ex)
+            {
+                // The WebForms Application_Start failed (and was retried on the next request) when the database was
+                // unreachable. A generic host would not start at all, and the sign-in page could not redirect to
+                // /site/offline.html. Fall back to what the original used when the DB parameters are empty:
+                // ~/Resource/Temp and the default (Verbose) level.
+                configurationError = ex;
+                configuration = GetFallbackConfiguration();
+            }
+
+            Log.Logger = configuration.CreateLogger();
+
+            if (configurationError != null)
+            {
+                Log.Error("The logger configuration could not be read from the database. {Exception}.", configurationError);
+            }
 
             Log.Information("Application started.");
+        }
+
+        private static LoggerConfiguration GetFallbackConfiguration()
+        {
+            string directory = PageUtility.MapPath("~/Resource/Temp");
+
+            if (!Directory.Exists(directory))
+            {
+                Directory.CreateDirectory(directory);
+            }
+
+            string filePath = Path.Combine(directory, DateTime.Now.Date.ToShortDateString().Replace(@"/", "-"), "log.txt");
+
+            LoggingLevelSwitch levelSwitch = new LoggingLevelSwitch { MinimumLevel = default(LogEventLevel) };
+
+            return new LoggerConfiguration().MinimumLevel.ControlledBy(levelSwitch)
+                .WriteTo.File(filePath, rollingInterval: RollingInterval.Day);
         }
     }
 }

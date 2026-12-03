@@ -1,6 +1,7 @@
 ﻿using Npgsql;
-using System.Configuration;
-using System.Web.Hosting;
+using System.IO;
+using System.Linq;
+using System.Xml.Linq;
 
 namespace MixERP.Net.i18n
 {
@@ -29,22 +30,41 @@ namespace MixERP.Net.i18n
                 return string.Empty;
             }
 
-            string path = HostingEnvironment.MapPath(ConfigurationManager.AppSettings[configFileName]);
+            string path = MapPath(I18nConfiguration.GetAppSetting(configFileName));
 
-            ExeConfigurationFileMap configFileMap = new ExeConfigurationFileMap {ExeConfigFilename = path};
-            Configuration config = ConfigurationManager.OpenMappedExeConfiguration(configFileMap,
-                ConfigurationUserLevel.None);
-            AppSettingsSection section = config.GetSection("appSettings") as AppSettingsSection;
+            if (!File.Exists(path))
+            {
+                // OpenMappedExeConfiguration on a missing file yields an empty configuration.
+                return string.Empty;
+            }
+
+            XDocument config = XDocument.Load(path);
+            XElement section = config.Root == null ? null : config.Root.Element("appSettings");
 
             if (section != null)
             {
-                if (section.Settings[sectionName] != null)
+                XElement setting = section.Elements("add")
+                    .LastOrDefault(e => string.Equals((string)e.Attribute("key"), sectionName, System.StringComparison.OrdinalIgnoreCase));
+
+                if (setting != null)
                 {
-                    return section.Settings[sectionName].Value;
+                    return (string)setting.Attribute("value") ?? string.Empty;
                 }
             }
 
             return string.Empty;
+        }
+
+        /// <summary>
+        /// Virtual-path mapping (legacy hosting MapPath equivalent): resolves an application-relative virtual path
+        /// ("~/x", "/x" or "x") against the host content root.
+        /// </summary>
+        private static string MapPath(string virtualPath)
+        {
+            string relative = (virtualPath ?? string.Empty).Trim().TrimStart('~').TrimStart('/', '\\');
+            relative = relative.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar);
+
+            return Path.Combine(I18nConfiguration.ContentRootPath, relative);
         }
 
         private static string GetConnectionString(string host, string database, string username, string password,
@@ -54,12 +74,10 @@ namespace MixERP.Net.i18n
             {
                 Host = host,
                 Database = database,
-                UserName = username,
+                Username = username,
                 Password = password,
                 Port = port,
-                SyncNotification = true,
                 Pooling = true,
-                SSL = true,
                 SslMode = SslMode.Prefer,
                 MinPoolSize = 10,
                 MaxPoolSize = 100,

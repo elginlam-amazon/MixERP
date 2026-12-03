@@ -1,0 +1,52 @@
+@namespace MixERP.Net.FrontEnd
+@implements IDisposable
+@inject ClientPageRegistry Registry
+@*
+    Replaces the ScriptManager startup-script emission (RegisterStartupScript → end of <form>) and
+    Page.Header.Controls.Add(HtmlMeta) of the WebForms masters.
+
+    Mode="All"     (default) the registered startup scripts in place + the registered <meta> tags through <HeadContent>
+                   (EmptyLayout; a page that brings its own <HeadContent> replaces it, so such a page puts
+                   <ClientScriptsOutlet Mode="ClientScriptsOutletMode.Head" /> inside its own HeadContent).
+    Mode="Scripts" only the startup scripts, in place (after @Body in the master layouts).
+    Mode="Head"    only the <meta> tags, in place (inside a layout's own <HeadContent>).
+
+    Re-renders on ClientPageRegistry.Changed, so scripts registered by components that render after the outlet
+    (the page body renders after the layout) are still emitted in the static response
+    (StockAdjustmentFactory/PartyControl host contract). Interactive components call Registry.FlushAsync themselves.
+*@
+@if (this.Mode == ClientScriptsOutletMode.All)
+{
+    <HeadContent>
+        @this.Registry.RenderHead()
+    </HeadContent>
+    @this.Registry.RenderScripts()
+}
+else if (this.Mode == ClientScriptsOutletMode.Head)
+{
+    @this.Registry.RenderHead()
+}
+else
+{
+    @this.Registry.RenderScripts()
+}
+
+@code {
+    [Parameter]
+    public ClientScriptsOutletMode Mode { get; set; } = ClientScriptsOutletMode.All;
+
+    protected override void OnInitialized()
+    {
+        this.Registry.Changed += this.OnRegistryChanged;
+    }
+
+    private void OnRegistryChanged(object sender, EventArgs e)
+    {
+        _ = this.InvokeAsync(this.StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        this.Registry.Changed -= this.OnRegistryChanged;
+    }
+}

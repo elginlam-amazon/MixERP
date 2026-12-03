@@ -1,0 +1,348 @@
+@*
+Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+
+This file is part of MixERP.
+
+MixERP is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+MixERP is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with MixERP.  If not, see <http://www.gnu.org/licenses />.
+*@
+@page "/Modules/Finance/Reports/TrialBalance.mix"
+@namespace MixERP.Net.Core.Modules.Finance.Reports
+@attribute [Authorize]
+@inherits MixERPUserControl
+@rendermode InteractiveServer
+@using System.Collections.Generic
+@using System.Data
+@using System.Threading.Tasks
+@using Microsoft.JSInterop
+@using MixERP.Net.ApplicationState.Cache
+@using MixERP.Net.Common.Extensions
+@using MixERP.Net.Entities
+@inject IJSRuntime JS
+@inject ClientPageRegistry Registry
+
+<SectionContent SectionName="StyleSheetContentPlaceholder">
+    <style>
+        th[rowspan] {
+            border: 1px solid #D4D4D5;
+        }
+    </style>
+</SectionContent>
+
+@* CreateHeader *@
+<h2>@Titles.TrialBalance</h2>
+
+@* CreateForm: "ui form segment" > "eight inline fields" *@
+<div class="ui form segment">
+    <div class="eight inline fields">
+        <div class="field">
+            <label for="FromDateTextBox">@Titles.From</label>
+            @* Original quirk kept: fromDateTextBox.OfficeId = AppUsers.GetCurrent().View.UserId (not OfficeId). *@
+            <DateTextBox ID="FromDateTextBox" Mode="FrequencyType.QuarterStartDate" Catalog="@this.catalog" OfficeId="@this.fromDateOfficeId" @bind-Text="this.fromDateText" />
+        </div>
+        <div class="field">
+            <label for="ToDateTextBox">@Titles.To</label>
+            <DateTextBox ID="ToDateTextBox" Mode="FrequencyType.QuarterEndDate" Catalog="@this.catalog" OfficeId="@this.officeId" @bind-Text="this.toDateText" />
+        </div>
+        <div class="field">
+            <label for="FactorInputText">@Titles.Factor</label>
+            <input type="text" id="FactorInputText" name="FactorInputText" class="small input integer" value="@this.factorText" />
+        </div>
+        @* AddCompactCheckBoxField / ChangeSideCheckBoxField / IncludeZeroBalanceAccountsCheckBoxField: the check box states
+           are kept by the browser; the script mirrors them into the hidden fields the server reads. *@
+        <div class="field">
+            <div class="ui checkbox">
+                <input type="checkbox" id="CompactCheckBox" name="CompactCheckBox" />
+                <input type="hidden" id="IsCompactHidden" name="IsCompactHidden" value="@this.isCompactHidden" />
+                <label>@Titles.ShowCompact</label>
+            </div>
+        </div>
+        <div class="field">
+            <div class="ui checkbox">
+                <input type="checkbox" id="ChangeSideCheckBox" name="ChangeSideCheckBox" checked="checked" />
+                <input type="hidden" id="ChangeSideWhenNegativeHidden" name="ChangeSideWhenNegativeHidden" value="@this.changeSideWhenNegativeHidden" />
+                <label>@Titles.ChangeSideWhenNegative</label>
+            </div>
+        </div>
+        <div class="field">
+            <div class="ui checkbox">
+                <input type="checkbox" id="ZeroBalanceCheckBox" name="ZeroBalanceCheckBox" checked="checked" />
+                <input type="hidden" id="IncludeZeroBalanceAccountHidden" name="IncludeZeroBalanceAccountHidden" value="@this.includeZeroBalanceAccountHidden" />
+                <label>@Titles.IncludeZeroBalanceAccounts</label>
+            </div>
+        </div>
+        <input type="button" id="ShowButton" name="ShowButton" class="ui positive button" value="@Titles.Show" @onclick="this.ShowButton_Click" />
+        <input type="button" id="PrintButton" name="PrintButton" class="ui orange button" value="@Titles.Print" />
+    </div>
+</div>
+
+@* CreateGrid: MixERPGridView TrialBalanceGridView (8 bound columns). The inline script prepends a grouped header row
+   and appends a total row with jQuery, so every bind renders a new table (@key). *@
+<div style="width:100%;">
+    <MixERPGridView @key="this.gridBindCounter" ID="TrialBalanceGridView" CssClass="ui celled segment table nowrap" GridLines="MixERPGridLines.None"
+                    AutoGenerateColumns="false" Columns="@this.columns" DataSource="@this.gridDataSource" />
+</div>
+
+@* The inline <script> of TrialBalance.ascx. Adapted for interactive rendering (the circuit replaces the prerendered DOM
+   and every Show renders a new grid): the document-ready grid decoration is the global trialBalanceDecorateGrid() (run
+   once per table, also invoked by the component after each render of a new grid); the check box changes and the
+   Print click are delegated and elements are looked up when used. The Print URL was relative
+   ("TrialBalanceReport.mix?...") and is absolute because of <base href="/">. The localized variables come from the
+   TrialBalance_Vars startup script (ClientPageRegistry), emitted after this block as RegisterStartupScript was. *@
+<SectionContent SectionName="BottomScriptContentPlaceholder">
+    <script type="text/javascript">
+        if (typeof perviousPeriodLocalized === "undefined") {
+            perviousPeriodLocalized = "Previous Period";
+        };
+
+        if (typeof currentPeriodLocalized === "undefined") {
+            currentPeriodLocalized = "Current Period";
+        };
+
+        if (typeof closingLocalized === "undefined") {
+            closingLocalized = "Closing";
+        };
+
+        function trialBalanceDecorateGrid() {
+            var grid = $("#TrialBalanceGridView");
+
+            if (!grid.length || grid.attr("data-decorated")) {
+                return;
+            };
+
+            grid.attr("data-decorated", "true");
+
+            var html = "<tr><th></th><th></th><th colspan='2'>" + perviousPeriodLocalized + "</th><th colspan='2'>" + currentPeriodLocalized + "</th><th colspan='2'>" + closingLocalized + "</th></tr>";
+            var thead = grid.find("thead");
+            thead.prepend(html);
+
+            var accountNumberCell = thead.find("tr:nth-child(2)").find("th:first-child");
+            var accountCell = thead.find("tr:nth-child(2)").find("th:nth-child(2)");
+
+            thead.find("tr:first-child").find("th:first-child").html(accountNumberCell.html()).attr("rowspan", "2");
+            thead.find("tr:first-child").find("th:nth-child(2)").html(accountCell.html()).attr("rowspan", "2");
+
+            accountNumberCell.remove();
+            accountCell.remove();
+
+            var previousDebit = sumOfColumn(grid, 2);
+            var previousCredit = sumOfColumn(grid, 3);
+
+            var debit = sumOfColumn(grid, 4);
+            var credit = sumOfColumn(grid, 5);
+
+            var closingDebit = sumOfColumn(grid, 6);
+            var closingCredit = sumOfColumn(grid, 7);
+
+            var tfoot = "<tr class='active strong text-right'><td colspan='2'>Total</td><td>{0}</td><td>{1}</td><td>{2}</td><td>{3}</td><td>{4}</td><td>{5}</td></tr>";
+            tfoot = String.format(tfoot, previousDebit, previousCredit, debit, credit, closingDebit, closingCredit);
+
+            grid.append(tfoot);
+        };
+
+        $(document).ready(function () {
+            trialBalanceDecorateGrid();
+        });
+
+        $(document).on("change", "#CompactCheckBox", function () {
+            if ($("#CompactCheckBox").is(":checked")) {
+                $("#IsCompactHidden").val("1");
+                return;
+            };
+
+            $("#IsCompactHidden").val("0");
+        });
+
+        $(document).on("change", "#ZeroBalanceCheckBox", function () {
+            if ($("#ZeroBalanceCheckBox").is(":checked")) {
+                $("#IncludeZeroBalanceAccountHidden").val("1");
+                return;
+            };
+
+            $("#IncludeZeroBalanceAccountHidden").val("0");
+        });
+
+        $(document).on("change", "#ChangeSideCheckBox", function () {
+            if ($("#ChangeSideCheckBox").is(":checked")) {
+                $("#ChangeSideWhenNegativeHidden").val("1");
+                return;
+            };
+
+            $("#ChangeSideWhenNegativeHidden").val("0");
+        });
+
+        $(document).on("click", "#PrintButton", function () {
+            var report = "/Modules/Finance/Reports/TrialBalanceReport.mix?FromDate={0}&ToDate={1}&Factor={2}&Compact={3}&ChangeSide={4}&IncludeZeroBalanceAccounts={5}";
+            var fromDate = Date.parseExact($("#FromDateTextBox").val(), window.shortDateFormat).toDateString();
+            var toDate = Date.parseExact($("#ToDateTextBox").val(), window.shortDateFormat).toDateString();
+            var factor = $("#FactorInputText").val();
+            var compact = $("#CompactCheckBox").is(":checked");
+            var changeSide = $("#ChangeSideCheckBox").is(":checked");
+            // Original quirk kept: is("checked") (missing colon) is always false.
+            var includeZeroBalanceAccounts = $("#ZeroBalanceCheckBox").is("checked");
+
+            report = String.format(report, fromDate, toDate,factor,compact,changeSide,includeZeroBalanceAccounts);
+            showWindow(report);
+        });
+    </script>
+</SectionContent>
+
+@code {
+    private static readonly string[] PostedInputIds =
+    {
+        "FromDateTextBox", "ToDateTextBox", "FactorInputText", "IsCompactHidden", "ChangeSideWhenNegativeHidden",
+        "IncludeZeroBalanceAccountHidden"
+    };
+
+    private string catalog;
+    private int officeId;
+    private int fromDateOfficeId;
+
+    private string fromDateText;
+    private string toDateText;
+    private string factorText = "1000";
+    private string isCompactHidden = "0";
+    private string changeSideWhenNegativeHidden = "1";
+    private string includeZeroBalanceAccountHidden = "1";
+
+    private List<MixERPGridColumn> columns;
+    private DataTable gridDataSource;
+    private int gridBindCounter;
+    private bool gridRebound;
+
+    public override void OnControlLoad(object sender, EventArgs e)
+    {
+        this.catalog = AppUsers.GetCurrentUserDB();
+        this.officeId = AppUsers.GetCurrent().View.OfficeId.ToInt();
+
+        // AddFromDateTextBoxField: the original assigns View.UserId to the DateTextBox OfficeId (quirk, preserved).
+        this.fromDateOfficeId = AppUsers.GetCurrent().View.UserId.ToInt();
+
+        // DateTextBox OfficeId/Mode setters (QuarterStartDate / QuarterEndDate).
+        this.fromDateText = ReportPageHelper.GetFrequencyDateText(this.catalog, this.fromDateOfficeId, FrequencyType.QuarterStartDate);
+        this.toDateText = ReportPageHelper.GetFrequencyDateText(this.catalog, this.officeId, FrequencyType.QuarterEndDate);
+
+        this.CreateColumns();
+        this.RegisterJavascript();
+
+        // if (!this.Page.IsPostBack) this.BindGrid(); — the component is initialized once per page visit.
+        this.BindGrid();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender && !this.gridRebound)
+        {
+            return;
+        }
+
+        this.gridRebound = false;
+
+        if (firstRender)
+        {
+            // Interactive rendering: run the TrialBalance_Vars startup script (static rendering emitted it through the
+            // layout's ClientScriptsOutlet).
+            try
+            {
+                await this.Registry.FlushAsync(this.JS).ConfigureAwait(true);
+            }
+            catch (JSDisconnectedException)
+            {
+                // The circuit closed before the script could run.
+            }
+        }
+
+        // $(document).ready(...) of the inline script ran after every (post)back on the new grid.
+        await ReportPageHelper.InvokePageFunctionAsync(this.JS, "trialBalanceDecorateGrid").ConfigureAwait(true);
+    }
+
+    private void RegisterJavascript()
+    {
+        string script = JSUtility.GetVar("perviousPeriodLocalized", Titles.PreviousPeriod);
+        script += JSUtility.GetVar("currentPeriodLocalized", Titles.CurrentPeriod);
+        script += JSUtility.GetVar("closingLocalized", Titles.ClosingBalance);
+
+        PageUtility.RegisterJavascript("TrialBalance_Vars", script, this.Registry, true);
+    }
+
+    #region GridView
+
+    private void CreateColumns()
+    {
+        this.columns = new List<MixERPGridColumn>();
+        ReportPageHelper.AddDataBoundControl(this.columns, "account_number", Titles.AccountNumber);
+        ReportPageHelper.AddDataBoundControl(this.columns, "account", Titles.Account);
+        ReportPageHelper.AddDataBoundControl(this.columns, "previous_debit", Titles.Debit, "{0:N}", true);
+        ReportPageHelper.AddDataBoundControl(this.columns, "previous_credit", Titles.Credit, "{0:N}", true);
+        ReportPageHelper.AddDataBoundControl(this.columns, "debit", Titles.Debit, "{0:N}", true);
+        ReportPageHelper.AddDataBoundControl(this.columns, "credit", Titles.Credit, "{0:N}", true);
+        ReportPageHelper.AddDataBoundControl(this.columns, "closing_debit", Titles.Debit, "{0:N}", true);
+        ReportPageHelper.AddDataBoundControl(this.columns, "closing_credit", Titles.Credit, "{0:N}", true);
+    }
+
+    #endregion
+
+    #region Form
+
+    private void BindGrid()
+    {
+        DateTime from = Conversion.TryCastDate(this.fromDateText);
+        DateTime to = Conversion.TryCastDate(this.toDateText);
+        decimal factor = Conversion.TryCastDecimal(this.factorText);
+        bool compact = this.ShowCompact();
+        bool changeSide = this.ChangeSideWhenNegative();
+        bool includeZeroBalanceAccounts = this.IncludeZeroBalanceAccounts();
+
+        int userId = AppUsers.GetCurrent().View.UserId.ToInt();
+        int officeId = AppUsers.GetCurrent().View.OfficeId.ToInt();
+
+        this.gridDataSource = Data.Reports.TrialBalance.GetTrialBalance(AppUsers.GetCurrentUserDB(), from, to, userId, officeId, compact, factor, changeSide, includeZeroBalanceAccounts);
+        this.gridBindCounter++;
+        this.gridRebound = true;
+    }
+
+    private bool ChangeSideWhenNegative()
+    {
+        return this.changeSideWhenNegativeHidden.Equals("1");
+    }
+
+    private bool IncludeZeroBalanceAccounts()
+    {
+        return this.includeZeroBalanceAccountHidden.Equals("1");
+    }
+
+    private async Task ShowButton_Click()
+    {
+        // The postback carried the current input values (date pickers and hidden fields are written through jQuery).
+        string[] values = await ReportPageHelper.ReadValuesAsync(this.JS, PostedInputIds).ConfigureAwait(true);
+
+        if (values != null)
+        {
+            this.fromDateText = values[0] ?? this.fromDateText;
+            this.toDateText = values[1] ?? this.toDateText;
+            this.factorText = values[2] ?? this.factorText;
+            this.isCompactHidden = values[3] ?? this.isCompactHidden;
+            this.changeSideWhenNegativeHidden = values[4] ?? this.changeSideWhenNegativeHidden;
+            this.includeZeroBalanceAccountHidden = values[5] ?? this.includeZeroBalanceAccountHidden;
+        }
+
+        this.BindGrid();
+    }
+
+    private bool ShowCompact()
+    {
+        return this.isCompactHidden.Equals("1");
+    }
+
+    #endregion
+}

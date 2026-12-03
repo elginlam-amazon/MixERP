@@ -17,37 +17,37 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
-using System.Web.UI.HtmlControls;
+using System.Collections.Generic;
+using Microsoft.AspNetCore.Components;
 
 namespace MixERP.Net.WebControls.StockTransactionFactory
 {
     public partial class StockTransactionForm
     {
-        private void AddTopFormControls(HtmlTable table)
+        /// <summary>
+        ///     Adds the cells of the top form controls row, in the original order. Each cell is a render
+        ///     fragment because the first one hosts the DateTextBox component.
+        /// </summary>
+        private void AddTopFormControls(ICollection<RenderFragment> row)
         {
-            using (HtmlTableRow row = new HtmlTableRow())
+            this.AddDateTextBoxCell(row);
+
+            if (this.ShowStore)
             {
-                this.AddDateTextBoxCell(row);
-
-                if (this.ShowStore)
-                {
-                    AddStoreSelectCell(row);
-                }
-
-                AddPartyCodeInputTextCell(row);
-                AddPartySelectCell(row);
-
-                if (this.ShowPriceTypes)
-                {
-                    AddPriceTypeSelectCell(row);
-                }
-
-                this.AddReferenceNumberInputTextCell(row);
-                this.AddCashTransactionDivCell(row);
-                this.AddPaymentTermSelectCell(row);
-
-                table.Controls.Add(row);
+                AddStoreSelectCell(row);
             }
+
+            this.AddPartyCodeInputTextCell(row);
+            AddPartySelectCell(row);
+
+            if (this.ShowPriceTypes)
+            {
+                AddPriceTypeSelectCell(row);
+            }
+
+            this.AddReferenceNumberInputTextCell(row);
+            this.AddCashTransactionDivCell(row);
+            this.AddPaymentTermSelectCell(row);
         }
     }
 }

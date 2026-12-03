@@ -16,32 +16,72 @@ GNU General Public License for more details.
 You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
-
+﻿
+using Microsoft.AspNetCore.Components;
 using MixERP.Net.Entities;
 
 namespace MixERP.Net.WebControls.StockTransactionViewFactory
 {
     public partial class StockTransactionView
     {
+        [Parameter]
         public string AddNewUrl { get; set; }
+
+        [Parameter]
         public string Catalog { get; set; }
+
+        [Parameter]
         public TranBook Book { get; set; }
+
+        [Parameter]
         public string ChecklistUrl { get; set; }
+
+        [Parameter]
         public string PreviewUrl { get; set; }
+
+        [Parameter]
         public bool ShowMergeToDeliveryButton { get; set; }
+
+        [Parameter]
         public string MergeToDeliveryButtonUrl { get; set; }
+
+        [Parameter]
         public bool ShowMergeToGRNButton { get; set; }
+
+        [Parameter]
         public string MergeToGRNButtonUrl { get; set; }
+
+        [Parameter]
         public bool ShowMergeToOrderButton { get; set; }
+
+        [Parameter]
         public string MergeToOrderButtonUrl { get; set; }
+
+        [Parameter]
         public SubTranBook SubBook { get; set; }
+
+        [Parameter]
         public string Text { get; set; }
+
+        [Parameter]
         public string DbTableName { get; set; }
+
+        [Parameter]
         public string PrimaryKey { get; set; }
+
+        [Parameter]
         public bool IsNonGlTransaction { get; set; }
+
+        [Parameter]
         public bool ShowReturnButton { get; set; }
+
+        [Parameter]
         public string ReturnButtonUrl { get; set; }
+
+        [Parameter]
         public int UserId { get; set; }
+
+        [Parameter]
         public int OfficeId { get; set; }
     }
 }

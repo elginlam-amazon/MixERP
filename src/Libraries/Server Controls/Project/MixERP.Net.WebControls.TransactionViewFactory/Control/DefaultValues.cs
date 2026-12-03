@@ -8,18 +8,19 @@ namespace MixERP.Net.WebControls.TransactionViewFactory
         {
             if (this.TranId > 0)
             {
-                this.tranIdInputText.Value = this.TranId.ToString(CultureInfo.InvariantCulture);
+                this.tranIdInputText = this.TranId.ToString(CultureInfo.InvariantCulture);
             }
 
-            this.tranCodeInputText.Value = this.TranCode;
-            this.bookInputText.Value = this.Book;
-            this.referenceNumberInputText.Value = this.ReferenceNumber;
-            this.statementReferenceInputText.Value = this.StatementReference;
-            this.postedByInputText.Value = this.PostedBy;
-            this.officeInputText.Value = this.OfficeName;
-            this.statusInputText.Value = this.Status;
-            this.verifiedByInputText.Value = this.VerifiedBy;
-            this.reasonInputText.Value = this.Reason;
+            // HtmlInputText.Value never returned null: an unset value read back as an empty string.
+            this.tranCodeInputText = this.TranCode ?? string.Empty;
+            this.bookInputText = this.Book ?? string.Empty;
+            this.referenceNumberInputText = this.ReferenceNumber ?? string.Empty;
+            this.statementReferenceInputText = this.StatementReference ?? string.Empty;
+            this.postedByInputText = this.PostedBy ?? string.Empty;
+            this.officeInputText = this.OfficeName ?? string.Empty;
+            this.statusInputText = this.Status ?? string.Empty;
+            this.verifiedByInputText = this.VerifiedBy ?? string.Empty;
+            this.reasonInputText = this.Reason ?? string.Empty;
         }
     }
 }

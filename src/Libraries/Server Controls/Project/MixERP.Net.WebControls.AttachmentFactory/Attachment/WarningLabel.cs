@@ -1,22 +1,27 @@
-﻿using System.Web.UI;
-using System.Web.UI.HtmlControls;
+using Microsoft.AspNetCore.Html;
+using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace MixERP.Net.WebControls.AttachmentFactory
 {
     public sealed partial class Attachment
     {
-        private void CreateWarningLabel(Control container)
+        private void CreateWarningLabel(HtmlContentBuilder container)
         {
-            using (HtmlGenericControl p = new HtmlGenericControl("p"))
+            TagBuilder p = new TagBuilder("p");
+
+            TagBuilder warningLabel = new TagBuilder("span");
+            warningLabel.Attributes["id"] = "WarningLabel";
+            warningLabel.Attributes["class"] = "big error";
+
+            // HtmlGenericControl.InnerText is HTML-encoded.
+            if (!string.IsNullOrEmpty(this.warningText))
             {
-                this.warningLabel = new HtmlGenericControl("span");
-                this.warningLabel.ID = "WarningLabel";
-                this.warningLabel.Attributes.Add("class", "big error");
-
-                p.Controls.Add(this.warningLabel);
-
-                container.Controls.Add(p);
+                warningLabel.InnerHtml.Append(this.warningText);
             }
+
+            p.InnerHtml.AppendHtml(warningLabel);
+
+            container.AppendHtml(p);
         }
     }
 }

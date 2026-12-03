@@ -18,7 +18,8 @@ along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
 using System.Linq;
-using System.Web;
+using System.Net;
+using Microsoft.AspNetCore.Http;
 using MixERP.Net.Entities.Office;
 using MixERP.Net.Framework;
 using Npgsql;
@@ -71,10 +72,20 @@ namespace MixERP.Net.FrontEnd.Data.Office
         {
             if (context != null)
             {
-                string remoteAddress = HttpContext.Current.Request.ServerVariables["REMOTE_ADDR"];
-                string remoteUser = HttpContext.Current.Request.ServerVariables["REMOTE_USER"];
+                IPAddress remoteIp = context.Connection.RemoteIpAddress;
 
-                DbSignInResult result = SignIn(catalog, officeId, userName, password, context.Request.UserAgent,
+                if (remoteIp != null && remoteIp.IsIPv4MappedToIPv6)
+                {
+                    remoteIp = remoteIp.MapToIPv4();
+                }
+
+                string remoteAddress = remoteIp?.ToString() ?? string.Empty;
+                string remoteUser = context.User?.Identity?.IsAuthenticated == true
+                    ? context.User.Identity.Name ?? string.Empty
+                    : string.Empty;
+
+                DbSignInResult result = SignIn(catalog, officeId, userName, password,
+                    context.Request.Headers.UserAgent.ToString(),
                     remoteAddress,
                     remoteUser, culture, challenge);
 

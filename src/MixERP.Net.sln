@@ -3,9 +3,9 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio 2013
 VisualStudioVersion = 12.0.31101.0
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MixERP.Net.Common", "Libraries\Logic\MixERP.net.Common\MixERP.Net.Common.csproj", "{D5A09C22-8F48-4FB2-A14D-C62C8C8FCEC0}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MixERP.Net.Common", "Libraries\Logic\MixERP.Net.Common\MixERP.Net.Common.csproj", "{D5A09C22-8F48-4FB2-A14D-C62C8C8FCEC0}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MixERP.Net.FrontEnd", "FrontEnd\MixERP.net.FrontEnd\MixERP.Net.FrontEnd.csproj", "{ACE1017D-71BC-4417-A906-72C4B9C55823}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MixERP.Net.FrontEnd", "FrontEnd\MixERP.Net.FrontEnd\MixERP.Net.FrontEnd.csproj", "{ACE1017D-71BC-4417-A906-72C4B9C55823}"
 	ProjectSection(ProjectDependencies) = postProject
 		{5A14E96A-3807-4109-B0C7-4B23D151FD14} = {5A14E96A-3807-4109-B0C7-4B23D151FD14}
 	EndProjectSection
@@ -32,7 +32,7 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MixERP.Net.WebControls.Comm
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MixERP.Net.WebControls.ReportEngine.Data", "Libraries\Server Controls\Data\MixERP.Net.WebControls.ReportEngine.Data\MixERP.Net.WebControls.ReportEngine.Data.csproj", "{DAAAD018-FCD1-4231-BB11-EF765F41463D}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MixERP.Net.DbFactory", "Libraries\Logic\MixERP.Net.DbFactory\MixERP.Net.DbFactory.csproj", "{8FD9661C-2473-4581-8722-18B08D4DB252}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MixERP.Net.DbFactory", "Libraries\Logic\MixERP.Net.DbFactory\MixERP.Net.DBFactory.csproj", "{8FD9661C-2473-4581-8722-18B08D4DB252}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MixERP.Net.WebControls.ScrudFactory.Data", "Libraries\Server Controls\Data\MixERP.Net.WebControls.ScrudFactory.Data\MixERP.Net.WebControls.ScrudFactory.Data.csproj", "{6CCF0B3B-AA69-42D2-ABFF-0085AA160501}"
 EndProject
@@ -89,6 +89,8 @@ EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Module Projects (UI)", "Module Projects (UI)", "{EE97E3B1-0DD0-453B-A0AA-4AF12099B0CA}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MixERP.Net.FrontEnd.Data", "FrontEnd\MixERP.Net.FrontEnd.Data\MixERP.Net.FrontEnd.Data.csproj", "{A84ED536-8E44-4D32-A22D-26D9924A9481}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MixERP.Net.FrontEnd.Shared", "FrontEnd\MixERP.Net.FrontEnd.Shared\MixERP.Net.FrontEnd.Shared.csproj", "{CA361204-B5AA-43E3-A162-20BF18D0BC93}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MixERP.Net.TransactionGovernor", "Libraries\Logic\MixERP.Net.TransactionGovernor\MixERP.Net.TransactionGovernor.csproj", "{0AACF4DB-8332-4C4B-96DF-2BF6AEA68473}"
 EndProject
@@ -938,6 +940,30 @@ Global
 		{A84ED536-8E44-4D32-A22D-26D9924A9481}.Release-net40|Any CPU.Build.0 = Release|Any CPU
 		{A84ED536-8E44-4D32-A22D-26D9924A9481}.Release-net45|Any CPU.ActiveCfg = Release|Any CPU
 		{A84ED536-8E44-4D32-A22D-26D9924A9481}.Release-net45|Any CPU.Build.0 = Release|Any CPU
+		{CA361204-B5AA-43E3-A162-20BF18D0BC93}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{CA361204-B5AA-43E3-A162-20BF18D0BC93}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{CA361204-B5AA-43E3-A162-20BF18D0BC93}.Debug-net20|Any CPU.ActiveCfg = Debug|Any CPU
+		{CA361204-B5AA-43E3-A162-20BF18D0BC93}.Debug-net20|Any CPU.Build.0 = Debug|Any CPU
+		{CA361204-B5AA-43E3-A162-20BF18D0BC93}.Debug-net35|Any CPU.ActiveCfg = Debug|Any CPU
+		{CA361204-B5AA-43E3-A162-20BF18D0BC93}.Debug-net35|Any CPU.Build.0 = Debug|Any CPU
+		{CA361204-B5AA-43E3-A162-20BF18D0BC93}.Debug-net40|Any CPU.ActiveCfg = Debug|Any CPU
+		{CA361204-B5AA-43E3-A162-20BF18D0BC93}.Debug-net40|Any CPU.Build.0 = Debug|Any CPU
+		{CA361204-B5AA-43E3-A162-20BF18D0BC93}.Debug-net45|Any CPU.ActiveCfg = Debug|Any CPU
+		{CA361204-B5AA-43E3-A162-20BF18D0BC93}.Debug-net45|Any CPU.Build.0 = Debug|Any CPU
+		{CA361204-B5AA-43E3-A162-20BF18D0BC93}.Mono-Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{CA361204-B5AA-43E3-A162-20BF18D0BC93}.Mono-Debug|Any CPU.Build.0 = Debug|Any CPU
+		{CA361204-B5AA-43E3-A162-20BF18D0BC93}.Mono-Release|Any CPU.ActiveCfg = Release|Any CPU
+		{CA361204-B5AA-43E3-A162-20BF18D0BC93}.Mono-Release|Any CPU.Build.0 = Release|Any CPU
+		{CA361204-B5AA-43E3-A162-20BF18D0BC93}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{CA361204-B5AA-43E3-A162-20BF18D0BC93}.Release|Any CPU.Build.0 = Release|Any CPU
+		{CA361204-B5AA-43E3-A162-20BF18D0BC93}.Release-net20|Any CPU.ActiveCfg = Release|Any CPU
+		{CA361204-B5AA-43E3-A162-20BF18D0BC93}.Release-net20|Any CPU.Build.0 = Release|Any CPU
+		{CA361204-B5AA-43E3-A162-20BF18D0BC93}.Release-net35|Any CPU.ActiveCfg = Release|Any CPU
+		{CA361204-B5AA-43E3-A162-20BF18D0BC93}.Release-net35|Any CPU.Build.0 = Release|Any CPU
+		{CA361204-B5AA-43E3-A162-20BF18D0BC93}.Release-net40|Any CPU.ActiveCfg = Release|Any CPU
+		{CA361204-B5AA-43E3-A162-20BF18D0BC93}.Release-net40|Any CPU.Build.0 = Release|Any CPU
+		{CA361204-B5AA-43E3-A162-20BF18D0BC93}.Release-net45|Any CPU.ActiveCfg = Release|Any CPU
+		{CA361204-B5AA-43E3-A162-20BF18D0BC93}.Release-net45|Any CPU.Build.0 = Release|Any CPU
 		{0AACF4DB-8332-4C4B-96DF-2BF6AEA68473}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{0AACF4DB-8332-4C4B-96DF-2BF6AEA68473}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{0AACF4DB-8332-4C4B-96DF-2BF6AEA68473}.Debug-net20|Any CPU.ActiveCfg = Debug|Any CPU
@@ -1485,6 +1511,7 @@ Global
 		{8027734A-20B1-42E5-ADDE-5F51BF5BBC08} = {C615459A-CAF8-4802-A187-C746853A5D82}
 		{EE97E3B1-0DD0-453B-A0AA-4AF12099B0CA} = {817B9B9C-EFB6-42DF-A8C7-C0389B346A07}
 		{A84ED536-8E44-4D32-A22D-26D9924A9481} = {87C7000F-A7DC-42BA-A578-DD090513BB66}
+		{CA361204-B5AA-43E3-A162-20BF18D0BC93} = {87C7000F-A7DC-42BA-A578-DD090513BB66}
 		{0AACF4DB-8332-4C4B-96DF-2BF6AEA68473} = {ADD35728-15DC-4939-98B8-2823E6F22E8A}
 		{4FB50AA0-EEFB-497C-A5F8-E79249EE3895} = {ADD35728-15DC-4939-98B8-2823E6F22E8A}
 		{D29B7B60-76B2-4A00-A8FA-7654519AFCD4} = {79537F4D-F481-458C-98BA-71937D32E2E2}

@@ -1,4 +1,4 @@
-﻿/********************************************************************************
+/********************************************************************************
 Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
 
 This file is part of MixERP.
@@ -17,112 +17,94 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
+using Microsoft.AspNetCore.Html;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using MixERP.Net.i18n.Resources;
-using System.Web.UI.HtmlControls;
-using System.Web.UI.WebControls;
 
 namespace MixERP.Net.WebControls.PartyControl
 {
     public partial class PartyControl
     {
-        private void AddHiddenField(Panel p, string id)
+        private void AddHiddenField(IHtmlContentBuilder p, string id)
         {
-            using (HiddenField hidden = new HiddenField())
-            {
-                hidden.ID = id;
-                p.Controls.Add(hidden);
-            }
+            // Replaces the WebForms HiddenField: <input type="hidden" name="{id}" id="{id}" />.
+            TagBuilder hidden = new TagBuilder("input");
+            hidden.TagRenderMode = TagRenderMode.SelfClosing;
+            hidden.Attributes["type"] = "hidden";
+            hidden.Attributes["name"] = id;
+            hidden.Attributes["id"] = id;
+            p.AppendHtml(hidden);
         }
 
-        private void AddTabBody(Panel p)
+        private void AddTabBody(IHtmlContentBuilder p)
         {
-            using (HtmlGenericControl homeTab = ControlHelper.GetGenericControl(@"div", "ui active tab bottom stacked attached segment"))
-            {
-                homeTab.Attributes.Add("data-tab", "home");
-                homeTab.ID = "home";
-                p.Controls.Add(homeTab);
-            }
+            TagBuilder homeTab = ControlHelper.GetGenericControl(@"div", "ui active tab bottom stacked attached segment");
+            homeTab.Attributes["data-tab"] = "home";
+            homeTab.Attributes["id"] = "home";
+            p.AppendHtml(homeTab);
 
-            p.Controls.Add(this.GetPartySummaryTab());
-            p.Controls.Add(this.GetTransactionSummaryTab());
-            p.Controls.Add(this.GetAddressInfoTab());
+            p.AppendHtml(this.GetPartySummaryTab());
+            p.AppendHtml(this.GetTransactionSummaryTab());
+            p.AppendHtml(this.GetAddressInfoTab());
         }
 
-        private HtmlGenericControl GetAddressInfoTab()
+        private TagBuilder GetAddressInfoTab()
         {
-            using (HtmlGenericControl addressInfoDiv = ControlHelper.GetGenericControl(@"div", @"ui tab bottom stacked attached teal segment"))
-            {
-                addressInfoDiv.Attributes.Add("data-tab", "contact-info");
-                addressInfoDiv.ID = "addresses-and-contact-info";
+            TagBuilder addressInfoDiv = ControlHelper.GetGenericControl(@"div", @"ui tab bottom stacked attached teal segment");
+            addressInfoDiv.Attributes["data-tab"] = "contact-info";
+            addressInfoDiv.Attributes["id"] = "addresses-and-contact-info";
 
-                using (HtmlGenericControl h3 = ControlHelper.GetGenericControl("h3", "ui header"))
-                {
-                    h3.InnerHtml = "  <i class='globe icon'></i>" + Titles.AddressAndContactInfo;
+            TagBuilder h3 = ControlHelper.GetGenericControl("h3", "ui header");
+            h3.InnerHtml.AppendHtml("  <i class='globe icon'></i>" + Titles.AddressAndContactInfo);
+            addressInfoDiv.InnerHtml.AppendHtml(h3);
 
-                    addressInfoDiv.Controls.Add(h3);
-                }
+            TagBuilder table = new TagBuilder("table");
+            table.Attributes["class"] = "ui table segment";
+            table.InnerHtml.AppendHtml(ControlHelper.GetNewRow(Titles.DefaultAddress, @"AddressDiv", "div"));
+            table.InnerHtml.AppendHtml(ControlHelper.GetNewRow(Titles.ShippingAddresses, @"ShippingAddressesDiv", "div"));
+            addressInfoDiv.InnerHtml.AppendHtml(table);
 
-                using (HtmlTable table = new HtmlTable())
-                {
-                    table.Attributes.Add("class", "ui table segment");
-                    table.Rows.Add(ControlHelper.GetNewRow(Titles.DefaultAddress, @"AddressDiv", "div"));
-                    table.Rows.Add(ControlHelper.GetNewRow(Titles.ShippingAddresses, @"ShippingAddressesDiv", "div"));
-                    addressInfoDiv.Controls.Add(table);
-                }
-
-                return addressInfoDiv;
-            }
+            return addressInfoDiv;
         }
 
-        private HtmlGenericControl GetPartySummaryTab()
+        private TagBuilder GetPartySummaryTab()
         {
-            using (HtmlGenericControl partSummaryDiv = ControlHelper.GetGenericControl(@"div", @"ui tab bottom stacked attached green segment"))
-            {
-                partSummaryDiv.Attributes.Add("data-tab", "party-summary");
+            TagBuilder partSummaryDiv = ControlHelper.GetGenericControl(@"div", @"ui tab bottom stacked attached green segment");
+            partSummaryDiv.Attributes["data-tab"] = "party-summary";
+            partSummaryDiv.Attributes["id"] = "party-summary";
 
-                partSummaryDiv.ID = "party-summary";
+            TagBuilder table = new TagBuilder("table");
+            table.Attributes["class"] = "ui table segment";
+            table.InnerHtml.AppendHtml(ControlHelper.GetNewRow(Titles.PartyType, @"PartyTypeSpan", @"span"));
+            table.InnerHtml.AppendHtml(ControlHelper.GetNewRow(Titles.EmailAddress, @"EmailAddressSpan", @"span"));
+            table.InnerHtml.AppendHtml(ControlHelper.GetNewRow(Titles.PANNumber, @"PANNumberSpan", @"span"));
+            table.InnerHtml.AppendHtml(ControlHelper.GetNewRow(Titles.SSTNumber, @"SSTNumberSpan", @"span"));
+            table.InnerHtml.AppendHtml(ControlHelper.GetNewRow(Titles.CSTNumber, @"CSTNumberSpan", @"span"));
+            table.InnerHtml.AppendHtml(ControlHelper.GetNewRow(Titles.CreditAllowed, @"CreditAllowedSpan", @"span"));
+            table.InnerHtml.AppendHtml(ControlHelper.GetNewRow(Titles.MaximumCreditPeriod, @"MaxCreditPeriodSpan", @"span"));
+            table.InnerHtml.AppendHtml(ControlHelper.GetNewRow(Titles.MaximumCreditAmount, @"MaxCreditAmountSpan", @"span"));
+            table.InnerHtml.AppendHtml(ControlHelper.GetNewRow(Titles.GLHead, @"GLHeadSpan", @"span"));
+            table.InnerHtml.AppendHtml(ControlHelper.GetNewRow(Titles.DefaultCurrency, @"DefaultCurrencySpan", @"span"));
+            partSummaryDiv.InnerHtml.AppendHtml(table);
 
-                using (HtmlTable table = new HtmlTable())
-                {
-                    table.Attributes.Add("class", "ui table segment");
-                    table.Rows.Add(ControlHelper.GetNewRow(Titles.PartyType, @"PartyTypeSpan", @"span"));
-                    table.Rows.Add(ControlHelper.GetNewRow(Titles.EmailAddress, @"EmailAddressSpan", @"span"));
-                    table.Rows.Add(ControlHelper.GetNewRow(Titles.PANNumber, @"PANNumberSpan", @"span"));
-                    table.Rows.Add(ControlHelper.GetNewRow(Titles.SSTNumber, @"SSTNumberSpan", @"span"));
-                    table.Rows.Add(ControlHelper.GetNewRow(Titles.CSTNumber, @"CSTNumberSpan", @"span"));
-                    table.Rows.Add(ControlHelper.GetNewRow(Titles.CreditAllowed, @"CreditAllowedSpan", @"span"));
-                    table.Rows.Add(ControlHelper.GetNewRow(Titles.MaximumCreditPeriod, @"MaxCreditPeriodSpan", @"span"));
-                    table.Rows.Add(ControlHelper.GetNewRow(Titles.MaximumCreditAmount, @"MaxCreditAmountSpan", @"span"));
-                    table.Rows.Add(ControlHelper.GetNewRow(Titles.GLHead, @"GLHeadSpan", @"span"));
-                    table.Rows.Add(ControlHelper.GetNewRow(Titles.DefaultCurrency, @"DefaultCurrencySpan", @"span"));
-                    partSummaryDiv.Controls.Add(table);
-                }
-
-                return partSummaryDiv;
-            }
+            return partSummaryDiv;
         }
 
-        private HtmlGenericControl GetTransactionSummaryTab()
+        private TagBuilder GetTransactionSummaryTab()
         {
-            using (HtmlGenericControl transactionSummaryDiv = ControlHelper.GetGenericControl(@"div", @"ui tab bottom stacked attached red segment"))
-            {
-                transactionSummaryDiv.Attributes.Add("data-tab", "transaction-summary");
+            TagBuilder transactionSummaryDiv = ControlHelper.GetGenericControl(@"div", @"ui tab bottom stacked attached red segment");
+            transactionSummaryDiv.Attributes["data-tab"] = "transaction-summary";
+            transactionSummaryDiv.Attributes["id"] = "transaction-summary";
 
-                transactionSummaryDiv.ID = "transaction-summary";
+            TagBuilder table = new TagBuilder("table");
+            table.Attributes["class"] = "ui table segment";
+            table.InnerHtml.AppendHtml(ControlHelper.GetNewRow(Titles.TotalDueAmount, @"TotalDueAmountSpan", @"span"));
+            table.InnerHtml.AppendHtml(ControlHelper.GetNewRow(Titles.TotalDueAmountCurrentOffice, @"OfficeDueAmountSpan", @"span"));
+            table.InnerHtml.AppendHtml(ControlHelper.GetNewRow(Titles.LastPaymentDate, @"LastPaymentDateSpan", @"span"));
+            table.InnerHtml.AppendHtml(ControlHelper.GetNewRow(Titles.TransactionValue, @"TransactionValueSpan", @"span"));
+            transactionSummaryDiv.InnerHtml.AppendHtml(table);
 
-                using (HtmlTable table = new HtmlTable())
-                {
-                    table.Attributes.Add("class", "ui table segment");
-                    table.Rows.Add(ControlHelper.GetNewRow(Titles.TotalDueAmount, @"TotalDueAmountSpan", @"span"));
-                    table.Rows.Add(ControlHelper.GetNewRow(Titles.TotalDueAmountCurrentOffice, @"OfficeDueAmountSpan", @"span"));
-                    table.Rows.Add(ControlHelper.GetNewRow(Titles.LastPaymentDate, @"LastPaymentDateSpan", @"span"));
-                    table.Rows.Add(ControlHelper.GetNewRow(Titles.TransactionValue, @"TransactionValueSpan", @"span"));
-
-                    transactionSummaryDiv.Controls.Add(table);
-                }
-
-                return transactionSummaryDiv;
-            }
+            return transactionSummaryDiv;
         }
     }
 }

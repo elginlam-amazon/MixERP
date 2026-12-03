@@ -1,6 +1,7 @@
 ﻿using System.Collections.Generic;
-using System.Web;
+using Microsoft.AspNetCore.Http;
 using MixERP.Net.Framework;
+using MixERP.Net.Framework.Http;
 using MixERP.Net.i18n.Resources;
 using MixERP.Net.Updater.Installation.Models;
 using MixERP.Net.Updater.Installation.Tasks;
@@ -76,8 +77,11 @@ namespace MixERP.Net.Updater.Installation
 
         private string GetFakeDownloadUrl()
         {
-            return HttpContext.Current.Request.Url.Scheme + "://" + HttpContext.Current.Request.Url.Authority +
-                   HttpContext.Current.Request.ApplicationPath + "update.zip";
+            HttpContext context = HttpContextProvider.Current;
+            HttpRequest request = context.Request;
+            string applicationPath = request.PathBase.HasValue ? request.PathBase.Value : "/";
+
+            return request.Scheme + "://" + request.Host.Value + applicationPath + "update.zip";
         }
 
         protected virtual void OnProgress(ProgressInfo progressInfo)

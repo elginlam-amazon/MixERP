@@ -1,4 +1,4 @@
-﻿/********************************************************************************
+/********************************************************************************
 Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
 
 This file is part of MixERP.
@@ -17,97 +17,104 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
+using System;
 using System.ComponentModel;
 using System.Globalization;
-using System.Web.UI.HtmlControls;
+using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace MixERP.Net.WebControls.PartyControl
 {
+    /// <summary>
+    ///     Markup builders used by <see cref="PartyControl" />. Each method returns a <see cref="TagBuilder" />
+    ///     (replaces the WebForms HtmlControls) that renders the same element, id, attributes and content.
+    /// </summary>
+    [CLSCompliant(false)]
     public static class ControlHelper
     {
-        public static HtmlAnchor GetAnchor(string cssClass, [Localizable(true)]string text, string tabName, string icon)
+        public static TagBuilder GetAnchor(string cssClass, [Localizable(true)] string text, string tabName, string icon)
         {
-            using (HtmlAnchor a = new HtmlAnchor())
+            TagBuilder a = new TagBuilder("a");
+
+            if (!string.IsNullOrWhiteSpace(icon))
             {
-                if (!string.IsNullOrWhiteSpace(icon))
-                {
-                    a.InnerHtml = "<i class='" + icon + "'></i>";
-                }
-
-                if (!string.IsNullOrWhiteSpace(text))
-                {
-                    a.InnerHtml += text;
-                }
-
-                if (!string.IsNullOrWhiteSpace(tabName))
-                {
-                    a.Attributes.Add("data-tab", tabName);
-                }
-
-                a.Attributes.Add("class", cssClass);
-                return a;
+                // HtmlAnchor.InnerHtml is not encoded.
+                a.InnerHtml.AppendHtml("<i class='" + icon + "'></i>");
             }
+
+            if (!string.IsNullOrWhiteSpace(text))
+            {
+                a.InnerHtml.AppendHtml(text);
+            }
+
+            if (!string.IsNullOrWhiteSpace(tabName))
+            {
+                a.Attributes["data-tab"] = tabName;
+            }
+
+            a.Attributes["class"] = cssClass;
+            return a;
         }
 
-        public static HtmlButton GetButton(string id, string cssClass, [Localizable(true)] string text)
+        public static TagBuilder GetButton(string id, string cssClass, [Localizable(true)] string text)
         {
-            using (HtmlButton button = new HtmlButton())
+            TagBuilder button = new TagBuilder("button");
+            button.Attributes["type"] = "button";
+
+            if (!string.IsNullOrWhiteSpace(id))
             {
-                button.Attributes.Add("type", "button");
-
-                if (!string.IsNullOrWhiteSpace(id))
-                {
-                    button.ID = id;
-                }
-
-                if (!string.IsNullOrWhiteSpace(cssClass))
-                {
-                    button.Attributes.Add("class", cssClass);
-                }
-
-                button.InnerText = text;
-
-                return button;
+                button.Attributes["id"] = id;
             }
+
+            if (!string.IsNullOrWhiteSpace(cssClass))
+            {
+                button.Attributes["class"] = cssClass;
+            }
+
+            // HtmlButton.InnerText is HTML-encoded.
+            button.InnerHtml.Append(text ?? string.Empty);
+
+            return button;
         }
 
-        public static HtmlGenericControl GetGenericControl(string tagName, string cssClass)
+        public static TagBuilder GetGenericControl(string tagName, string cssClass)
         {
-            using (HtmlGenericControl genericControl = new HtmlGenericControl())
+            // HtmlGenericControl defaults to a <span> element.
+            TagBuilder genericControl = new TagBuilder(string.IsNullOrWhiteSpace(tagName) ? "span" : tagName);
+
+            if (!string.IsNullOrWhiteSpace(cssClass))
             {
-                if (!string.IsNullOrWhiteSpace(tagName))
-                {
-                    genericControl.TagName = tagName;
-                }
-
-                if (!string.IsNullOrWhiteSpace(cssClass))
-                {
-                    genericControl.Attributes.Add("class", cssClass);
-                }
-
-                return genericControl;
+                genericControl.Attributes["class"] = cssClass;
             }
+
+            return genericControl;
         }
 
-        public static HtmlInputText GetInputText(string id, string cssClass)
+        public static TagBuilder GetInputText(string id, string cssClass)
         {
-            using (HtmlInputText input = new HtmlInputText())
+            TagBuilder input = new TagBuilder("input");
+            input.TagRenderMode = TagRenderMode.SelfClosing;
+
+            if (!string.IsNullOrWhiteSpace(id))
             {
-                if (!string.IsNullOrWhiteSpace(id))
-                {
-                    input.ID = id;
-                }
-
-                if (!string.IsNullOrWhiteSpace(cssClass))
-                {
-                    input.Attributes.Add("class", cssClass);
-                }
-
-                return input;
+                input.Attributes["name"] = id;
             }
+
+            input.Attributes["type"] = "text";
+
+            if (!string.IsNullOrWhiteSpace(id))
+            {
+                input.Attributes["id"] = id;
+            }
+
+            if (!string.IsNullOrWhiteSpace(cssClass))
+            {
+                input.Attributes["class"] = cssClass;
+            }
+
+            return input;
         }
 
-        public static string GetLabelText(string targetControlId, [Localizable(true)]string text)
+        public static string GetLabelText(string targetControlId, [Localizable(true)] string text)
         {
             if (string.IsNullOrWhiteSpace(targetControlId))
             {
@@ -122,49 +129,45 @@ namespace MixERP.Net.WebControls.PartyControl
             return string.Format(CultureInfo.InvariantCulture, @"<label for='{0}'>{1}</label>", targetControlId, text);
         }
 
-        public static HtmlTableRow GetNewRow([Localizable(true)]string text, string id, string tagName)
+        public static TagBuilder GetNewRow([Localizable(true)] string text, string id, string tagName)
         {
-            using (HtmlTableRow row = new HtmlTableRow())
+            TagBuilder row = new TagBuilder("tr");
+
+            TagBuilder labelCell = new TagBuilder("td");
+            labelCell.Attributes["style"] = "width:300px;";
+            labelCell.InnerHtml.AppendHtml(@"<strong>" + text + @"</strong>");
+            row.InnerHtml.AppendHtml(labelCell);
+
+            TagBuilder valueCell = new TagBuilder("td");
+            TagBuilder element = new TagBuilder(string.IsNullOrWhiteSpace(tagName) ? "span" : tagName);
+
+            if (!string.IsNullOrWhiteSpace(id))
             {
-                using (HtmlTableCell cell = new HtmlTableCell())
-                {
-                    cell.Style.Add("width", "300px");
-                    cell.InnerHtml = @"<strong>" + text + @"</strong>";
-                    row.Cells.Add(cell);
-                }
-
-                using (HtmlTableCell cell = new HtmlTableCell())
-                {
-                    using (HtmlGenericControl element = new HtmlGenericControl())
-                    {
-                        element.ID = id;
-                        element.TagName = tagName;
-                        cell.Controls.Add(element);
-                    }
-
-                    row.Cells.Add(cell);
-                }
-
-                return row;
+                element.Attributes["id"] = id;
             }
+
+            valueCell.InnerHtml.AppendHtml(element);
+            row.InnerHtml.AppendHtml(valueCell);
+
+            return row;
         }
 
-        public static HtmlSelect GetSelect(string id, string cssClass)
+        public static TagBuilder GetSelect(string id, string cssClass)
         {
-            using (HtmlSelect select = new HtmlSelect())
+            TagBuilder select = new TagBuilder("select");
+
+            if (!string.IsNullOrWhiteSpace(id))
             {
-                if (!string.IsNullOrWhiteSpace(id))
-                {
-                    select.ID = id;
-                }
-
-                if (!string.IsNullOrWhiteSpace(cssClass))
-                {
-                    select.Attributes.Add("class", cssClass);
-                }
-
-                return select;
+                select.Attributes["name"] = id;
+                select.Attributes["id"] = id;
             }
+
+            if (!string.IsNullOrWhiteSpace(cssClass))
+            {
+                select.Attributes["class"] = cssClass;
+            }
+
+            return select;
         }
     }
 }

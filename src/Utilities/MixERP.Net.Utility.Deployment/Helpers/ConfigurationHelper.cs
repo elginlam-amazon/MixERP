@@ -1,5 +1,9 @@
-﻿using System.Configuration;
+﻿using System;
 using System.IO;
+using System.Linq;
+using System.Text;
+using System.Xml.Linq;
+using Microsoft.Extensions.Configuration;
 
 namespace MixERP.Net.Utility.Installer.Helpers
 {
@@ -54,26 +58,48 @@ namespace MixERP.Net.Utility.Installer.Helpers
             return ReadConfiguration("UpdaterManifest");
         }
 
+        private static readonly Lazy<IConfiguration> Configuration = new Lazy<IConfiguration>(() =>
+            new ConfigurationBuilder()
+                .SetBasePath(AppContext.BaseDirectory)
+                .AddJsonFile("appsettings.json", optional: true, reloadOnChange: false)
+                .AddEnvironmentVariables()
+                .Build());
+
         public static string ReadConfiguration(string key)
         {
-            string config = ConfigurationManager.AppSettings[key];
+            string config = Configuration.Value["AppSettings:" + key];
 
             return config;
         }
 
+        private static XElement FindAppSetting(XDocument document, string key)
+        {
+            XElement appSettings = document.Root?.Element("appSettings");
+
+            if (appSettings == null)
+            {
+                return null;
+            }
+
+            return appSettings.Elements("add")
+                .LastOrDefault(x => string.Equals((string)x.Attribute("key"), key, StringComparison.Ordinal));
+        }
+
         public static string GetConfigurationValues(string configFileName, string sectionName)
         {
-            ExeConfigurationFileMap configFileMap = new ExeConfigurationFileMap {ExeConfigFilename = configFileName};
-            Configuration config = ConfigurationManager.OpenMappedExeConfiguration(configFileMap,
-                ConfigurationUserLevel.None);
-            AppSettingsSection section = config.GetSection("appSettings") as AppSettingsSection;
+            string path = Path.GetFullPath(configFileName);
 
-            if (section != null)
+            if (!File.Exists(path))
             {
-                if (section.Settings[sectionName] != null)
-                {
-                    return section.Settings[sectionName].Value;
-                }
+                return string.Empty;
+            }
+
+            XDocument document = XDocument.Load(path);
+            XElement setting = FindAppSetting(document, sectionName);
+
+            if (setting != null)
+            {
+                return (string)setting.Attribute("value") ?? string.Empty;
             }
 
             return string.Empty;
@@ -81,18 +107,22 @@ namespace MixERP.Net.Utility.Installer.Helpers
 
         public static string SetConfigurationValues(string configFileName, string key, string value)
         {
-            ExeConfigurationFileMap configFileMap = new ExeConfigurationFileMap {ExeConfigFilename = configFileName};
-            var config = ConfigurationManager.OpenMappedExeConfiguration(configFileMap, ConfigurationUserLevel.None);
-            AppSettingsSection section = config.GetSection("appSettings") as AppSettingsSection;
+            string path = Path.GetFullPath(configFileName);
 
-            if (section != null)
+            if (!File.Exists(path))
             {
-                if (section.Settings[key] != null)
-                {
-                    section.Settings[key].Value = value;
-                }
+                File.WriteAllText(path, "<?xml version=\"1.0\" encoding=\"utf-8\"?>" + Environment.NewLine + "<configuration />", new UTF8Encoding(true));
+                return string.Empty;
             }
-            config.Save(ConfigurationSaveMode.Modified);
+
+            XDocument document = XDocument.Load(path, LoadOptions.PreserveWhitespace);
+            XElement setting = FindAppSetting(document, key);
+
+            if (setting != null)
+            {
+                setting.SetAttributeValue("value", value);
+                document.Save(path, SaveOptions.DisableFormatting);
+            }
 
             return string.Empty;
         }

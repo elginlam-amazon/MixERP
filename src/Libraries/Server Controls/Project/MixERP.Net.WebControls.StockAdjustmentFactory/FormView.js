@@ -326,11 +326,14 @@ function ajaxDataBindCallBack(targetControl) {
     };
 };
 
+//The script can run more than once per document (one run per rendered FormView), so re-bind instead of stacking handlers.
+shortcut.remove("F4");
 shortcut.add("F4", function () {
     url = itemPopupUrl;
     showWindow(url);
 });
 
+shortcut.remove("CTRL+ENTER");
 shortcut.add("CTRL+ENTER", function () {
     addButton.trigger('click');
 });

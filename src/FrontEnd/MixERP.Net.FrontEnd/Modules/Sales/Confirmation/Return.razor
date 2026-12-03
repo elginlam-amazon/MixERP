@@ -1,0 +1,43 @@
+@*
+Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+
+This file is part of MixERP.
+
+MixERP is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+MixERP is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with MixERP.  If not, see <http://www.gnu.org/licenses />.
+*@
+@page "/Modules/Sales/Confirmation/Return.mix"
+@namespace MixERP.Net.Core.Modules.Sales.Confirmation
+@attribute [Authorize]
+@inherits TransactionCheckListControl
+@rendermode InteractiveServer
+
+@* Placeholder1 + new Checklist{...}: the e-mail and withdraw handlers of the checklist need a circuit.
+   Original values kept: the checklist OverridePath/View/AddNew paths keep their "~/" prefix. *@
+<Checklist Text="@this.text"
+           ViewReportButtonText="@this.viewReportButtonText"
+           EmailReportButtonText="@this.emailReportButtonText"
+           PartyEmailAddress="@this.partyEmailAddress"
+           AttachmentBookName="transaction"
+           OverridePath="~/Modules/Sales/Return.mix"
+           DisplayWithdrawButton="true"
+           DisplayViewReportButton="true"
+           DisplayEmailReportButton="true"
+           DisplayPrintGlEntryButton="true"
+           DisplayAttachmentButton="true"
+           ReportPath="~/Modules/Sales/Reports/SalesReturnReport.mix"
+           GlAdvicePath="~/Modules/Finance/Reports/GLAdviceReport.mix"
+           ViewPath="~/Modules/Sales/Return.mix"
+           AddNewPath="~/Modules/Sales/Entry/Return.mix"
+           UserId="@this.userId"
+           RestrictedTransactionMode="@this.restrictedTransactionMode" />

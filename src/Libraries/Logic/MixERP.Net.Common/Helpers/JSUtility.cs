@@ -21,19 +21,50 @@ using System;
 using System.Globalization;
 using System.IO;
 using System.Reflection;
-using System.Web.UI;
+using Microsoft.AspNetCore.Http;
+using MixERP.Net.Framework.Http;
 
 namespace MixERP.Net.Common.Helpers
 {
     public static class JSUtility
     {
-        public static void AddJSReference(Page page, string resourceName, string key, Type type)
+        public static void AddJSReference(ClientPageRegistry page, string resourceName, string key, Type type)
         {
+            if (page == null)
+            {
+                page = PageUtility.GetCurrentRegistry();
+            }
+
             if (page != null)
             {
-                string script = "<script type='text/javascript' src='" + page.Request.Url.GetLeftPart(UriPartial.Authority) + page.ClientScript.GetWebResourceUrl(type, resourceName) + "'></script>";
+                string script = "<script type='text/javascript' src='" + GetEmbeddedScriptUrl(resourceName, type) + "'></script>";
                 PageUtility.RegisterJavascript(key, script, page, false);
             }
+        }
+
+        /// <summary>
+        ///     URL of an embedded script served by <see cref="CommonEndpoints.MapCommonEmbeddedScripts" />
+        ///     (replaces the WebResource.axd URL produced by ClientScript.GetWebResourceUrl).
+        /// </summary>
+        public static string GetEmbeddedScriptUrl(string resourceName, Type type)
+        {
+            if (type == null)
+            {
+                throw new ArgumentNullException(nameof(type));
+            }
+
+            string assemblyName = type.Assembly.GetName().Name;
+            string path = CommonEndpoints.EmbeddedScriptsPrefix + "/" + Uri.EscapeDataString(assemblyName) + "/" + Uri.EscapeDataString(resourceName ?? string.Empty);
+
+            HttpContext context = HttpContextProvider.Current;
+
+            if (context == null)
+            {
+                return path;
+            }
+
+            string pathBase = context.Request.PathBase.HasValue ? context.Request.PathBase.Value.TrimEnd('/') : string.Empty;
+            return context.Request.Scheme + "://" + context.Request.Host.ToUriComponent() + pathBase + path;
         }
 
         public static string GetEmbeddedScript(string embeddedScriptName, Assembly assembly)

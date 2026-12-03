@@ -1,0 +1,189 @@
+@*
+    Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+    This file is part of MixERP, licensed under the GNU General Public License v3 or later.
+
+    Renders the ScrudForm field table: the <table role="scrud"> HtmlTable that ScrudFactoryHelper.AddRow /
+    AddDropDownList used to fill with TextBox / DropDownList / RadioButtonList / FileUpload controls and their
+    validators. Element ids are static (ClientIDMode.Static): Scrud.js, the jQuery UI datepicker, the color
+    picker and the item selector popup select the fields by them.
+
+    Validators render like WebForms Display=Dynamic validators: <span id class style="display:none;">message</span>
+    while valid, the same span without display:none when invalid. With EnableClientScript the validators of a
+    field are re-evaluated whenever the field changes; ScrudForm runs all of them before Save/Use
+    (ScrudFormRow.ValidateRows, the Page.Validate() replacement).
+
+    Note: Razor components are always public, so this component (and its model types) is public; it is an
+    implementation detail of ScrudForm and not meant to be used by consumers.
+*@
+@namespace MixERP.Net.WebControls.ScrudFactory.Controls
+@using System
+@using System.Collections.Generic
+@using System.Globalization
+@using System.Threading.Tasks
+@using Microsoft.AspNetCore.Components
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.AspNetCore.Components.Web
+@attribute [CLSCompliant(false)]
+
+<table role="scrud">
+    @if (this.Rows != null)
+    {
+        @foreach (ScrudFormRow row in this.Rows)
+        {
+            if (row == null)
+            {
+                continue;
+            }
+
+            <tr>
+                <td class="label-cell">@((MarkupString)(row.LabelHtml ?? string.Empty))</td>
+                <td class="control-cell">
+                    @if (row.IsDropDownRow)
+                    {
+                        <table style="width:100%;border-collapse:collapse;" role="item-selector-table">
+                            <tr>
+                                <td>@this.RenderItems(row)</td>
+                                <td style="@row.ItemSelectorCellStyle">
+                                    @if (row.ItemSelectorAnchor != null)
+                                    {
+                                        ScrudItemSelectorAnchor anchor = row.ItemSelectorAnchor;
+                                        <a class="@anchor.CssClass" role="@anchor.Role" tabindex="@anchor.TabIndex" data-title="@anchor.DataTitle" href="@anchor.Href" style="@anchor.Style"></a>
+                                    }
+                                </td>
+                            </tr>
+                        </table>
+                    }
+                    else
+                    {
+                        @this.RenderItems(row)
+                    }
+                </td>
+            </tr>
+        }
+    }
+</table>
+
+@code {
+    private readonly Dictionary<string, InputFile> fileInputs = new Dictionary<string, InputFile>(StringComparer.Ordinal);
+
+    /// <summary>The form rows built by ScrudFactoryHelper.AddField.</summary>
+    [Parameter]
+    public IList<ScrudFormRow> Rows { get; set; }
+
+    /// <summary>Raised after a file was selected in a FileUpload field (the field's File is already set).</summary>
+    [Parameter]
+    public EventCallback<(ScrudFieldControl, InputFileChangeEventArgs)> FileSelected { get; set; }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        //Expose the rendered file input elements through ScrudFieldControl.Element (focus on error).
+        foreach (ScrudFieldControl field in ScrudFormRow.GetFields(this.Rows))
+        {
+            InputFile input;
+
+            if (field.Kind == ScrudFieldKind.FileUpload && field.Id != null && this.fileInputs.TryGetValue(field.Id, out input) && input != null && input.Element.HasValue)
+            {
+                field.Element = input.Element.Value;
+            }
+        }
+    }
+
+    private RenderFragment RenderItems(ScrudFormRow row)
+    {
+        return @<text>
+            @foreach (IScrudRowItem item in row.Items)
+            {
+                ScrudFieldControl field = item as ScrudFieldControl;
+                ScrudValidator validator = item as ScrudValidator;
+
+                if (field != null)
+                {
+                    @this.RenderField(field)
+                }
+                else if (validator != null)
+                {
+                    <span id="@validator.Id" class="@validator.CssClass" style="@validator.Style">@((MarkupString)(validator.ErrorMessage ?? string.Empty))</span>
+                }
+            }
+        </text>;
+    }
+
+    private RenderFragment RenderField(ScrudFieldControl field)
+    {
+        switch (field.Kind)
+        {
+            case ScrudFieldKind.DropDownList:
+                return @<select name="@field.Id" id="@field.Id" class="@field.CssClass" disabled="@field.Disabled" value="@field.Value"
+                                @onchange="e => this.OnListChanged(field, e)" @ref="field.Element">
+                    @* The selected option (ListControl.SelectedValue, or the first item as DropDownList does) is applied
+                       by Blazor from the select's value attribute, which also emits selected on that option. *@
+                    @foreach (ScrudListItem option in field.Items)
+                    {
+                        <option value="@option.Value">@option.Text</option>
+                    }
+                </select>;
+
+            case ScrudFieldKind.RadioButtonList:
+                return @<table id="@field.Id" class="@(field.Disabled ? "aspNetDisabled" : null)" @ref="field.Element">
+                    <tr>
+                        @for (int i = 0; i < field.Items.Count; i++)
+                        {
+                            ScrudListItem radio = field.Items[i];
+                            string radioId = field.Id + "_" + i.ToString(CultureInfo.InvariantCulture);
+
+                            <td>
+                                @if (field.Disabled)
+                                {
+                                    <span class="aspNetDisabled"><input id="@radioId" type="radio" name="@field.Id" value="@radio.Value" checked="@radio.Selected" disabled="disabled" /><label for="@radioId">@radio.Text</label></span>
+                                }
+                                else
+                                {
+                                    <input id="@radioId" type="radio" name="@field.Id" value="@radio.Value" checked="@radio.Selected"
+                                           @onchange="e => this.OnRadioChanged(field, radio)" /><label for="@radioId">@radio.Text</label>
+                                }
+                            </td>
+                        }
+                    </tr>
+                </table>;
+
+            case ScrudFieldKind.FileUpload:
+                return @<InputFile id="@field.Id" name="@field.Id" OnChange="e => this.OnFileChangedAsync(field, e)" @ref="this.fileInputs[field.Id]" />;
+
+            default:
+                return @<input name="@field.Id" type="@field.InputType" id="@field.Id"
+                               maxlength="@(field.MaxLength > 0 ? field.MaxLength.ToString(CultureInfo.InvariantCulture) : null)"
+                               class="@field.CssClass" readonly="@field.ReadOnly"
+                               value="@(string.IsNullOrEmpty(field.Value) ? null : field.Value)"
+                               @onchange="e => this.OnTextChanged(field, e)" @ref="field.Element" />;
+        }
+    }
+
+    private void OnTextChanged(ScrudFieldControl field, ChangeEventArgs e)
+    {
+        field.ApplyPostedValue(Convert.ToString(e.Value, CultureInfo.InvariantCulture) ?? string.Empty);
+        field.Validate();
+    }
+
+    private void OnListChanged(ScrudFieldControl field, ChangeEventArgs e)
+    {
+        field.ApplyPostedValue(Convert.ToString(e.Value, CultureInfo.InvariantCulture) ?? string.Empty);
+        field.Validate();
+    }
+
+    private void OnRadioChanged(ScrudFieldControl field, ScrudListItem radio)
+    {
+        field.ApplyPostedValue(radio.Value);
+        field.Validate();
+    }
+
+    private async Task OnFileChangedAsync(ScrudFieldControl field, InputFileChangeEventArgs e)
+    {
+        field.File = e.FileCount > 0 ? e.File : null;
+        field.Validate();
+
+        if (this.FileSelected.HasDelegate)
+        {
+            await this.FileSelected.InvokeAsync((field, e));
+        }
+    }
+}

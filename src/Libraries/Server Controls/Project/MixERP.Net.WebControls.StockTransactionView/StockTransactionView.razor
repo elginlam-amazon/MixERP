@@ -1,0 +1,87 @@
+@*
+    Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+    This file is part of MixERP, licensed under the GNU General Public License v3 or later.
+
+    Blazor replacement of the WebForms StockTransactionView (CompositeControl). The markup follows the original
+    CreateChildControls order: title, buttons, error label, filter segment, grid, flag pop-under, hidden field.
+    Element ids are static (the host used clientIDMode="Static") and must not change: StockTransactionView.js,
+    the FlagControl script and host scripts select them. The host renders this component interactively
+    (InteractiveServer) because the buttons, the Show button and the flag panel raise server-side handlers.
+*@
+@namespace MixERP.Net.WebControls.StockTransactionViewFactory
+@using Microsoft.AspNetCore.Components
+@using Microsoft.AspNetCore.Components.Web
+@using MixERP.Net.i18n.Resources
+@using MixERP.Net.WebControls.Common
+@using MixERP.Net.WebControls.Flag
+@implements IDisposable
+
+<h2>@this.Text</h2>
+<div class="basic ui buttons">
+    @if (this.ShowAddButton)
+    {
+        <input type="button" id="AddNewButton" name="AddNewButton" value="@Titles.AddNew" class="ui button" onclick="@this.GetAddButtonOnClick()" />
+    }
+    @if (this.ShowMergeToOrderButton)
+    {
+        <input type="button" id="MergeToOrderButton" name="MergeToOrderButton" value="@Titles.MergeBatchToSalesOrder" class="ui button" @onclick="this.MergeToOrderButton_Click" />
+    }
+    @if (this.ShowMergeToDeliveryButton)
+    {
+        <input type="button" id="MergeToDeliveryButton" name="MergeToDeliveryButton" value="@Titles.MergeBatchToSalesDelivery" class="ui button" @onclick="this.MergeToDeliveryButton_Click" />
+    }
+    @if (this.ShowMergeToGRNButton)
+    {
+        <input type="button" id="MergeToGRNButton" name="MergeToGRNButton" value="@Titles.MergeBatchToGRN" class="ui button" @onclick="this.MergeToGRNButton_Click" />
+    }
+    @if (this.ShowReturnButton)
+    {
+        <input type="button" id="ReturnButton" name="ReturnButton" value="@Titles.Return" class="ui button" @onclick="this.ReturnButton_Click" />
+    }
+    <input type="button" id="@FlagButtonId" name="@FlagButtonId" value="@Titles.Flag" class="ui button" />
+    <input type="button" id="PrintButton" name="PrintButton" value="@Titles.Print" class="ui button" />
+</div>
+<div class="big error">@this.errorLabelText</div>
+<div id="FilterDiv" class="ui segment">
+    <div class="ui form" margin-left="8px;">
+        <div class="nine fields">
+            <div class="field">
+                <DateTextBox @ref="this.dateFromDateTextBox" ID="DateFromDateTextBox" CssClass="date" Mode="MixERP.Net.Entities.FrequencyType.FiscalYearStartDate" Required="true" Catalog="@this.Catalog" OfficeId="@this.OfficeId" @bind-Text="this.dateFromText" />
+            </div>
+            <div class="field">
+                <DateTextBox @ref="this.dateToDateTextBox" ID="DateToDateTextBox" CssClass="date" Mode="MixERP.Net.Entities.FrequencyType.MonthEndDate" Required="true" Catalog="@this.Catalog" OfficeId="@this.OfficeId" @bind-Text="this.dateToText" />
+            </div>
+            <div class="field">
+                <input type="text" id="OfficeTextBox" name="OfficeTextBox" placeholder="@Titles.Office" @bind="this.officeInputText" @bind:event="oninput" />
+            </div>
+            <div class="field">
+                <input type="text" id="PartyTextBox" name="PartyTextBox" placeholder="@Titles.Party" @bind="this.partyInputText" @bind:event="oninput" />
+            </div>
+            @if (this.PriceTypeFieldVisible)
+            {
+                <div class="field">
+                    <input type="text" id="PriceTypeTextBox" name="PriceTypeTextBox" placeholder="@Titles.PriceType" @bind="this.priceTypeInputText" @bind:event="oninput" />
+                </div>
+            }
+            <div class="field">
+                <input type="text" id="UserTextBox" name="UserTextBox" placeholder="@Titles.User" @bind="this.userInputText" @bind:event="oninput" />
+            </div>
+            <div class="field">
+                <input type="text" id="ReferenceNumberTextBox" name="ReferenceNumberTextBox" placeholder="@Titles.ReferenceNumber" @bind="this.referenceNumberInputText" @bind:event="oninput" />
+            </div>
+            <div class="field">
+                <input type="text" id="StatementReferenceTextBox" name="StatementReferenceTextBox" placeholder="@Titles.StatementReference" @bind="this.statementReferenceInputText" @bind:event="oninput" />
+            </div>
+            <button type="button" id="ShowButton" class="blue ui button" @onclick="this.ShowButton_Click">@Titles.Show</button>
+        </div>
+    </div>
+</div>
+@* TemplateField.HeaderStyle.Width = 90 of the Actions column (the first column). *@
+<style>#ProductViewGridView th:first-child{width:90px;}</style>
+<div style="width:100%;overflow:auto;" @key="this.gridLoadCounter">
+    <MixERPGridView @ref="this.productViewGridView" ID="ProductViewGridView" GridLines="MixERPGridLines.None" CssClass="ui nowrap table" AutoGenerateColumns="false"
+                    Columns="@this.gridColumns" DataSource="@this.gridDataSource"
+                    RowCreated="this.ProductViewGridView_RowCreated" RowDataBound="this.ProductViewGridView_RowDataBound" />
+</div>
+<FlagControl ID="FlagPopUnder" AssociatedControlId="@FlagButtonId" OnClientClick="return getSelectedItems();" CssClass="ui form segment initially hidden" Catalog="@this.Catalog" Updated="this.Flag_Updated" />
+<input type="hidden" id="SelectedValuesHidden" name="SelectedValuesHidden" value="@this.selectedValuesHiddenValue" />

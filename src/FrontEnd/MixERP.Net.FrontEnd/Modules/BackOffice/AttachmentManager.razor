@@ -1,0 +1,135 @@
+@*
+Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+
+This file is part of MixERP.
+
+MixERP is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+MixERP is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with MixERP.  If not, see <http://www.gnu.org/licenses />.
+*@
+@page "/Modules/BackOffice/AttachmentManager.mix"
+@namespace MixERP.Net.Core.Modules.BackOffice
+@attribute [Authorize]
+@inherits MixERPUserControl
+@using Microsoft.AspNetCore.WebUtilities
+@using Microsoft.Extensions.Primitives
+
+@*
+    Static SSR (no @rendermode): the page has no server events. The uploader (<Attachment>) is driven by
+    AttachmentFactory.js and the page by AttachmentManager.ascx.js, which capture $("#images") / $("#SaveButton") and
+    bind their handlers when the script runs. An interactive render would replace the prerendered DOM those handlers
+    were bound to, so the page stays a plain render as the WebForms page was. The Attachment scripts are emitted by
+    the layout's ClientScriptsOutlet (ClientPageRegistry.RenderScripts) in static rendering.
+    The URL is built by TransactionChecklist (Buttons.cs): ?OverridePath=...&Book=...&Id=...
+*@
+
+<SectionContent SectionName="StyleSheetContentPlaceholder">
+    <style>
+        @@media screen and (min-width: 768px) {
+            .modal-wide .modal-dialog {
+                width: 700px;
+            }
+        }
+    </style>
+</SectionContent>
+
+<div class="ui massive teal header">
+    @this.titleText
+</div>
+
+@if (this.showAttachment)
+{
+    @* Placeholder1 + new Attachment(AppUsers.GetCurrentUserDB()) { ShowSaveButton = true } *@
+    <Attachment Catalog="@this.catalog" ShowSaveButton="true" />
+}
+
+<div class="ui massive teal header">
+    @this.subTitleText
+</div>
+
+<div id="images">
+</div>
+
+<!-- Modal -->
+<div class="ui large modal" id="opener">
+    <i class="close icon"></i>
+    <div class="ui teal header">
+    </div>
+    <div class="content">
+
+        <div class="ui segment">
+            <img src="/" alt="" />
+            <p class="vpad8"></p>
+        </div>
+
+        <div class="actions">
+            <div class="ui teal button">
+                @this.okText
+            </div>
+        </div>
+    </div>
+</div>
+
+<SectionContent SectionName="BottomScriptContentPlaceholder">
+    <script src="/Modules/BackOffice/Scripts/AttachmentManager.ascx.js"></script>
+</SectionContent>
+
+@code {
+    private string titleText;
+    private string subTitleText;
+    private string okText;
+    private bool showAttachment;
+    private string catalog;
+
+    public override void OnControlLoad(object sender, EventArgs e)
+    {
+        if (!this.IsRestrictedMode)
+        {
+            this.titleText = Titles.UploadAttachments;
+
+            this.catalog = AppUsers.GetCurrentUserDB();
+            this.showAttachment = true;
+        }
+
+        this.subTitleText = Titles.ViewAttachments;
+        this.okText = Titles.OK;
+        this.SetOverridePath();
+    }
+
+    private void SetOverridePath()
+    {
+        string overridePath = this.GetQueryStringValue("OverridePath");
+
+        if (!string.IsNullOrWhiteSpace(overridePath))
+        {
+            this.OverridePath = overridePath;
+        }
+    }
+
+    private string GetQueryStringValue(string key)
+    {
+        // Page.Request.QueryString[key]: case-insensitive key lookup, multiple values joined with ",".
+        string query = this.RequestContext != null
+            ? this.RequestContext.Request.QueryString.Value
+            : new Uri(this.Navigation.Uri).Query;
+
+        Dictionary<string, StringValues> values = QueryHelpers.ParseQuery(query);
+
+        StringValues value;
+        if (values.TryGetValue(key, out value) && value.Count > 0)
+        {
+            return string.Join(",", value.ToArray());
+        }
+
+        return null;
+    }
+}

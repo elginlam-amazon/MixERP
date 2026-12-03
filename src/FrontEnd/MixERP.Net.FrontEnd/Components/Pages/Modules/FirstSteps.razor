@@ -1,0 +1,49 @@
+@*
+Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+
+This file is part of MixERP.
+
+MixERP is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+MixERP is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
+@*
+    Modules/FirstSteps.aspx (+ .cs + designer), BackendMaster → static SSR page (the checklist is an Angular view:
+    data-ng-app="MixERPApp" is on the layout's #form1; Checklists.aspx.js calls /Services/Checklists.asmx/GetFirstSteps).
+    Asset paths now point at the lowercase wwwroot folders (scripts/underscore, views/modules, scripts/Pages).
+    [Authorize] comes from Components/Pages/Modules/_Imports.razor.
+*@
+@page "/Modules/FirstSteps.aspx"
+@namespace MixERP.Net.FrontEnd.Modules
+@inherits MixERPWebpage
+
+@if (!this.IsRedirecting)
+{
+    <SectionContent SectionName="ScriptContentPlaceholder">
+        <script src="/scripts/underscore/underscore-min.js"></script>
+    </SectionContent>
+    <SectionContent SectionName="StyleSheetContentPlaceholder">
+    </SectionContent>
+
+    <div data-ng-include="'/views/modules/Checklists.aspx.html'"></div>
+
+    <SectionContent SectionName="BottomScriptContentPlaceholder">
+        <script src="/scripts/Pages/Modules/Checklists.aspx.js"></script>
+    </SectionContent>
+}
+
+@code {
+    public FirstSteps()
+    {
+        //Page_Init
+        this.IsLandingPage = true;
+    }
+}

@@ -19,17 +19,15 @@ along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 
 using MixERP.Net.i18n.Resources;
 using MixERP.Net.WebControls.ScrudFactory.Helpers;
-using System.Web.UI;
-using System.Web.UI.HtmlControls;
-using System.Web.UI.WebControls;
+using System.Collections.Generic;
 
 namespace MixERP.Net.WebControls.ScrudFactory.Controls.TextBoxes
 {
     internal static class ScrudTextBox
     {
-        internal static void AddTextBox(HtmlTable htmlTable, string resourceClassName, string columnName, string dataType, string defaultValue, bool isNullable, int maxLength, string errorCssClass, bool disabled)
+        internal static void AddTextBox(IList<ScrudFormRow> rows, string resourceClassName, string columnName, string dataType, string defaultValue, bool isNullable, int maxLength, string errorCssClass, bool disabled)
         {
-            if (htmlTable == null)
+            if (rows == null)
             {
                 return;
             }
@@ -46,62 +44,61 @@ namespace MixERP.Net.WebControls.ScrudFactory.Controls.TextBoxes
                 defaultValue = "fake-password";
             }
 
-            using (TextBox textBox = GetTextBox(columnName + "_textbox", maxLength))
+            ScrudFieldControl textBox = GetTextBox(columnName + "_textbox", maxLength);
+            textBox.ColumnName = columnName;
+            textBox.DataType = dataType;
+
+            string label = ScrudLocalizationHelper.GetResourceString(resourceClassName, columnName);
+
+
+            if (dataType.ToUpperInvariant().Equals("COLOR"))
             {
-                string label = ScrudLocalizationHelper.GetResourceString(resourceClassName, columnName);
-
-
-                if (dataType.ToUpperInvariant().Equals("COLOR"))
-                {
-                    textBox.CssClass = "color";
-                }
-
-                if (isPasswordField)
-                {
-                    textBox.Attributes.Add("type", "password");
-                }
-
-                if (disabled && !isPasswordField)
-                {
-                    textBox.ReadOnly = true;
-                }
-
-                textBox.Text = defaultValue;
-
-
-                if (!isNullable)
-                {
-                    using (RequiredFieldValidator required = ScrudFactoryHelper.GetRequiredFieldValidator(textBox, errorCssClass))
-                    {
-                        ScrudFactoryHelper.AddRow(htmlTable, label + Titles.RequiredFieldIndicator, textBox, required);
-                        return;
-                    }
-                }
-
-                ScrudFactoryHelper.AddRow(htmlTable, label, textBox);
+                textBox.CssClass = "color";
             }
+
+            if (isPasswordField)
+            {
+                textBox.InputType = "password";
+            }
+
+            if (disabled && !isPasswordField)
+            {
+                textBox.ReadOnly = true;
+            }
+
+            textBox.Value = defaultValue;
+
+
+            if (!isNullable)
+            {
+                ScrudValidator required = ScrudFactoryHelper.GetRequiredFieldValidator(textBox, errorCssClass);
+                ScrudFactoryHelper.AddRow(rows, label + Titles.RequiredFieldIndicator, textBox, required);
+                return;
+            }
+
+            ScrudFactoryHelper.AddRow(rows, label, textBox);
         }
 
-        internal static TextBox GetTextBox(string id, int maxLength)
+        internal static ScrudFieldControl GetTextBox(string id, int maxLength)
         {
             if (string.IsNullOrWhiteSpace(id))
             {
                 return null;
             }
 
-            using (TextBox textBox = new TextBox())
+            //The id is static (ClientIDMode.Static).
+            ScrudFieldControl textBox = new ScrudFieldControl(ScrudFieldKind.TextBox)
             {
-                textBox.ID = id;
-                textBox.ClientIDMode = ClientIDMode.Static;
+                Id = id
+            };
 
-                if (maxLength > 0)
-                {
-                    textBox.MaxLength = maxLength;
-                }
-
-
-                return textBox;
+            if (maxLength > 0)
+            {
+                textBox.MaxLength = maxLength;
             }
+
+
+            return textBox;
         }
     }
 }

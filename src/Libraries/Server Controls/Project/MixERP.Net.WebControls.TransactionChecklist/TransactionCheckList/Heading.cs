@@ -17,74 +17,83 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
+using Microsoft.AspNetCore.Components;
 using MixERP.Net.i18n.Resources;
-using System.Web.UI.HtmlControls;
-using System.Web.UI.WebControls;
 
 namespace MixERP.Net.WebControls.TransactionChecklist
 {
     public partial class TransactionChecklistForm
     {
-        private Literal subTitleLiteral;
-        private Literal titleLiteral;
-        private Label verificationLabel;
+        /// <summary>
+        ///     Text of the former subTitleLiteral (rendered raw, as a Literal did).
+        /// </summary>
+        private string subTitleText;
 
-        private void AddBreak(HtmlGenericControl p)
+        /// <summary>
+        ///     Text of the former titleLiteral (rendered raw, as a Literal did).
+        /// </summary>
+        private string titleText;
+
+        /// <summary>
+        ///     Text and CSS class of the former verificationLabel (rendered raw inside a span, as a Label did).
+        /// </summary>
+        private string verificationText;
+
+        private string verificationCssClass;
+
+        /// <summary>
+        ///     The former AddBreak: a line break after the verification label.
+        /// </summary>
+        private static readonly RenderFragment AddBreak = builder =>
         {
-            using (HtmlGenericControl line = new HtmlGenericControl())
-            {
-                line.TagName = "br";
-                p.Controls.Add(line);
-            }
+            builder.OpenElement(0, "br");
+            builder.CloseElement();
+        };
+
+        /// <summary>
+        ///     The former AddRuler: a Semantic UI divider.
+        /// </summary>
+        private static readonly RenderFragment AddRuler = builder =>
+        {
+            builder.OpenElement(0, "hr");
+            builder.AddAttribute(1, "class", "ui divider");
+            builder.CloseElement();
+        };
+
+        /// <summary>
+        ///     Ports AddHeader. Markup order (rendered by the .razor): title, ruler, subtitle, ruler, verification
+        ///     label, break.
+        /// </summary>
+        private void AddHeader()
+        {
+            this.AddTitle();
+            this.AddVerificationLabel();
         }
 
-        private void AddHeader(HtmlGenericControl p)
+        /// <summary>
+        ///     Initial subtitle. Assigned once; the e-mail confirmation replaces it and persists afterwards.
+        /// </summary>
+        private void AddSubtitle()
         {
-            this.AddTitle(p);
-            this.AddRuler(p);
-            this.AddSubtitle(p);
-            this.AddRuler(p);
-            this.AddVerificationLabel(p);
-            this.AddBreak(p);
+            this.subTitleText = Labels.TransactionPostedSuccessfully;
         }
 
-        private void AddRuler(HtmlGenericControl p)
+        private void AddTitle()
         {
-            using (HtmlGenericControl ruler = new HtmlGenericControl("hr"))
-            {
-                ruler.Attributes.Add("class", "ui divider");
-                p.Controls.Add(ruler);
-            }
+            this.titleText = this.Text;
         }
 
-        private void AddSubtitle(HtmlGenericControl p)
+        private void AddVerificationLabel()
         {
-            using (HtmlGenericControl subTitleHeading = new HtmlGenericControl())
-            {
-                subTitleHeading.TagName = "h2";
-                this.subTitleLiteral = new Literal();
-                this.subTitleLiteral.Text = Labels.TransactionPostedSuccessfully;
-                subTitleHeading.Controls.Add(this.subTitleLiteral);
-                p.Controls.Add(subTitleHeading);
-            }
+            // A new, empty Label was created on every request before the status was applied.
+            this.verificationText = null;
+            this.verificationCssClass = null;
+            this.ShowVerificationStatus(this.GetTranId());
         }
 
-        private void AddTitle(HtmlGenericControl p)
+        private static MarkupString Raw(string html)
         {
-            using (HtmlGenericControl titleHeading = new HtmlGenericControl())
-            {
-                titleHeading.TagName = "h1";
-                this.titleLiteral = new Literal();
-                this.titleLiteral.Text = this.Text;
-                titleHeading.Controls.Add(this.titleLiteral);
-                p.Controls.Add(titleHeading);
-            }
-        }
-        private void AddVerificationLabel(HtmlGenericControl p)
-        {
-            this.verificationLabel = new Label();
-            this.ShowVerificationStatus(this.GetTranId(), this.verificationLabel);
-            p.Controls.Add(this.verificationLabel);
+            return new MarkupString(html ?? string.Empty);
         }
     }
 }

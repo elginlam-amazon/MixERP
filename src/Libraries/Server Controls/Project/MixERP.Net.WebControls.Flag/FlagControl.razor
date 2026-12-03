@@ -1,0 +1,31 @@
+@*
+    Blazor replacement of the WebForms FlagControl (CompositeControl). Renders the former Panel container
+    and its child controls in the same order. Element ids are static and must not change: the popunder
+    script registered by AddScript selects #{ID} and #{AssociatedControlId}, and the host's global
+    popUnder(div, button) positions #{ID}.
+*@
+@namespace MixERP.Net.WebControls.Flag
+@using Microsoft.AspNetCore.Components
+@using Microsoft.AspNetCore.Components.Web
+@using MixERP.Net.i18n.Resources
+@implements IDisposable
+<div>
+    <div id="@this.ID" style="width:300px;z-index:2;" class="@this.CssClass">
+        <h3 class="panel-title">@Titles.FlagThisTransaction</h3>
+        <div>@Labels.FlagLabel</div>
+        <p>@Labels.SelectAFlag</p>
+        <select id="@(this.ID + "DropDownList")" name="@(this.ID + "DropDownList")" @bind="this.selectedFlagTypeValue">
+            @if (this.flagTypes != null)
+            {
+                foreach (Entities.Core.FlagType flagType in this.flagTypes)
+                {
+                    <option value="@flagType.FlagTypeId">@flagType.FlagTypeName</option>
+                }
+            }
+        </select>
+        <p class="ui buttons">
+            <input type="button" value="@Titles.Update" class="green small ui button" @onclick="this.ButtonOnClick" />
+            <input type="button" onclick="@this.GetCloseScript()" class="red small ui button" value="@Titles.Close" />
+        </p>
+    </div>
+</div>

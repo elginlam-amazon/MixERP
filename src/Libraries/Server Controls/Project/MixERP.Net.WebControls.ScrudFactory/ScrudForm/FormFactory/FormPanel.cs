@@ -18,124 +18,97 @@ along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
 using MixERP.Net.i18n.Resources;
+using MixERP.Net.WebControls.ScrudFactory.Controls;
+using System.Collections.Generic;
 using System.Data;
 using System.Threading;
-using System.Web;
-using System.Web.UI;
-using System.Web.UI.HtmlControls;
-using System.Web.UI.WebControls;
 
 namespace MixERP.Net.WebControls.ScrudFactory
 {
     public partial class ScrudForm
     {
-        private Button cancelButton;
-        private Panel form;
-        private Panel formContainer;
-        private Panel formPanel;
-        private Literal requiredFieldDetailsLiteral;
-        private Button saveButton;
-        private Button useButton;
+        private const string CancelButtonOnClientClick = "$('#FormPanel').hide(500); $('#GridPanel').show(500);";
+        private const string SaveButtonId = "SaveButton";
+        private const string SaveButtonOnClientClick = "return(scrudClientValidation());";
+        private const string UseButtonId = "UseButton";
+        private const string UseButtonOnClientClick = "scrudDispalyLoading();";
 
-        private void AddFormContainer(Panel p)
+        //Render state of the former cancelButton / saveButton / useButton Buttons and the reset input.
+        private bool cancelButtonCreated;
+        private string cancelButtonCssClass;
+        private string cancelButtonText;
+        private string resetButtonCssClass;
+        private string resetButtonValue;
+        private bool saveButtonCreated;
+        private string saveButtonCssClass;
+        private string saveButtonText;
+        private bool useButtonCreated;
+        private string useButtonCssClass;
+        private string useButtonText;
+
+        //Render state of the former form / formPanel Panels.
+        private bool formCreated;
+        private string formCssClass;
+        private bool formPanelCreated;
+        private string formPanelCssClass;
+        private string formPanelStyle;
+
+        /// <summary>
+        ///     The rows of the former formContainer Panel's <c>&lt;table role="scrud"&gt;</c>, rendered by
+        ///     <see cref="ScrudFieldTable" />.
+        /// </summary>
+        private List<ScrudFormRow> formContainer;
+
+        /// <summary>The former requiredFieldDetailsLiteral (raw HTML).</summary>
+        private string requiredFieldDetailsLiteral;
+
+        private void AddFormContainer()
         {
-            this.formContainer = new Panel();
-            p.Controls.Add(this.formContainer);
+            this.formContainer = new List<ScrudFormRow>();
         }
 
-        private void AddFormFooter(Panel p)
+        private void AddFormFooter()
         {
-            using (HtmlTable htmlTable = new HtmlTable())
+            //<table><tr><td class="label-cell"></td><td class="control-cell">…</td></tr></table>, rendered by ScrudForm.razor.
+            this.useButtonCreated = false;
+
+            if (this.IsModal())
             {
-                using (HtmlTableRow row = new HtmlTableRow())
-                {
-                    using (HtmlTableCell labelCell = new HtmlTableCell())
-                    {
-                        labelCell.Attributes.Add("class", "label-cell");
-
-                        row.Cells.Add(labelCell);
-                    }
-
-                    using (HtmlTableCell controlCell = new HtmlTableCell())
-                    {
-                        controlCell.Attributes.Add("class", "control-cell");
-
-                        if (this.IsModal())
-                        {
-                            this.useButton = new Button();
-                            this.useButton.ID = "UseButton";
-                            this.useButton.Text = Titles.Use;
-                            this.useButton.OnClientClick = "scrudDispalyLoading();";
-
-                            this.useButton.Click += this.UseButton_Click;
-
-                            this.useButton.CssClass = this.GetButtonCssClass();
-
-                            controlCell.Controls.Add(this.useButton);
-                        }
-
-                        this.saveButton = new Button();
-                        this.saveButton.ID = "SaveButton";
-                        this.saveButton.Text = Titles.Save;
-                        this.saveButton.OnClientClick = "return(scrudClientValidation());";
-
-                        this.saveButton.Click += this.SaveButton_Click;
-
-                        this.saveButton.CssClass = this.GetSaveButtonCssClass();
-
-                        controlCell.Controls.Add(this.saveButton);
-
-                        this.cancelButton = new Button();
-                        this.cancelButton.ID = "CancelButton";
-                        this.cancelButton.Text = Titles.Cancel;
-                        this.cancelButton.CausesValidation = false;
-                        this.cancelButton.OnClientClick = "$('#FormPanel').hide(500); $('#GridPanel').show(500);";
-                        this.cancelButton.Click += this.CancelButton_Click;
-                        this.cancelButton.CssClass = this.GetButtonCssClass();
-
-                        controlCell.Controls.Add(this.cancelButton);
-
-                        using (HtmlInputReset resetButton = new HtmlInputReset())
-                        {
-                            resetButton.Value = Titles.Reset;
-                            resetButton.Attributes.Add("class", this.GetButtonCssClass());
-
-                            controlCell.Controls.Add(resetButton);
-                        }
-
-                        row.Cells.Add(controlCell);
-
-                        htmlTable.Rows.Add(row);
-                        p.Controls.Add(htmlTable);
-                    }
-                }
+                this.useButtonCreated = true;
+                this.useButtonText = Titles.Use;
+                this.useButtonCssClass = this.GetButtonCssClass();
             }
+
+            this.saveButtonCreated = true;
+            this.saveButtonText = Titles.Save;
+            this.saveButtonCssClass = this.GetSaveButtonCssClass();
+
+            //CausesValidation = false.
+            this.cancelButtonCreated = true;
+            this.cancelButtonText = Titles.Cancel;
+            this.cancelButtonCssClass = this.GetButtonCssClass();
+
+            this.resetButtonValue = Titles.Reset;
+            this.resetButtonCssClass = this.GetButtonCssClass();
         }
 
-        private void AddFormHeader(Panel p)
+        private void AddFormHeader()
         {
-            this.requiredFieldDetailsLiteral = new Literal();
-            this.requiredFieldDetailsLiteral.Text = @"<div class='form-description'>" + Titles.RequiredFieldDetails + @"</div>"; //Todo:parameterize css class
-
-            p.Controls.Add(this.requiredFieldDetailsLiteral);
+            this.requiredFieldDetailsLiteral = @"<div class='form-description'>" + Titles.RequiredFieldDetails + @"</div>"; //Todo:parameterize css class
         }
 
         private void CreateFormPanel()
         {
-            this.formPanel = new Panel();
-            this.formPanel.ID = "FormPanel";
-            this.formPanel.Style.Add("display", "none");
-            this.formPanel.CssClass = this.GetFormPanelCssClass();
+            this.formPanelCreated = true;
+            this.formPanelStyle = "display:none;";
+            this.formPanelCssClass = this.GetFormPanelCssClass();
 
-            this.form = new Panel();
-            this.form.CssClass = this.GetFormCssClass();
-            this.form.Attributes.Add("role", "form");
+            this.formCreated = true;
+            this.formCssClass = this.GetFormCssClass();
 
-            this.AddFormHeader(this.form);
-            this.AddFormContainer(this.form);
-            this.AddFormFooter(this.form);
-
-            this.formPanel.Controls.Add(this.form);
+            this.AddFormHeader();
+            this.AddFormContainer();
+            this.AddFormFooter();
         }
 
         private void InitializeScrudControl()
@@ -147,19 +120,19 @@ namespace MixERP.Net.WebControls.ScrudFactory
             }
         }
 
+        /// <summary>
+        ///     True when the page was opened as a modal (<c>modal=1</c>). Formerly read the query string of
+        ///     the current HTTP handler (Page); it is now read from the current location.
+        /// </summary>
         private bool IsModal()
         {
-            Page page = HttpContext.Current.CurrentHandler as Page;
+            string modal = this.GetQueryStringValue("modal");
 
-            if (page != null)
+            if (modal != null)
             {
-                string modal = page.Request.QueryString["modal"];
-                if (modal != null)
+                if (modal.Equals("1"))
                 {
-                    if (modal.Equals("1"))
-                    {
-                        return true;
-                    }
+                    return true;
                 }
             }
 

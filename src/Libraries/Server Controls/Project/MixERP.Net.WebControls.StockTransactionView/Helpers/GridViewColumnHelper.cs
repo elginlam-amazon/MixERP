@@ -16,113 +16,152 @@ GNU General Public License for more details.
 You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
-
+﻿
 using MixERP.Net.Common.Helpers;
+using MixERP.Net.Common.Models;
 using MixERP.Net.Entities;
 using MixERP.Net.i18n.Resources;
+using MixERP.Net.WebControls.Common;
+using Microsoft.AspNetCore.Components;
 using System;
-using System.Web.UI;
-using System.Web.UI.HtmlControls;
-using System.Web.UI.WebControls;
+using System.Collections.Generic;
+using System.Globalization;
 
 namespace MixERP.Net.WebControls.StockTransactionViewFactory.Helpers
 {
     public static class GridViewColumnHelper
     {
-        public static void AddColumns(GridView grid, SubTranBook book)
+        public static void AddColumns(IList<MixERPGridColumn> grid, SubTranBook book)
         {
-            grid.Columns.Clear();
+            if (grid == null)
+            {
+                throw new ArgumentNullException(nameof(grid));
+            }
+
+            grid.Clear();
 
             AddTemplateFields(grid);
 
-            GridViewHelper.AddDataBoundControl(grid, "Id", Titles.Id);
-            GridViewHelper.AddDataBoundControl(grid, "ValueDate", Titles.ValueDate, "{0:d}");
-            GridViewHelper.AddDataBoundControl(grid, "Office", Titles.Office);
-            GridViewHelper.AddDataBoundControl(grid, "ReferenceNumber", Titles.ReferenceNumber);
-            GridViewHelper.AddDataBoundControl(grid, "Party", Titles.Party);
+            List<GridColumn> boundFields = new List<GridColumn>();
+
+            GridViewHelper.AddDataBoundControl(boundFields, "Id", Titles.Id);
+            GridViewHelper.AddDataBoundControl(boundFields, "ValueDate", Titles.ValueDate, "{0:d}");
+            GridViewHelper.AddDataBoundControl(boundFields, "Office", Titles.Office);
+            GridViewHelper.AddDataBoundControl(boundFields, "ReferenceNumber", Titles.ReferenceNumber);
+            GridViewHelper.AddDataBoundControl(boundFields, "Party", Titles.Party);
 
             if (book != SubTranBook.Receipt)
             {
-                GridViewHelper.AddDataBoundControl(grid, "PriceType", Titles.PriceType);
+                GridViewHelper.AddDataBoundControl(boundFields, "PriceType", Titles.PriceType);
             }
 
-            GridViewHelper.AddDataBoundControl(grid, "Amount", Titles.Amount);
-            GridViewHelper.AddDataBoundControl(grid, "TransactionTs", Titles.TransactionTimestamp, "{0:d}");
-            GridViewHelper.AddDataBoundControl(grid, "User", Titles.User);
-            GridViewHelper.AddDataBoundControl(grid, "StatementReference", Titles.StatementReference);
+            GridViewHelper.AddDataBoundControl(boundFields, "Amount", Titles.Amount);
+            GridViewHelper.AddDataBoundControl(boundFields, "TransactionTs", Titles.TransactionTimestamp, "{0:d}");
+            GridViewHelper.AddDataBoundControl(boundFields, "User", Titles.User);
+            GridViewHelper.AddDataBoundControl(boundFields, "StatementReference", Titles.StatementReference);
 
             if (book != SubTranBook.Receipt)
             {
-                GridViewHelper.AddDataBoundControl(grid, "book", Titles.Book);
+                GridViewHelper.AddDataBoundControl(boundFields, "book", Titles.Book);
             }
 
-            GridViewHelper.AddDataBoundControl(grid, "FlagBackgroundColor", Titles.FlagBackgroundColor);
-            GridViewHelper.AddDataBoundControl(grid, "FlagForegroundColor", Titles.FlagForegroundColor);
+            GridViewHelper.AddDataBoundControl(boundFields, "FlagBackgroundColor", Titles.FlagBackgroundColor);
+            GridViewHelper.AddDataBoundControl(boundFields, "FlagForegroundColor", Titles.FlagForegroundColor);
+
+            // BoundField defaults: HTML-encoded values.
+            foreach (GridColumn field in boundFields)
+            {
+                grid.Add(new MixERPGridColumn
+                {
+                    DataField = field.DataField,
+                    HeaderText = field.HeaderText,
+                    DataFormatString = field.DataFormatString,
+                    HeaderCssClass = field.HeaderCssClass,
+                    ItemCssClass = field.ItemCssClass,
+                    HtmlEncode = true
+                });
+            }
         }
 
-        private static void AddTemplateFields(GridView grid)
+        /// <summary>
+        ///     The Actions (header width 90px, applied by the component's stylesheet rule) and Select template columns.
+        ///     Their cells are filled per row with <see cref="StockTransactionViewActionTemplate" /> and
+        ///     <see cref="StockTransactionViewSelectTemplate" /> (TemplateField.ItemTemplate) in the RowCreated callback.
+        /// </summary>
+        private static void AddTemplateFields(IList<MixERPGridColumn> grid)
         {
-            TemplateField actionTemplateField = new TemplateField();
-            actionTemplateField.HeaderStyle.Width = 90;
+            MixERPGridColumn actionTemplateField = new MixERPGridColumn();
             actionTemplateField.HeaderText = Titles.Actions;
-            actionTemplateField.ItemTemplate = new StockTransactionViewActionTemplate();
 
-            grid.Columns.Add(actionTemplateField);
+            grid.Add(actionTemplateField);
 
-            TemplateField checkBoxTemplateField = new TemplateField();
+            MixERPGridColumn checkBoxTemplateField = new MixERPGridColumn();
             checkBoxTemplateField.HeaderText = Titles.Select;
-            checkBoxTemplateField.ItemTemplate = new StockTransactionViewSelectTemplate();
-            grid.Columns.Add(checkBoxTemplateField);
+            grid.Add(checkBoxTemplateField);
         }
 
-        public class StockTransactionViewActionTemplate : ITemplate, IDisposable
+        /// <summary>
+        ///     The Actions cell of a row: checklist, print and go-to-top anchors. <see cref="ChecklistAnchorHref" /> and
+        ///     <see cref="PrintAnchorOnClick" /> (set by RowDataBound) are read when the cell renders.
+        /// </summary>
+        public class StockTransactionViewActionTemplate : IDisposable
         {
-            private HtmlAnchor checkListAnchor;
-            private HtmlAnchor goToTopAnchor;
-            private HtmlAnchor printAnchor;
+            private bool disposed;
 
-            public void InstantiateIn(Control container)
+            /// <summary>HtmlAnchor.HRef of the checklist anchor; no href attribute is rendered when null.</summary>
+            public string ChecklistAnchorHref { get; set; }
+
+            /// <summary>The onclick attribute of the print anchor; not rendered when null.</summary>
+            public string PrintAnchorOnClick { get; set; }
+
+            /// <summary>
+            ///     Instantiates the template for a row. The ids follow ClientIDMode.Predictable of the original anchors.
+            /// </summary>
+            public RenderFragment InstantiateIn(int rowIndex)
             {
-                this.checkListAnchor = new HtmlAnchor();
-                this.checkListAnchor.ID = "ChecklistAnchor";
-                this.checkListAnchor.ClientIDMode = ClientIDMode.Predictable;
-                this.checkListAnchor.Title = Labels.GoToChecklistWindow;
+                string suffix = rowIndex.ToString(CultureInfo.InvariantCulture);
 
-                using (HtmlGenericControl icon = new HtmlGenericControl("i"))
+                return builder =>
                 {
-                    icon.Attributes.Add("class", "list icon");
-                    this.checkListAnchor.Controls.Add(icon);
-                }
+                    builder.OpenElement(0, "a");
+                    builder.AddAttribute(1, "id", "ProductViewGridView_ChecklistAnchor_" + suffix);
+                    builder.AddAttribute(2, "title", Labels.GoToChecklistWindow);
 
-                this.printAnchor = new HtmlAnchor();
-                this.printAnchor.ID = "PrintAnchor";
-                this.printAnchor.ClientIDMode = ClientIDMode.Predictable;
-                this.printAnchor.Title = Titles.Print;
+                    if (this.ChecklistAnchorHref != null)
+                    {
+                        builder.AddAttribute(3, "href", this.ChecklistAnchorHref);
+                    }
 
-                using (HtmlGenericControl icon = new HtmlGenericControl("i"))
-                {
-                    icon.Attributes.Add("class", "print icon");
-                    this.printAnchor.Controls.Add(icon);
-                }
+                    builder.OpenElement(4, "i");
+                    builder.AddAttribute(5, "class", "list icon");
+                    builder.CloseElement();
+                    builder.CloseElement();
 
-                this.goToTopAnchor = new HtmlAnchor();
-                this.goToTopAnchor.Title = Labels.GoToTop;
-                this.goToTopAnchor.Attributes.Add("onclick", "window.scroll(0);");
+                    builder.OpenElement(6, "a");
+                    builder.AddAttribute(7, "id", "ProductViewGridView_PrintAnchor_" + suffix);
+                    builder.AddAttribute(8, "title", Titles.Print);
 
-                using (HtmlGenericControl icon = new HtmlGenericControl("i"))
-                {
-                    icon.Attributes.Add("class", "arrow up icon");
-                    this.goToTopAnchor.Controls.Add(icon);
-                }
+                    if (this.PrintAnchorOnClick != null)
+                    {
+                        builder.AddAttribute(9, "onclick", this.PrintAnchorOnClick);
+                    }
 
-                container.Controls.Add(this.checkListAnchor);
-                container.Controls.Add(this.printAnchor);
-                container.Controls.Add(this.goToTopAnchor);
+                    builder.OpenElement(10, "i");
+                    builder.AddAttribute(11, "class", "print icon");
+                    builder.CloseElement();
+                    builder.CloseElement();
+
+                    builder.OpenElement(12, "a");
+                    builder.AddAttribute(13, "title", Labels.GoToTop);
+                    builder.AddAttribute(14, "onclick", "window.scroll(0);");
+                    builder.OpenElement(15, "i");
+                    builder.AddAttribute(16, "class", "arrow up icon");
+                    builder.CloseElement();
+                    builder.CloseElement();
+                };
             }
 
             #region IDisposable
-
-            private bool disposed;
 
             public void Dispose()
             {
@@ -139,23 +178,8 @@ namespace MixERP.Net.WebControls.StockTransactionViewFactory.Helpers
                 {
                     if (disposing)
                     {
-                        if (this.checkListAnchor != null)
-                        {
-                            this.checkListAnchor.Dispose();
-                            this.checkListAnchor = null;
-                        }
-
-                        if (this.printAnchor != null)
-                        {
-                            this.printAnchor.Dispose();
-                            this.printAnchor = null;
-                        }
-
-                        if (this.goToTopAnchor != null)
-                        {
-                            this.goToTopAnchor.Dispose();
-                            this.goToTopAnchor = null;
-                        }
+                        this.ChecklistAnchorHref = null;
+                        this.PrintAnchorOnClick = null;
                     }
 
                     this.disposed = true;
@@ -165,34 +189,39 @@ namespace MixERP.Net.WebControls.StockTransactionViewFactory.Helpers
             #endregion
         }
 
-        public class StockTransactionViewSelectTemplate : ITemplate, IDisposable
+        /// <summary>
+        ///     The Select cell of a row: a Semantic UI toggle checkbox read by the client script getSelectedItems().
+        /// </summary>
+        public class StockTransactionViewSelectTemplate : IDisposable
         {
-            private HtmlInputCheckBox checkBox;
+            private bool disposed;
+            private string checkBoxId;
 
-            public void InstantiateIn(Control container)
+            public RenderFragment InstantiateIn(int rowIndex)
             {
-                using (HtmlGenericControl div = new HtmlGenericControl("div"))
-                {
-                    div.Attributes.Add("class", "ui toggle checkbox");
-                    this.checkBox = new HtmlInputCheckBox();
-                    this.checkBox.ID = "SelectCheckBox";
-                    this.checkBox.ClientIDMode = ClientIDMode.Predictable;
+                this.checkBoxId = "ProductViewGridView_SelectCheckBox_" + rowIndex.ToString(CultureInfo.InvariantCulture);
+                string id = this.checkBoxId;
 
-                    div.Controls.Add(this.checkBox);
+                return builder =>
+                {
+                    builder.OpenElement(0, "div");
+                    builder.AddAttribute(1, "class", "ui toggle checkbox");
+
+                    builder.OpenElement(2, "input");
+                    builder.AddAttribute(3, "type", "checkbox");
+                    builder.AddAttribute(4, "id", id);
+                    builder.AddAttribute(5, "name", id);
+                    builder.CloseElement();
 
                     //Added for compatibility with Semantic UI
-                    using (HtmlGenericControl label = new HtmlGenericControl("label"))
-                    {
-                        div.Controls.Add(label);
-                    }
+                    builder.OpenElement(6, "label");
+                    builder.CloseElement();
 
-                    container.Controls.Add(div);
-                }
+                    builder.CloseElement();
+                };
             }
 
             #region IDisposable
-
-            private bool disposed;
 
             public void Dispose()
             {
@@ -209,11 +238,7 @@ namespace MixERP.Net.WebControls.StockTransactionViewFactory.Helpers
                 {
                     if (disposing)
                     {
-                        if (this.checkBox != null)
-                        {
-                            this.checkBox.Dispose();
-                            this.checkBox = null;
-                        }
+                        this.checkBoxId = null;
                     }
 
                     this.disposed = true;

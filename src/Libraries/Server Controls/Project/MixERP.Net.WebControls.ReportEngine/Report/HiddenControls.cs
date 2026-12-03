@@ -17,21 +17,33 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
-using System.Web.UI.WebControls;
-
 namespace MixERP.Net.WebControls.ReportEngine
 {
     public partial class Report
     {
-        private void AddHiddenControls(Panel p)
+        /// <summary>
+        ///     Ports AddHiddenControls: the "ReportHidden" and "ReportTitleHidden" hidden fields rendered by Report.razor.
+        ///     ReportHidden never receives a value; ReportTitleHidden receives the report title in InitializeReport.
+        /// </summary>
+        private void AddHiddenControls()
         {
-            this.reportHidden = new HiddenField();
-            this.reportHidden.ID = "ReportHidden";
-            p.Controls.Add(this.reportHidden);
+            if (this.reportHiddenValue == null)
+            {
+                this.reportHiddenValue = string.Empty;
+            }
 
-            this.reportTitleHidden = new HiddenField();
-            this.reportTitleHidden.ID = "ReportTitleHidden";
-            p.Controls.Add(this.reportTitleHidden);
+            if (this.reportTitleHiddenValue == null)
+            {
+                this.reportTitleHiddenValue = string.Empty;
+            }
+        }
+
+        /// <summary>
+        ///     A HiddenField omits the value attribute when its value is empty.
+        /// </summary>
+        private static string GetHiddenFieldValue(string value)
+        {
+            return string.IsNullOrEmpty(value) ? null : value;
         }
     }
 }

@@ -17,85 +17,51 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
+using System;
+
 namespace MixERP.Net.WebControls.TransactionChecklist
 {
-    public partial class TransactionChecklistForm
+    public partial class TransactionChecklistForm : IDisposable
     {
         private bool disposed;
 
-        public sealed override void Dispose()
+        public void Dispose()
         {
             if (!this.disposed)
             {
                 this.Dispose(true);
-                base.Dispose();
+                GC.SuppressFinalize(this);
             }
         }
 
-        private void Dispose(bool disposing)
+        protected virtual void Dispose(bool disposing)
         {
             if (!disposing)
             {
                 return;
             }
 
-            if (this.checkListContainer != null)
+            if (this.Navigation != null)
             {
-                this.checkListContainer.Dispose();
-                this.checkListContainer = null;
+                this.Navigation.LocationChanged -= this.Navigation_LocationChanged;
             }
 
-            if (this.subTitleLiteral != null)
-            {
-                this.subTitleLiteral.Dispose();
-                this.subTitleLiteral = null;
-            }
-
-            if (this.titleLiteral != null)
-            {
-                this.titleLiteral.Dispose();
-                this.titleLiteral = null;
-            }
-
-            if (this.verificationLabel != null)
-            {
-                this.verificationLabel.Dispose();
-                this.verificationLabel = null;
-            }
-
-            if (this.reasonTextBox != null)
-            {
-                this.reasonTextBox.Dispose();
-                this.reasonTextBox = null;
-            }
-
-            if (this.emailLinkButton != null)
-            {
-                this.emailLinkButton.Dispose();
-                this.emailLinkButton = null;
-            }
-
-            if (this.messageLabel != null)
-            {
-                this.messageLabel.Dispose();
-                this.messageLabel = null;
-            }
-
-            if (this.emailHidden != null)
-            {
-                this.emailHidden.Dispose();
-                this.emailHidden = null;
-            }
-
-            if (this.okButton != null)
-            {
-                this.okButton.Dispose();
-                this.okButton = null;
-            }
-
+            this.subTitleText = null;
+            this.titleText = null;
+            this.verificationText = null;
+            this.verificationCssClass = null;
+            this.reasonText = null;
+            this.messageText = null;
+            this.messageCssClass = null;
+            this.attachmentUrl = null;
+            this.customerReportUrl = null;
+            this.glAdviceUrl = null;
+            this.addNewUrl = null;
+            this.receiptUrl = null;
+            this.viewUrl = null;
+            this.reportUrl = null;
 
             this.disposed = true;
-
         }
     }
 }

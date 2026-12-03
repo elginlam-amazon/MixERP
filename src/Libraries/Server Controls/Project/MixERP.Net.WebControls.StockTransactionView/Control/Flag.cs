@@ -16,37 +16,29 @@ GNU General Public License for more details.
 You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
-
+﻿
+using System.Linq;
+using System.Threading.Tasks;
 using MixERP.Net.Common;
 using MixERP.Net.Common.Helpers;
 using MixERP.Net.Framework;
 using MixERP.Net.i18n.Resources;
 using MixERP.Net.WebControls.Flag;
 using MixERP.Net.WebControls.StockTransactionViewFactory.Helpers;
-using System.Linq;
-using System.Web.UI;
 
 namespace MixERP.Net.WebControls.StockTransactionViewFactory
 {
     public partial class StockTransactionView
     {
-        private void AddFlag(Control contianer)
+        /// <summary>
+        ///     Raised by the FlagControl (FlagPopUnder) Update button after its OnClientClick ("return getSelectedItems();")
+        ///     returned true, which wrote the selection into SelectedValuesHidden. The FlagControl markup is rendered in
+        ///     StockTransactionView.razor (formerly AddFlag).
+        /// </summary>
+        private async Task Flag_Updated(FlagUpdatedEventArgs e)
         {
-            using (FlagControl flag = new FlagControl())
-            {
-                flag.ID = "FlagPopUnder";
-                flag.AssociatedControlId = "FlagButton";
-                flag.OnClientClick = "return getSelectedItems();";
-                flag.CssClass = "ui form segment initially hidden";
-                flag.Updated += this.Flag_Updated;
-                flag.Catalog = this.Catalog;
+            this.ClearErrorLabel();
 
-                contianer.Controls.Add(flag);
-            }
-        }
-
-        private void Flag_Updated(object sender, FlagUpdatedEventArgs e)
-        {
             int flagTypeId = e.FlagId;
 
             string resource = this.DbTableName;
@@ -62,6 +54,7 @@ namespace MixERP.Net.WebControls.StockTransactionViewFactory
                 throw new MixERPException(Warnings.CannotCreateFlagTransactionTablePrimaryKeyNull);
             }
 
+            await this.ReadSelectedValuesAsync().ConfigureAwait(true);
 
             Flags.CreateFlag(this.Catalog, this.UserId, flagTypeId, resource, resourceKey, this.GetSelectedValues().Select(t => Conversion.TryCastString(t)).ToList().ToCollection());
 

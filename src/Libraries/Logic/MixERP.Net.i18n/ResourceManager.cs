@@ -1,16 +1,27 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Configuration;
 using System.Globalization;
 using System.Resources;
-using System.Runtime.Caching;
 using System.Threading;
 
 namespace MixERP.Net.i18n
 {
     public class ResourceManager
     {
-        private static readonly bool supressException = ConfigurationManager.AppSettings["SupressMissingResourceException"].ToUpperInvariant().Equals("TRUE");
+        private static bool supressException
+        {
+            get
+            {
+                string value = I18nConfiguration.TryGetAppSetting("SupressMissingResourceException");
+
+                if (string.IsNullOrWhiteSpace(value))
+                {
+                    return false;
+                }
+
+                return value.ToUpperInvariant().Equals("TRUE");
+            }
+        }
 
         public static string GetString(string resourceClass, string resourceKey, string cultureCode = null)
         {
@@ -39,19 +50,7 @@ namespace MixERP.Net.i18n
             }
 
 
-            IDictionary<string, string> cache;
-            var cacheItem = MemoryCache.Default.Get("Resources");
-
-            if (cacheItem is CacheItem)
-            {
-                CacheItem item = (CacheItem) cacheItem;
-
-                cache = (IDictionary<string, string>)item.Value;
-            }
-            else
-            {
-                cache = (IDictionary<string, string>)cacheItem;                
-            }
+            IDictionary<string, string> cache = CacheFactory.GetFromDefaultCacheByKey("Resources") as IDictionary<string, string>;
 
 
             if (cache == null || cache.Count.Equals(0))
@@ -68,6 +67,14 @@ namespace MixERP.Net.i18n
             {
                 return result;
             }
+
+            return GetFallBackResource(ref cache, culture, resourceClass, resourceKey);
+        }
+
+        private static string GetFallBackResource(ref IDictionary<string, string> cache, CultureInfo culture, string resourceClass, string resourceKey)
+        {
+            string cacheKey;
+            string result;
 
             //Fall back to parent culture
             while (true)
@@ -93,11 +100,6 @@ namespace MixERP.Net.i18n
             cache.TryGetValue(cacheKey, out result);
 
             return result;
-        }
-
-        private static string GetFallBackResource(ref IDictionary<string, string> cache, CultureInfo culture, string resourceClass, string resourceKey)
-        {
-            throw new NotImplementedException();
         }
 
 

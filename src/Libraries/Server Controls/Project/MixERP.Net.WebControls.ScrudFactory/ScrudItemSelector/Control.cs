@@ -17,50 +17,118 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
+using System;
+using System.Data;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Components;
+using Microsoft.JSInterop;
+using MixERP.Net.Common;
 using MixERP.Net.WebControls.Common;
-using System.Web.UI;
-using System.Web.UI.WebControls;
+using MixERP.Net.WebControls.ScrudFactory.Helpers;
 
 namespace MixERP.Net.WebControls.ScrudFactory
 {
-    [ToolboxData("<{0}:ScrudItemSelector runat=server></{0}:ScrudItemSelector>")]
-    public sealed partial class ScrudItemSelector : CompositeControl
+    /// <summary>
+    ///     Item selector (lookup popup) for the views of the SCRUD factory. Formerly a WebForms CompositeControl.
+    ///     Usage: <c>&lt;ScrudItemSelector ID="ScrudSelector" Catalog="@catalog" TopPanelCssClass="…" … /&gt;</c>.
+    ///     The schema and the view are read from the <c>Schema</c> and <c>View</c> query string keys.
+    /// </summary>
+    [CLSCompliant(false)]
+    public sealed partial class ScrudItemSelector : ComponentBase, IDisposable
     {
-        public Panel container;
-        public TextBox filterInputText;
-        public DropDownList filterSelect;
-        public Button goButton;
+        /// <summary>Reference to the container div (formerly the Panel child control).</summary>
+        public ElementReference container;
+
+        /// <summary>Reference to the FilterTextBox input (formerly the TextBox child control).</summary>
+        public ElementReference filterInputText;
+
+        /// <summary>Reference to the FilterDropDownList select (formerly the DropDownList child control).</summary>
+        public ElementReference filterSelect;
+
+        /// <summary>Reference to the GoButton input (formerly the Button child control).</summary>
+        public ElementReference goButton;
+
+        /// <summary>The search grid (formerly the MixERPGridView child control).</summary>
         public MixERPGridView searchGridView;
 
-        protected override void CreateChildControls()
+        private bool initialized;
+        private string initializedSignature;
+
+        [Inject]
+        private ClientPageRegistry Registry { get; set; }
+
+        [Inject]
+        private IJSRuntime JS { get; set; }
+
+        [Inject]
+        private NavigationManager Navigation { get; set; }
+
+        /// <summary>
+        ///     Ports CreateChildControls: AddJavascript, LoadItemSelector, then Initialize(Catalog), in the original order.
+        ///     Runs once, and again when Catalog, ResourceClassName or the Schema/View query keys change (the control
+        ///     tree was built once per request in WebForms; component state replaces ViewState between events).
+        /// </summary>
+        protected override void OnParametersSet()
         {
-            this.container = new Panel();
+            string signature = string.Join("|", this.Catalog, this.ResourceClassName, this.GetSchema(), this.GetView());
+
+            // Presentation (CSS classes, sizes) always reflects the current parameters.
             this.AddJavascript();
-            this.LoadItemSelector(this.container);
+            this.LoadItemSelector();
+
+            if (this.initialized && string.Equals(this.initializedSignature, signature, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            this.initialized = true;
+            this.initializedSignature = signature;
             this.Initialize(this.Catalog);
-            this.Controls.Add(this.container);
         }
 
-        protected override void RecreateChildControls()
+        protected override async Task OnAfterRenderAsync(bool firstRender)
         {
-            this.EnsureChildControls();
+            try
+            {
+                // Interactive rendering: execute the registered script reference (ScrudItemSelector.js) once per
+                // circuit; static rendering emits it through the layout's RenderScripts().
+                await this.Registry.FlushAsync(this.JS).ConfigureAwait(true);
+            }
+            catch (JSDisconnectedException)
+            {
+                // The circuit was closed before the scripts could run; there is no page to bind to.
+            }
+            catch (InvalidOperationException)
+            {
+                // JS interop is not available (static rendering); the layout's RenderScripts() emits the script.
+            }
         }
 
-        protected override void Render(HtmlTextWriter w)
+        private void SetGridDataSource(DataTable table)
         {
-            this.container.RenderControl(w);
+            // Formerly: using (var table = ...) { searchGridView.DataSource = table; searchGridView.DataBind(); }
+            // The grid binds during the next render, so the table is kept and released when replaced or disposed.
+            DataTable previous = this.searchGridViewDataSource;
+            this.searchGridViewDataSource = table;
+
+            // An unbound GridView rendered nothing; once DataBind ran it rendered rows or the empty data row.
+            this.searchGridViewBound = true;
+
+            if (previous != null && !ReferenceEquals(previous, table))
+            {
+                previous.Dispose();
+            }
         }
 
         #region IDisposable
 
         private bool disposed;
 
-        public override void Dispose()
+        public void Dispose()
         {
             if (!this.disposed)
             {
                 this.Dispose(true);
-                base.Dispose();
             }
         }
 
@@ -71,38 +139,25 @@ namespace MixERP.Net.WebControls.ScrudFactory
                 return;
             }
 
-            if (this.container != null)
+            this.container = default(ElementReference);
+            this.filterSelect = default(ElementReference);
+            this.filterItems.Clear();
+            this.filterInputText = default(ElementReference);
+            this.goButton = default(ElementReference);
+
+            if (this.selectTemplate != null)
             {
-                this.container.Dispose();
-                this.container = null;
+                this.selectTemplate.Dispose();
+                this.selectTemplate = null;
             }
 
-            if (this.filterSelect != null)
+            if (this.searchGridViewDataSource != null)
             {
-                this.filterSelect.DataBound -= this.FilterSelectDataBound;
-                this.filterSelect.Dispose();
-                this.filterSelect = null;
+                this.searchGridViewDataSource.Dispose();
+                this.searchGridViewDataSource = null;
             }
 
-            if (this.filterInputText != null)
-            {
-                this.filterInputText.Dispose();
-                this.filterInputText = null;
-            }
-
-            if (this.searchGridView != null)
-            {
-                this.searchGridView.RowDataBound -= this.SearchGridView_RowDataBound;
-                this.searchGridView.Dispose();
-                this.searchGridView = null;
-            }
-
-            if (this.goButton != null)
-            {
-                this.goButton.Click -= this.GoButton_Click;
-                this.goButton.Dispose();
-                this.goButton = null;
-            }
+            this.searchGridView = null;
 
             this.disposed = true;
         }

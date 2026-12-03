@@ -17,29 +17,25 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
-using MixERP.Net.Common.Helpers;
 using MixERP.Net.Entities;
-using MixERP.Net.i18n.Resources;
-using System.Web.UI.HtmlControls;
 
 namespace MixERP.Net.WebControls.StockTransactionViewFactory
 {
     public partial class StockTransactionView
     {
-        private void CreatePriceTypeField(HtmlGenericControl container)
-        {
-            if (this.SubBook != SubTranBook.Receipt)
-            {
-                using (HtmlGenericControl field = HtmlControlHelper.GetField())
-                {
-                    this.priceTypeInputText = new HtmlInputText();
-                    this.priceTypeInputText.ID = "PriceTypeTextBox";
-                    this.priceTypeInputText.Attributes.Add("placeholder", Titles.PriceType);
+        /// <summary>Value of the PriceTypeTextBox filter input (markup in StockTransactionView.razor).</summary>
+        private string priceTypeInputText;
 
-                    field.Controls.Add(this.priceTypeInputText);
-                    container.Controls.Add(field);
-                }
-            }
+        /// <summary>The price type field is not created for customer receipts.</summary>
+        private bool PriceTypeFieldVisible
+        {
+            get { return this.SubBook != SubTranBook.Receipt; }
+        }
+
+        /// <summary>HtmlInputText.Value returned an empty string for an empty input.</summary>
+        private string PriceTypeFilter
+        {
+            get { return this.priceTypeInputText ?? string.Empty; }
         }
     }
 }

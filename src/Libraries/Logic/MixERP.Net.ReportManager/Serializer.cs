@@ -1,6 +1,6 @@
-﻿using MixERP.Net.Common.Helpers;
+using MixERP.Net.Common.Helpers;
+using MixERP.Net.Common;
 using System.IO;
-using System.Web.Hosting;
 
 namespace MixERP.Net.ReportManager
 {
@@ -10,7 +10,10 @@ namespace MixERP.Net.ReportManager
 
         internal Serializer(string fileName, string content)
         {
-            string targetDirectory = HostingEnvironment.MapPath(ConfigurationHelper.GetReportParameter("ReportContainer"));
+            string container = ConfigurationHelper.GetReportParameter("ReportContainer");
+            string targetDirectory = string.IsNullOrWhiteSpace(container) || !CommonConfiguration.IsConfigured
+                ? null
+                : PageUtility.MapPath(container);
             this.Content = content;
 
             if (targetDirectory == null || !Directory.Exists(targetDirectory))

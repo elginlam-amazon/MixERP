@@ -17,10 +17,13 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
+using Microsoft.AspNetCore.Components;
+
 namespace MixERP.Net.WebControls.ReportEngine
 {
     public partial class ReportHeader //: CompositeControl
     {
+        [Parameter]
         public string Path { get; set; }
     }
 }

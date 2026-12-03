@@ -1,0 +1,76 @@
+@*
+Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+
+This file is part of MixERP.
+
+MixERP is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+MixERP is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with MixERP.  If not, see <http://www.gnu.org/licenses />.
+*@
+@page "/Modules/Purchase/Confirmation/GRN.mix"
+@namespace MixERP.Net.Core.Modules.Purchase.Confirmation
+@attribute [Authorize]
+@inherits TransactionCheckListControl
+@rendermode InteractiveServer
+@using Microsoft.AspNetCore.WebUtilities
+@using Microsoft.Extensions.Primitives
+@using MixERP.Net.Common
+
+@* Placeholder1 + new Checklist{...}: the e-mail and withdraw handlers of the checklist need a circuit. *@
+<Checklist Text="@this.text"
+           ViewReportButtonText="@this.viewReportButtonText"
+           EmailReportButtonText="@this.emailReportButtonText"
+           PartyEmailAddress="@this.partyEmailAddress"
+           AttachmentBookName="transaction"
+           OverridePath="/Modules/Purchase/GRN.mix"
+           DisplayWithdrawButton="true"
+           DisplayViewReportButton="true"
+           DisplayEmailReportButton="true"
+           DisplayPrintGlEntryButton="true"
+           DisplayAttachmentButton="true"
+           ReportPath="~/Modules/Purchase/Reports/GRNReport.mix"
+           GlAdvicePath="~/Modules/Finance/Reports/GLAdviceReport.mix"
+           ViewPath="/Modules/Purchase/GRN.mix"
+           AddNewPath="/Modules/Purchase/Entry/GRN.mix"
+           UserId="@this.userId"
+           RestrictedTransactionMode="@this.restrictedTransactionMode" />
+
+@code {
+    private string text;
+    private string viewReportButtonText;
+    private string emailReportButtonText;
+    private string partyEmailAddress;
+    private int userId;
+    private bool restrictedTransactionMode;
+
+    public GRN()
+    {
+        // .ascx directive OverridePath="/Modules/Purchase/GRN.mix"
+        this.OverridePath = "/Modules/Purchase/GRN.mix";
+    }
+
+    public override void OnControlLoad(object sender, EventArgs e)
+    {
+        // this.Request["TranId"]: read from the current URI (case-insensitive, multiple values comma-joined).
+        Dictionary<string, StringValues> query = QueryHelpers.ParseQuery(new Uri(this.Navigation.Uri).Query);
+        string tranId = query.TryGetValue("TranId", out StringValues value) ? value.ToString() : null;
+        long transactionMasterId = Conversion.TryCastLong(tranId);
+
+        this.text = Titles.GoodsReceiptNote;
+        this.viewReportButtonText = Titles.ViewThisNote;
+        this.emailReportButtonText = Titles.EmailThisNote;
+        this.partyEmailAddress = Data.Helpers.Parties.GetEmailAddress(AppUsers.GetCurrentUserDB(), TranBook.Purchase,
+            SubTranBook.Receipt, transactionMasterId);
+        this.userId = AppUsers.GetCurrent().View.UserId.ToInt();
+        this.restrictedTransactionMode = this.IsRestrictedMode;
+    }
+}

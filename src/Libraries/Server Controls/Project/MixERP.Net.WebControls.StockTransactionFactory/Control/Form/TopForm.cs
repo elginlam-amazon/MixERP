@@ -17,51 +17,63 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
+using System.Collections.Generic;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using MixERP.Net.Common.Helpers;
 using MixERP.Net.Entities;
-using System.Web.UI;
-using System.Web.UI.HtmlControls;
 
 namespace MixERP.Net.WebControls.StockTransactionFactory
 {
     public partial class StockTransactionForm
     {
-        private void CreateTopFormPanel(Control container)
+        private void CreateTopFormPanel(ICollection<RenderFragment> container)
         {
-            using (HtmlGenericControl segment = HtmlControlHelper.GetSegment())
-            {
-                using (HtmlTable table = new HtmlTable())
-                {
-                    table.Attributes.Add("class", "ui form");
+            TagBuilder segment = HtmlControlHelper.GetSegment();
 
-                    this.AddTopFormLabels(table);
-                    this.AddTopFormControls(table);
-                    segment.Controls.Add(table);
+            // The table hosts the DateTextBox component, so it is composed as a render fragment:
+            // the label row and the cells are TagBuilders, the date cell is the component.
+            TagBuilder labels = this.AddTopFormLabels();
+            List<RenderFragment> controls = new List<RenderFragment>();
+            this.AddTopFormControls(controls);
+
+            container.Add(builder =>
+            {
+                builder.OpenElement(0, "div");
+                builder.AddAttribute(1, "class", segment.Attributes["class"]);
+
+                builder.OpenElement(2, "table");
+                builder.AddAttribute(3, "class", "ui form");
+
+                builder.AddMarkupContent(4, ToHtml(labels));
+
+                builder.OpenElement(5, "tr");
+
+                foreach (RenderFragment cell in controls)
+                {
+                    builder.AddContent(6, cell);
                 }
 
-                container.Controls.Add(segment);
-            }
+                builder.CloseElement();
+                builder.CloseElement();
+                builder.CloseElement();
+            });
 
+            TagBuilder form = HtmlControlHelper.GetForm();
+            TagBuilder fields = HtmlControlHelper.GetFields("two fields");
 
-            using (HtmlGenericControl form = HtmlControlHelper.GetForm())
+            if (this.ShowShippingInformation)
             {
-                using (HtmlGenericControl fields = HtmlControlHelper.GetFields("two fields"))
-                {
-                    if (this.ShowShippingInformation)
-                    {
-                        AddShippingAddressCompositeField(fields);
-                    }
-
-                    if (this.Book == TranBook.Sales && this.ShowSalesType)
-                    {
-                        this.AddSalesTypeField(fields);
-                    }
-
-                    form.Controls.Add(fields);
-                }
-
-                container.Controls.Add(form);
+                AddShippingAddressCompositeField(fields);
             }
+
+            if (this.Book == TranBook.Sales && this.ShowSalesType)
+            {
+                this.AddSalesTypeField(fields);
+            }
+
+            form.InnerHtml.AppendHtml(fields);
+            AddContent(container, form);
         }
     }
 }

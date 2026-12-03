@@ -1,7 +1,6 @@
-﻿using Serilog;
+using Serilog;
 using System;
 using System.Collections.Generic;
-using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Threading.Tasks;
@@ -11,6 +10,10 @@ namespace MixERP.Net.ReportManager
 {
     internal class Client
     {
+        // A single shared HttpClient avoids socket exhaustion. This library has no DI
+        // composition root, so IHttpClientFactory cannot be injected here.
+        private static readonly HttpClient SharedClient = new HttpClient();
+
         internal Client(string url)
         {
             this.Url = url;
@@ -22,22 +25,23 @@ namespace MixERP.Net.ReportManager
         {
             try
             {
-                using (HttpClient client = new HttpClient())
+                using (HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, this.Url))
                 {
-                    client.DefaultRequestHeaders.Accept.Clear();
-                    client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue(Config.MediaType));
-                    client.DefaultRequestHeaders.Add("User-Agent", Config.UserAgent);
+                    request.Headers.Accept.Clear();
+                    request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(Config.MediaType));
+                    request.Headers.TryAddWithoutValidation("User-Agent", Config.UserAgent);
 
-                    HttpResponseMessage response = await client.GetAsync(this.Url);
-
-                    if (response.IsSuccessStatusCode)
+                    using (HttpResponseMessage response = await SharedClient.SendAsync(request))
                     {
-                        dynamic content = response.Content.ReadAsAsync<dynamic>();
+                        if (response.IsSuccessStatusCode)
+                        {
+                            dynamic content = await response.Content.ReadAsAsync<dynamic>();
 
-                        Parser parser = new Parser(content.Result);
-                        IEnumerable<Report> reports = parser.Parse();
+                            Parser parser = new Parser(content);
+                            IEnumerable<Report> reports = parser.Parse();
 
-                        return reports;
+                            return reports;
+                        }
                     }
                 }
             }
@@ -50,11 +54,12 @@ namespace MixERP.Net.ReportManager
             return null;
         }
 
-        internal string GetContent()
+        internal async Task<string> GetContentAsync()
         {
-            using (WebClient client = new WebClient())
+            using (HttpResponseMessage response = await SharedClient.GetAsync(this.Url))
             {
-                string content = client.DownloadString(this.Url);
+                response.EnsureSuccessStatusCode();
+                string content = await response.Content.ReadAsStringAsync();
                 Console.WriteLine("{0}", content);
                 return content;
             }

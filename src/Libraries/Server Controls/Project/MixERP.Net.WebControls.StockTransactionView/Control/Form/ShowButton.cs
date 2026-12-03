@@ -17,29 +17,23 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
-using MixERP.Net.i18n.Resources;
-using System;
-using System.Web.UI.HtmlControls;
+using System.Threading.Tasks;
 
 namespace MixERP.Net.WebControls.StockTransactionViewFactory
 {
     public partial class StockTransactionView
     {
-        private void CreateShowButtonField(HtmlGenericControl container)
+        // The ShowButton markup (HtmlButton, ServerClick) is in StockTransactionView.razor.
+        private async Task ShowButton_Click()
         {
-            this.showButton = new HtmlButton();
-            this.showButton.ID = "ShowButton";
-            this.showButton.InnerText = Titles.Show;
-            this.showButton.Attributes.Add("class", "blue ui button");
-            this.showButton.ServerClick += this.ShowButton_Click;
+            // HtmlButton.CausesValidation: the date validators ran before the postback.
+            if (!await this.ValidateDatesAsync().ConfigureAwait(true))
+            {
+                return;
+            }
 
-            container.Controls.Add(this.showButton);
-        }
-
-        private void ShowButton_Click(object sender, EventArgs e)
-        {
+            this.ClearErrorLabel();
             this.LoadGridView();
         }
-
     }
 }

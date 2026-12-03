@@ -46,7 +46,7 @@ namespace MixERP.Net.WebControls.StockTransactionViewFactory
             {
                 if (NonGlStockTransaction.AreSalesOrdersAlreadyMerged(catalog, values))
                 {
-                    this.errorLabel.InnerText = Warnings.CannotMergeAlreadyMerged;
+                    this.errorLabelText = Warnings.CannotMergeAlreadyMerged;
                     return true;
                 }
             }
@@ -60,7 +60,7 @@ namespace MixERP.Net.WebControls.StockTransactionViewFactory
             {
                 if (NonGlStockTransaction.AreSalesQuotationsAlreadyMerged(catalog, values))
                 {
-                    this.errorLabel.InnerText = Warnings.CannotMergeAlreadyMerged;
+                    this.errorLabelText = Warnings.CannotMergeAlreadyMerged;
                     return true;
                 }
             }
@@ -74,7 +74,7 @@ namespace MixERP.Net.WebControls.StockTransactionViewFactory
 
             if (values.Count.Equals(0))
             {
-                this.errorLabel.InnerText = Warnings.NothingSelected;
+                this.errorLabelText = Warnings.NothingSelected;
                 return false;
             }
 
@@ -100,7 +100,7 @@ namespace MixERP.Net.WebControls.StockTransactionViewFactory
 
             if (!belongToSameParty)
             {
-                this.errorLabel.InnerText = Warnings.CannotMergeDifferentPartyTransaction;
+                this.errorLabelText = Warnings.CannotMergeDifferentPartyTransaction;
                 return false;
             }
 
@@ -113,7 +113,7 @@ namespace MixERP.Net.WebControls.StockTransactionViewFactory
             {
                 if (NonGlStockTransaction.ContainsIncompatibleTaxes(catalog, values))
                 {
-                    this.errorLabel.InnerText = Warnings.CannotMergeIncompatibleTax;
+                    this.errorLabelText = Warnings.CannotMergeIncompatibleTax;
                     return true;
                 }
             }

@@ -17,68 +17,52 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
+using Microsoft.AspNetCore.Mvc.Rendering;
 using MixERP.Net.Common.Helpers;
 using MixERP.Net.i18n.Resources;
-using System.Web.UI.HtmlControls;
 
 namespace MixERP.Net.WebControls.StockTransactionFactory
 {
     public partial class StockTransactionForm
     {
-        private static void AddShippingAddressCompositeField(HtmlGenericControl container)
+        private static void AddShippingAddressCompositeField(TagBuilder container)
         {
-            using (HtmlGenericControl shippingAddressInfoDiv = HtmlControlHelper.GetField())
-            {
-                shippingAddressInfoDiv.ID = "ShippingAddressInfoDiv";
-                shippingAddressInfoDiv.Attributes.Add("style", "width:500px;");
+            TagBuilder shippingAddressInfoDiv = HtmlControlHelper.GetField();
+            shippingAddressInfoDiv.Attributes["id"] = "ShippingAddressInfoDiv";
+            shippingAddressInfoDiv.Attributes["style"] = "width:500px;";
 
-                using (HtmlGenericControl fields = HtmlControlHelper.GetFields("two fields"))
-                {
-                    AddShippingCompanyField(fields);
-                    AddShippingAddressField(fields);
+            TagBuilder fields = HtmlControlHelper.GetFields("two fields");
+            AddShippingCompanyField(fields);
+            AddShippingAddressField(fields);
+            shippingAddressInfoDiv.InnerHtml.AppendHtml(fields);
 
-                    shippingAddressInfoDiv.Controls.Add(fields);
-                }
-
-
-                container.Controls.Add(shippingAddressInfoDiv);
-            }
+            container.InnerHtml.AppendHtml(shippingAddressInfoDiv);
         }
 
-        private static void AddShippingAddressField(HtmlGenericControl container)
+        private static void AddShippingAddressField(TagBuilder container)
         {
-            using (HtmlGenericControl field = HtmlControlHelper.GetField())
-            {
-                using (HtmlGenericControl label = HtmlControlHelper.GetLabel(Titles.ShippingAddress, "ShippingAddressSelect"))
-                {
-                    field.Controls.Add(label);
-                }
-                using (HtmlSelect shippingAddressSelect = new HtmlSelect())
-                {
-                    shippingAddressSelect.ID = "ShippingAddressSelect";
-                    field.Controls.Add(shippingAddressSelect);
-                }
+            TagBuilder field = HtmlControlHelper.GetField();
 
-                container.Controls.Add(field);
-            }
+            TagBuilder label = HtmlControlHelper.GetLabel(Titles.ShippingAddress, "ShippingAddressSelect");
+            field.InnerHtml.AppendHtml(label);
+
+            TagBuilder shippingAddressSelect = CreateSelect("ShippingAddressSelect");
+            field.InnerHtml.AppendHtml(shippingAddressSelect);
+
+            container.InnerHtml.AppendHtml(field);
         }
 
-        private static void AddShippingCompanyField(HtmlGenericControl container)
+        private static void AddShippingCompanyField(TagBuilder container)
         {
-            using (HtmlGenericControl field = HtmlControlHelper.GetField())
-            {
-                using (HtmlGenericControl label = HtmlControlHelper.GetLabel(Titles.ShippingCompany, "ShippingCompanySelect"))
-                {
-                    field.Controls.Add(label);
-                }
-                using (HtmlSelect shippingCompanySelect = new HtmlSelect())
-                {
-                    shippingCompanySelect.ID = "ShippingCompanySelect";
-                    field.Controls.Add(shippingCompanySelect);
-                }
+            TagBuilder field = HtmlControlHelper.GetField();
 
-                container.Controls.Add(field);
-            }
+            TagBuilder label = HtmlControlHelper.GetLabel(Titles.ShippingCompany, "ShippingCompanySelect");
+            field.InnerHtml.AppendHtml(label);
+
+            TagBuilder shippingCompanySelect = CreateSelect("ShippingCompanySelect");
+            field.InnerHtml.AppendHtml(shippingCompanySelect);
+
+            container.InnerHtml.AppendHtml(field);
         }
     }
 }

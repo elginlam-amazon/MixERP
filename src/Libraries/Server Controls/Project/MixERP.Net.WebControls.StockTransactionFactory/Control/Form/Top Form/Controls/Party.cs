@@ -17,39 +17,34 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
-using System.Web.UI.HtmlControls;
+using System.Collections.Generic;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace MixERP.Net.WebControls.StockTransactionFactory
 {
     public partial class StockTransactionForm
     {
-        private void AddPartyCodeInputTextCell(HtmlTableRow row)
+        private void AddPartyCodeInputTextCell(ICollection<RenderFragment> row)
         {
-            using (HtmlTableCell cell = Helpers.TableHelper.GetFieldCell())
-            {
-                this.partyCodeInputText = new HtmlInputText();
-                this.partyCodeInputText.ID = "PartyCodeInputText";
-                this.partyCodeInputText.Attributes.Add("title", "F2");
+            TagBuilder cell = Helpers.TableHelper.GetFieldCell();
 
-                cell.Controls.Add(this.partyCodeInputText);
+            this.partyCodeInputText = CreateInput("PartyCodeInputText", "text");
+            this.partyCodeInputText.Attributes["title"] = "F2";
+            cell.InnerHtml.AppendHtml(this.partyCodeInputText);
 
-                row.Cells.Add(cell);
-            }
+            AddContent(row, cell);
         }
 
-        private static void AddPartySelectCell(HtmlTableRow row)
+        private static void AddPartySelectCell(ICollection<RenderFragment> row)
         {
-            using (HtmlTableCell cell = Helpers.TableHelper.GetFieldCell())
-            {
-                using (HtmlSelect partySelect = new HtmlSelect())
-                {
-                    partySelect.ID = "PartySelect";
-                    partySelect.Attributes.Add("title", "F2");
+            TagBuilder cell = Helpers.TableHelper.GetFieldCell();
 
-                    cell.Controls.Add(partySelect);
-                }
-                row.Cells.Add(cell);
-            }
+            TagBuilder partySelect = CreateSelect("PartySelect");
+            partySelect.Attributes["title"] = "F2";
+            cell.InnerHtml.AppendHtml(partySelect);
+
+            AddContent(row, cell);
         }
     }
 }

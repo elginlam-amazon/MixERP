@@ -1,5 +1,4 @@
-﻿using System.Configuration;
-using System.Web.Hosting;
+﻿using MixERP.Net.Common;
 using MixERP.Net.Common.Helpers;
 
 namespace MixERP.Net.Updater
@@ -36,12 +35,12 @@ namespace MixERP.Net.Updater
                 return @"C:\inetpub\wwwroot\MixERP";
             }
 
-            return HostingEnvironment.MapPath("~");
+            return CommonConfiguration.IsConfigured ? PageUtility.MapPath("~") : null;
         }
 
         public static bool IsDevelopmentMode()
         {
-            return ConfigurationManager.AppSettings["IsIDE"].ToUpperInvariant().StartsWith("T");
+            return UpdaterConfiguration.GetAppSetting("IsIDE").ToUpperInvariant().StartsWith("T");
         }
 
         private static string GetConfigValue(string key)

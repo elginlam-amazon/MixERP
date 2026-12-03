@@ -1,0 +1,41 @@
+@*
+Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+
+This file is part of MixERP.
+
+MixERP is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+MixERP is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with MixERP.  If not, see <http://www.gnu.org/licenses />.
+*@
+@page "/Modules/Sales/DirectSales.mix"
+@namespace MixERP.Net.Core.Modules.Sales
+@attribute [Authorize]
+@inherits MixERPUserControl
+@rendermode InteractiveServer
+@using MixERP.Net.WebControls.StockTransactionViewFactory
+
+@* Placeholder1 + new StockTransactionView{...}: the view (server click handlers, FlagControl) needs a circuit. *@
+<ErrorBoundary>
+    <StockTransactionView Text="@this.text"
+                          Book="TranBook.Sales"
+                          SubBook="SubTranBook.Direct"
+                          AddNewUrl="~/Modules/Sales/Entry/DirectSales.mix"
+                          PreviewUrl="~/Modules/Sales/Reports/DirectSalesInvoiceReport.mix"
+                          ChecklistUrl="~/Modules/Sales/Confirmation/DirectSales.mix"
+                          ShowReturnButton="true"
+                          ReturnButtonUrl="~/Modules/Sales/Entry/Return.mix"
+                          DbTableName="transactions.transaction_master"
+                          PrimaryKey="transaction_master_id"
+                          UserId="@this.userId"
+                          OfficeId="@this.officeId"
+                          Catalog="@this.catalog" />
+</ErrorBoundary>

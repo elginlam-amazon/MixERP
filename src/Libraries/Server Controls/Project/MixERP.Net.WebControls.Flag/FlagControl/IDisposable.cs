@@ -1,15 +1,16 @@
-﻿namespace MixERP.Net.WebControls.Flag
+﻿using System;
+
+namespace MixERP.Net.WebControls.Flag
 {
-    public partial class FlagControl
+    public partial class FlagControl : IDisposable
     {
         private bool disposed;
 
-        public override void Dispose()
+        public void Dispose()
         {
             if (!this.disposed)
             {
                 this.Dispose(true);
-                base.Dispose();
             }
         }
 
@@ -19,24 +20,16 @@
             {
                 return;
             }
-            if (this.container != null)
+
+            // The WebForms container, drop-down list and button controls are now the flag type list and the
+            // selected value bound to the rendered markup.
+            if (this.flagTypes != null)
             {
-                this.container.Dispose();
-                this.container = null;
+                this.flagTypes.Clear();
+                this.flagTypes = null;
             }
 
-            if (this.flagDropDownlist != null)
-            {
-                this.flagDropDownlist.Dispose();
-                this.flagDropDownlist = null;
-            }
-
-            if (this.updateButton != null)
-            {
-                this.updateButton.Dispose();
-                this.updateButton = null;
-            }
-
+            this.selectedFlagTypeValue = null;
             this.disposed = true;
         }
     }

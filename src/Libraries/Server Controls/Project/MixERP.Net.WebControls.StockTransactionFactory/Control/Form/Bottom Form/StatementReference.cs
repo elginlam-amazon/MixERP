@@ -17,30 +17,39 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
+using Microsoft.AspNetCore.Html;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using MixERP.Net.Common.Helpers;
 using MixERP.Net.i18n.Resources;
-using System.Web.UI.HtmlControls;
 
 namespace MixERP.Net.WebControls.StockTransactionFactory
 {
     public partial class StockTransactionForm
     {
-        private void AddStatementReferenceField(HtmlGenericControl container)
+        private void AddStatementReferenceField(TagBuilder container)
         {
-            using (HtmlGenericControl field = HtmlControlHelper.GetField())
+            TagBuilder field = HtmlControlHelper.GetField();
+
+            TagBuilder label = HtmlControlHelper.GetLabel(Titles.StatementReference, "StatementReferenceTextArea");
+            field.InnerHtml.AppendHtml(label);
+
+            this.statementReferenceTextArea = CreateTextArea("StatementReferenceTextArea");
+            this.SetStatementReference(this.model.StatementReference);
+            field.InnerHtml.AppendHtml(this.statementReferenceTextArea);
+
+            container.InnerHtml.AppendHtml(field);
+        }
+
+        /// <summary>
+        ///     Sets the textarea text (the former HtmlTextArea.Value; HTML-encoded on render).
+        /// </summary>
+        private void SetStatementReference(string value)
+        {
+            this.statementReferenceText = value;
+
+            if (this.statementReferenceTextArea != null)
             {
-                using (HtmlGenericControl label = HtmlControlHelper.GetLabel(Titles.StatementReference, "StatementReferenceTextArea"))
-                {
-                    field.Controls.Add(label);
-                }
-
-                this.statementReferenceTextArea = new HtmlTextArea();
-                this.statementReferenceTextArea.ID = "StatementReferenceTextArea";
-                this.statementReferenceTextArea.Value = this.model.StatementReference;
-
-                field.Controls.Add(this.statementReferenceTextArea);
-
-                container.Controls.Add(field);
+                this.statementReferenceTextArea.InnerHtml.SetContent(value ?? string.Empty);
             }
         }
     }

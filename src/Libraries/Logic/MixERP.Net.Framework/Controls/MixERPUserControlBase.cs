@@ -18,24 +18,49 @@ along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
 using System;
-using System.Web.UI;
+using Microsoft.AspNetCore.Components;
 
 namespace MixERP.Net.Framework.Controls
 {
-    public abstract class MixERPUserControlBase : UserControl, IControl
+    /// <summary>
+    ///     Base class for MixERP user controls (Blazor components).
+    ///     <see cref="OnControlLoad" /> is not invoked automatically; derived host bases call it explicitly.
+    /// </summary>
+    [CLSCompliant(false)]
+    public abstract class MixERPUserControlBase : ComponentBase, IControl, IDisposable
     {
-        private ValidateRequestMode validDateRequest = ValidateRequestMode.Inherit;
+        private bool disposed;
+
         public abstract AccessLevel AccessLevel { get; }
 
-        public ValidateRequestMode ValidDateRequest
+        [Parameter]
+        public ValidateRequestMode ValidDateRequest { get; set; } = ValidateRequestMode.Inherit;
+
+        [Parameter]
+        public string MasterPageId { get; set; }
+
+        [Parameter]
+        public bool RemoveTheme { get; set; }
+
+        [Parameter]
+        public string OverridePath { get; set; }
+
+        public abstract void OnControlLoad(object sender, EventArgs e);
+
+        public void Dispose()
         {
-            get { return this.validDateRequest; }
-            set { this.validDateRequest = value; }
+            this.Dispose(true);
+            GC.SuppressFinalize(this);
         }
 
-        public string MasterPageId { get; set; }
-        public bool RemoveTheme { get; set; }
-        public string OverridePath { get; set; }
-        public abstract void OnControlLoad(object sender, EventArgs e);
+        protected virtual void Dispose(bool disposing)
+        {
+            this.disposed = true;
+        }
+
+        protected bool IsDisposed
+        {
+            get { return this.disposed; }
+        }
     }
 }

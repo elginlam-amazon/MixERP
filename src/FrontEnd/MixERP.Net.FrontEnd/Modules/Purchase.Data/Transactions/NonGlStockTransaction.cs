@@ -58,14 +58,14 @@ namespace MixERP.Net.Core.Modules.Purchase.Data.Transactions
 
             using (NpgsqlCommand command = new NpgsqlCommand(sql))
             {
-                command.Parameters.AddWithValue("@Book", book);
+                command.Parameters.AddWithValue("@Book", (object)book ?? DBNull.Value);
                 command.Parameters.AddWithValue("@OfficeId", officeId);
                 command.Parameters.AddWithValue("@UserId", userId);
                 command.Parameters.AddWithValue("@LoginId", loginId);
                 command.Parameters.AddWithValue("@ValueDate", valueDate);
-                command.Parameters.AddWithValue("@ReferenceNumber", referenceNumber);
-                command.Parameters.AddWithValue("@StatementReference", statementReference);
-                command.Parameters.AddWithValue("@PartyCode", stockMaster.PartyCode);
+                command.Parameters.AddWithValue("@ReferenceNumber", (object)referenceNumber ?? DBNull.Value);
+                command.Parameters.AddWithValue("@StatementReference", (object)statementReference ?? DBNull.Value);
+                command.Parameters.AddWithValue("@PartyCode", (object)stockMaster.PartyCode ?? DBNull.Value);
 
                 if (stockMaster.PriceTypeId.Equals(0))
                 {
@@ -94,7 +94,7 @@ namespace MixERP.Net.Core.Modules.Purchase.Data.Transactions
                     command.Parameters.AddWithValue("@ShipperId", stockMaster.ShipperId);
                 }
 
-                command.Parameters.AddWithValue("@ShippingAddressCode", stockMaster.ShippingAddressCode);
+                command.Parameters.AddWithValue("@ShippingAddressCode", (object)stockMaster.ShippingAddressCode ?? DBNull.Value);
 
                 if (stockMaster.StoreId.Equals(0))
                 {

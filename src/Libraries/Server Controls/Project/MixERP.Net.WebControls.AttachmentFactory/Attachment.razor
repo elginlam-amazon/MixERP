@@ -1,0 +1,13 @@
+@*
+    Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+    This file is part of MixERP, licensed under the GNU General Public License v3 or later.
+
+    Blazor replacement of the WebForms Attachment control (CompositeControl). Renders the former
+    PlaceHolder content: upload panel, buttons, warning label and hidden field. The markup is built
+    by the partial methods in Attachment/*.cs. Element ids are static and must not change:
+    AttachmentFactory.js and the consumers' page scripts select by them.
+*@
+@namespace MixERP.Net.WebControls.AttachmentFactory
+@using Microsoft.AspNetCore.Components
+@implements IDisposable
+@((MarkupString)this.RenderContents())

@@ -1,6 +1,7 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 
 namespace MixERP.Net.Framework.Contracts.Currency
 {
@@ -20,7 +21,7 @@ namespace MixERP.Net.Framework.Contracts.Currency
             Type type = typeof (ICurrencyConverter);
 
             return AppDomain.CurrentDomain.GetAssemblies()
-                .SelectMany(s => s.GetTypes())
+                .SelectMany(GetLoadableTypes)
                 .Where(p => type.IsAssignableFrom(p))
                 .Where(p => p.Name != type.Name)
                 .Select(p => new CurrencyConverter
@@ -29,6 +30,18 @@ namespace MixERP.Net.Framework.Contracts.Currency
                     AssemblyQualifiedName = p.AssemblyQualifiedName,
                     Enabled = bool.Parse(GetPropValue(Activator.CreateInstance(p), "Enabled"))
                 });
+        }
+
+        private static IEnumerable<Type> GetLoadableTypes(Assembly assembly)
+        {
+            try
+            {
+                return assembly.GetTypes();
+            }
+            catch (ReflectionTypeLoadException ex)
+            {
+                return ex.Types.Where(t => t != null);
+            }
         }
 
         private static string GetPropValue(object src, string propName)

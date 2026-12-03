@@ -17,30 +17,33 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
+using System.Collections.Generic;
+using Microsoft.AspNetCore.Components;
 using MixERP.Net.Entities;
 using MixERP.Net.WebControls.Common;
-using System.Web.UI.HtmlControls;
 
 namespace MixERP.Net.WebControls.StockTransactionFactory
 {
     public partial class StockTransactionForm
     {
-        private void AddDateTextBoxCell(HtmlTableRow row)
+        private void AddDateTextBoxCell(ICollection<RenderFragment> row)
         {
-            using (HtmlTableCell cell = Helpers.TableHelper.GetFieldCell())
+            row.Add(builder =>
             {
-                this.dateTextBox = new DateTextBox();
-                this.dateTextBox.ID = "DateTextBox";
-                this.dateTextBox.OfficeId = this.OfficeId;
-                this.dateTextBox.Mode = FrequencyType.Today;
-                this.dateTextBox.CssClass = "date";
-                this.dateTextBox.Catalog = this.Catalog;
-                this.dateTextBox.OfficeId = this.OfficeId;
+                builder.OpenElement(0, "td");
+                builder.AddAttribute(1, "class", "ui field");
 
-                cell.Controls.Add(this.dateTextBox);
+                builder.OpenComponent<DateTextBox>(2);
+                builder.AddComponentParameter(3, nameof(DateTextBox.ID), "DateTextBox");
+                builder.AddComponentParameter(4, nameof(DateTextBox.OfficeId), this.OfficeId);
+                builder.AddComponentParameter(5, nameof(DateTextBox.Mode), FrequencyType.Today);
+                builder.AddComponentParameter(6, nameof(DateTextBox.CssClass), "date");
+                builder.AddComponentParameter(7, nameof(DateTextBox.Catalog), this.Catalog);
+                builder.AddComponentReferenceCapture(8, component => this.dateTextBox = component as DateTextBox);
+                builder.CloseComponent();
 
-                row.Cells.Add(cell);
-            }
+                builder.CloseElement();
+            });
         }
     }
 }

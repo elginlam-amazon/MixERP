@@ -1,0 +1,100 @@
+@*
+    Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+    This file is part of MixERP, licensed under the GNU General Public License v3 or later.
+
+    Blazor replacement of the WebForms TransactionChecklistForm (CompositeControl). Renders, in the original
+    CreateChildControls order, inside the control's own span and the checkListContainer span: header, buttons menu,
+    withdraw panel, EmailHidden field and message label. State and logic live in TransactionCheckList/*.cs.
+    Element ids are static and must not change: TransactionChecklist.js and the host pages select by them.
+    Resource templates and button texts are rendered raw (as Literal/Label/InnerHtml did); InnerText values are
+    rendered encoded.
+*@
+@namespace MixERP.Net.WebControls.TransactionChecklist
+@using Microsoft.AspNetCore.Components.Web
+@using MixERP.Net.i18n.Resources
+<span>
+    <span>
+        @* Heading.cs: AddTitle, AddRuler, AddSubtitle, AddRuler, AddVerificationLabel, AddBreak *@
+        <h1>@Raw(this.titleText)</h1>
+        @AddRuler
+        <h2>@Raw(this.subTitleText)</h2>
+        @AddRuler
+        <span class="@this.verificationCssClass">@Raw(this.verificationText)</span>
+        @AddBreak
+
+        @* Buttons.cs: AddButtons -> AddPanelHeader, AddPanelBody *@
+        <div class="ui vertical menu" style="width:@(this.widthText)px;">
+            <div class="ui header inverted green item"><i class='user icon'></i>@Raw(Titles.Checklists)</div>
+            @if (this.displayWithdrawAnchor)
+            {
+                <a id="WithdrawAnchor" class="item" href="javascript:void(0);"><i class='icon hide'></i>@Raw(Titles.WithdrawTransaction)</a>
+            }
+            @if (this.reportUrl != null)
+            {
+                <a id="ViewReportAnchor" class="item" onclick="@GetShowWindowScript(this.reportUrl)" href="javascript:void(0);" data-url="@this.reportUrl"><i class='icon grid layout'></i>@Raw(this.ViewReportButtonText)</a>
+            }
+            @if (this.displayEmailReportLinkButton)
+            {
+                <a id="EmailReportLinkButton" class="item" href="javascript:void(0);" @onclick="this.EmailLinkButton_Click" @onclick:preventDefault="true"><i class='icon mail'></i>@Raw(this.EmailReportButtonText)</a>
+            }
+            @if (this.customerReportUrl != null)
+            {
+                <a id="CustomerReportAnchor" class="item" onclick="@GetShowWindowScript(this.customerReportUrl)" href="javascript:void(0);"><i class='icon list layout'></i>@Raw(this.CustomerReportButtonText)</a>
+            }
+            @if (this.receiptUrl != null)
+            {
+                <a id="PrintReceiptAnchor" class="item" onclick="@GetShowWindowScript(this.receiptUrl)" href="javascript:void(0);"><i class='icon print'></i>@Raw(Titles.PrintReceipt)</a>
+            }
+            @if (this.glAdviceUrl != null)
+            {
+                <a id="PrintGLAnchor" class="item" onclick="@GetShowWindowScript(this.glAdviceUrl)" href="javascript:void(0);"><i class='icon print'></i>@Raw(Titles.PrintGlEntry)</a>
+            }
+            @if (this.attachmentUrl != null)
+            {
+                <a id="AttachmentAnchor" class="item" href="@this.attachmentUrl"><i class='icon cloud upload'></i>@Raw(Titles.UploadAttachmentsForThisTransaction)</a>
+            }
+            @if (this.addNewUrl != null)
+            {
+                <a id="AddNewAnchor" class="item" href="@this.addNewUrl"><i class='icon add sign'></i>@Raw(Titles.AddNew)</a>
+            }
+            @if (this.viewUrl != null)
+            {
+                <a id="ViewAnchor" class="item" href="@this.viewUrl"><i class='icon circle left'></i>@Raw(Titles.ReturnToView)</a>
+            }
+            <a class="item" href="javascript:history.go(-1);"><i class='icon backward'></i>@Raw(Titles.Back)</a>
+        </div>
+
+        @* WithdrawDiv.cs: AddWithdrawHeader, AddWithdrawPanelBody, AddWithdrawFooter *@
+        @if (this.displayWithdrawDiv)
+        {
+            <div id="WithdrawDiv" style="max-width:@(this.widthText)px;">
+                <div class="ui attached red message" style="display:block;">
+                    <div class="header">@Questions.WithdrawalReason</div>
+                </div>
+                <div class="ui form attached fluid segment">
+                    <p>@Labels.TransactionWithdrawalInformation</p>
+                    <div class="field">
+                        <textarea id="ReasonTextBox" name="ReasonTextBox" rows="5" @bind="this.reasonText" @bind:after="this.ReasonTextBox_Changed"></textarea>
+                        @if (this.reasonRequiredFailed)
+                        {
+                            <span id="ReasonTextBoxRequired" class="error-message">@Labels.ThisFieldIsRequired</span>
+                        }
+                    </div>
+                    <input type="button" id="OKButton" name="OKButton" value="@Titles.OK" class="ui red small submit button" @onclick="this.OkButton_Click" />
+                    <span class="spacer">&nbsp;</span>
+                    <input type="button" id="CancelButton" name="CancelButton" value="@Titles.Cancel" class="ui red small submit button" />
+                </div>
+                <div class="ui bottom attached red info message"><i class='icon help'></i>@Raw(Questions.AreYouSure)</div>
+            </div>
+        }
+
+        @* HiddenFields.cs: written client-side by TransactionChecklist.js, read through JS interop. *@
+        @if (this.displayEmailHidden)
+        {
+            <input type="hidden" id="EmailHidden" name="EmailHidden" />
+        }
+
+        @* Footer.cs: message label *@
+        <span class="@this.messageCssClass">@Raw(this.messageText)</span>
+    </span>
+</span>

@@ -1,0 +1,77 @@
+@*
+Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+
+This file is part of MixERP.
+
+MixERP is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+MixERP is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with MixERP.  If not, see <http://www.gnu.org/licenses />.
+*@
+@page "/Modules/Inventory/Setup/Stores.mix"
+@namespace MixERP.Net.Core.Modules.Inventory.Setup
+@attribute [Authorize]
+@inherits MixERPUserControl
+@rendermode InteractiveServer
+
+@* ScrudPlaceholder + new Scrud{...} *@
+<Scrud KeyColumn="store_id"
+       TableSchema="office"
+       Table="stores"
+       ViewSchema="office"
+       View="store_scrud_view"
+       DisplayFields="@this.displayFields"
+       DisplayViews="@this.displayViews"
+       UseDisplayViewsAsParents="true"
+       Text="@this.text" />
+
+@code {
+    private string text;
+    private string displayFields;
+    private string displayViews;
+
+    public override void OnControlLoad(object sender, EventArgs e)
+    {
+        this.displayFields = GetDisplayFields();
+        this.displayViews = GetDisplayViews();
+
+        this.text = Titles.Stores;
+    }
+
+    private static string GetDisplayFields()
+    {
+        List<string> displayFields = new List<string>();
+        ScrudHelper.AddDisplayField(displayFields, "office.store_types.store_type_id",
+            DbConfig.GetDbParameter(AppUsers.GetCurrentUserDB(), "StoreTypeDisplayField"));
+        ScrudHelper.AddDisplayField(displayFields, "core.accounts.account_id",
+            DbConfig.GetDbParameter(AppUsers.GetCurrentUserDB(), "AccountDisplayField"));
+        ScrudHelper.AddDisplayField(displayFields, "office.offices.office_id",
+            DbConfig.GetDbParameter(AppUsers.GetCurrentUserDB(), "OfficeDisplayField"));
+        ScrudHelper.AddDisplayField(displayFields, "office.cash_repositories.cash_repository_id",
+            DbConfig.GetDbParameter(AppUsers.GetCurrentUserDB(), "CashRepositoryDisplayField"));
+        ScrudHelper.AddDisplayField(displayFields, "core.sales_taxes.sales_tax_id",
+            DbConfig.GetDbParameter(AppUsers.GetCurrentUserDB(), "SalesTaxDisplayField"));
+        return string.Join(",", displayFields);
+    }
+
+    private static string GetDisplayViews()
+    {
+        List<string> displayViews = new List<string>();
+        ScrudHelper.AddDisplayView(displayViews, "office.store_types.store_type_id", "office.store_type_scrud_view");
+        ScrudHelper.AddDisplayView(displayViews, "core.accounts.account_id", "core.cash_account_selector_view");
+        ScrudHelper.AddDisplayView(displayViews, "office.offices.office_id", "office.office_scrud_view");
+        ScrudHelper.AddDisplayView(displayViews, "office.cash_repositories.cash_repository_id",
+            "office.cash_repository_scrud_view");
+        ScrudHelper.AddDisplayView(displayViews, "core.sales_taxes.sales_tax_id", "core.sales_tax_scrud_view");
+
+        return string.Join(",", displayViews);
+    }
+}

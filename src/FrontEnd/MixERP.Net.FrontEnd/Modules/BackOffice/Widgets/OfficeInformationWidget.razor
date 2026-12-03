@@ -1,0 +1,98 @@
+@*
+Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+
+This file is part of MixERP.
+
+MixERP is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+MixERP is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
+*@
+@namespace MixERP.Net.Core.Modules.BackOffice.Widgets
+@attribute [WidgetSource("/Modules/BackOffice/Widgets/OfficeInformationWidget.ascx")]
+@inherits MixERPWidget
+@using MixERP.Net.Core.Modules.BackOffice.Data
+@using MixERP.Net.Entities.Audit
+@using Microsoft.AspNetCore.Mvc.Rendering
+
+@* Dashboard widget (static, no server events). Placeholder1 + CreateWidget(): the HtmlGenericControl tree is
+   rendered as markup; the list is built with HtmlControlHelper.AddListItem (<li>key : value</li>). *@
+<div id="OfficeInformationWidget" class="four wide column widget">
+    <div class="ui attached segment">
+        <div class="ui left floated column">
+            <div class="ui header">@this.header</div>
+        </div>
+        <div class="ui right floated column">
+            <i class="expand disabled icon"></i>
+            <i class="move icon"></i>
+            <i class="help icon"></i>
+            <i class="close icon"></i>
+        </div>
+    </div>
+    <div class="ui attached segment">
+        @if (this.content != null)
+        {
+            @((MarkupString)this.content)
+        }
+    </div>
+</div>
+
+@code {
+    private string header;
+    private string content;
+
+    public override AccessLevel AccessLevel
+    {
+        get { return AccessLevel.Everyone; }
+    }
+
+    public override void OnControlLoad(object sender, EventArgs e)
+    {
+        this.CreateWidget();
+    }
+
+    private void CreateWidget()
+    {
+        this.CreateHeader();
+        this.CreateContent();
+    }
+
+    private void CreateContent()
+    {
+        int userId = AppUsers.GetCurrent().View.UserId.ToInt();
+
+        if (userId.Equals(0))
+        {
+            return;
+        }
+
+        DbGetOfficeInformationModelResult model = Audit.GetOfficeInformationModel(AppUsers.GetCurrentUserDB(), userId);
+
+        TagBuilder ul = new TagBuilder("ul");
+
+        HtmlControlHelper.AddListItem(ul, Titles.YourOffice, model.Office);
+        HtmlControlHelper.AddListItem(ul, Titles.LoggedInTo, model.LoggedInTo);
+        HtmlControlHelper.AddListItem(ul, Titles.LastLoginIP, model.LastLoginIp);
+        HtmlControlHelper.AddListItem(ul, Titles.LastLoginOn, model.LastLoginOn);
+        HtmlControlHelper.AddListItem(ul, Titles.CurrentIP, model.CurrentIp);
+        HtmlControlHelper.AddListItem(ul, Titles.CurrentLoginOn, model.CurrentLoginOn);
+        HtmlControlHelper.AddListItem(ul, Titles.Role, model.Role);
+        HtmlControlHelper.AddListItem(ul, Titles.Department, model.Department);
+
+        // ToMarkupString HTML-encodes the text content (HtmlGenericControl.InnerText did too).
+        this.content = ul.ToMarkupString();
+    }
+
+    private void CreateHeader()
+    {
+        this.header = Titles.OfficeInformation;
+    }
+}

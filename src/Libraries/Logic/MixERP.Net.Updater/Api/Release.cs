@@ -1,3 +1,4 @@
+﻿using Markdig;
 using MixERP.Net.Common;
 using System;
 using System.Collections.Generic;
@@ -6,6 +7,16 @@ namespace MixERP.Net.Updater.Api
 {
     public class Release
     {
+        // PHP Markdown Extra equivalent of the legacy MarkdownDeep ExtraMode (tables, fenced code [core], footnotes,
+        // definition lists, abbreviations, {#id .class} header attributes); raw HTML passes through, matching SafeMode = false.
+        private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder()
+            .UsePipeTables()
+            .UseFootnotes()
+            .UseDefinitionLists()
+            .UseAbbreviations()
+            .UseGenericAttributes()
+            .Build();
+
         public string Id { get; set; }
         public string Name { get; set; }
         public string TagName { get; set; }
@@ -42,11 +53,8 @@ namespace MixERP.Net.Updater.Api
 
         private static string ParseMarkdown(string markdown)
         {
-            var md = new MarkdownDeep.Markdown();
-            md.ExtraMode = true;
-            md.SafeMode = false;
-
-            return md.Transform(markdown);
+            // A GitHub release body can be null; render it as empty output.
+            return Markdown.ToHtml(markdown ?? string.Empty, Pipeline);
         }
     }
 }

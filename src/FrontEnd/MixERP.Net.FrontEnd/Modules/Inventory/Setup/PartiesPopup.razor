@@ -1,0 +1,82 @@
+@*
+Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+
+This file is part of MixERP.
+
+MixERP is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+MixERP is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with MixERP.  If not, see <http://www.gnu.org/licenses />.
+*@
+@page "/Modules/Inventory/Setup/PartiesPopup.mix"
+@namespace MixERP.Net.Core.Modules.Inventory.Setup
+@attribute [Authorize]
+@attribute [MasterPage("~/MixERPBlankMaster.Master")]
+@inherits MixERPUserControl
+@layout MixERPBlankMaster
+@rendermode InteractiveServer
+@inject ClientPageRegistry Registry
+@inject IJSRuntime JS
+
+@* MasterPageId="MixERPBlankMaster.Master" → @layout MixERPBlankMaster. Opened in a colorbox iframe (modal=1);
+   ScrudForm reads the query values from the NavigationManager URI. ScrudPlaceholder + new Scrud{...} *@
+<div class="container" id="container">
+    <Scrud KeyColumn="@PartyScrudDefinition.KeyColumn"
+           TableSchema="@PartyScrudDefinition.TableSchema"
+           Table="@PartyScrudDefinition.Table"
+           ViewSchema="@PartyScrudDefinition.ViewSchema"
+           View="@PartyScrudDefinition.View"
+           Exclude="@PartyScrudDefinition.Exclude"
+           DisplayFields="@this.displayFields"
+           DisplayViews="@this.displayViews"
+           Description="@this.description"
+           Text="@this.text" />
+</div>
+
+@* Was <script src="../Scripts/Setup/Parties.js"></script>; the blank layout's head section is after the libraries bundle
+   (jQuery), and Parties.js only registers delegated handlers at parse time. *@
+<SectionContent SectionName="ContentPlaceHolderHead">
+    <script src="/_content/MixERP.Net.Core.Modules.Inventory/scripts/setup/Parties.js"></script>
+</SectionContent>
+
+@code {
+    private string text;
+    private string description;
+    private string displayFields;
+    private string displayViews;
+
+    public override void OnControlLoad(object sender, EventArgs e)
+    {
+        this.displayFields = PartyScrudDefinition.GetDisplayFields();
+        this.displayViews = PartyScrudDefinition.GetDisplayViews();
+
+        this.description = PartyScrudDefinition.GetDescription();
+        this.text = PartyScrudDefinition.GetText();
+
+        PartyScrudDefinition.RegisterJavascript(this.Registry);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            try
+            {
+                // Delivers "PartiesPopup_Vars" in the circuit (the prerendered copy came from the layout outlet).
+                await this.Registry.FlushAsync(this.JS).ConfigureAwait(true);
+            }
+            catch (JSDisconnectedException)
+            {
+                // The circuit closed before the script could run; there is no page to bind to.
+            }
+        }
+    }
+}

@@ -1,4 +1,4 @@
-/* PetaPoco v4.0.3 - A Tiny ORMish thing for your POCO's.
+﻿/* PetaPoco v4.0.3 - A Tiny ORMish thing for your POCO's.
  * Copyright © 2011 Topten Software.  All Rights Reserved.
  * 
  * Apache License 2.0 - http://www.toptensoftware.com/petapoco/license
@@ -14,7 +14,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using System.Configuration;
+using Microsoft.Extensions.Configuration;
 using System.Data.Common;
 using System.Data;
 using System.Text.RegularExpressions;
@@ -157,16 +157,29 @@ namespace PetaPoco
 
         public Database(string connectionStringName)
         {
+            IConfigurationSection connectionStrings = PetaPocoConfiguration.Configuration.GetSection("ConnectionStrings");
+
             // Use first?
             if (connectionStringName == "")
-                connectionStringName = ConfigurationManager.ConnectionStrings[0].Name;
+            {
+                IConfigurationSection first = connectionStrings.GetChildren().FirstOrDefault();
+                if (first == null)
+                    throw new InvalidOperationException("Can't find a connection string with the name '" + connectionStringName + "'");
+                connectionStringName = first.Key;
+            }
 
             // Work out connection string and provider name
+            // Supports "ConnectionStrings:{name}" = "<cs>" (with optional "ConnectionStrings:{name}_ProviderName")
+            // and "ConnectionStrings:{name}" = { "ConnectionString": "<cs>", "ProviderName": "<provider>" }.
+            IConfigurationSection entry = connectionStrings.GetSection(connectionStringName);
+            string connectionString = entry.Value ?? entry["ConnectionString"];
+
             var providerName = "System.Data.SqlClient";
-            if (ConfigurationManager.ConnectionStrings[connectionStringName] != null)
+            if (connectionString != null)
             {
-                if (!string.IsNullOrEmpty(ConfigurationManager.ConnectionStrings[connectionStringName].ProviderName))
-                    providerName = ConfigurationManager.ConnectionStrings[connectionStringName].ProviderName;
+                string configuredProvider = entry["ProviderName"] ?? connectionStrings[connectionStringName + "_ProviderName"];
+                if (!string.IsNullOrEmpty(configuredProvider))
+                    providerName = configuredProvider;
             }
             else
             {
@@ -174,7 +187,7 @@ namespace PetaPoco
             }
 
             // Store factory and connection string
-            _connectionString = ConfigurationManager.ConnectionStrings[connectionStringName].ConnectionString;
+            _connectionString = connectionString;
             _providerName = providerName;
             CommonConstruct();
         }
@@ -199,7 +212,10 @@ namespace PetaPoco
             ForceDateTimesToUtc = true;
 
             if (_providerName != null)
+            {
+                PetaPocoConfiguration.EnsureProviderFactoriesRegistered();
                 _factory = DbProviderFactories.GetFactory(_providerName);
+            }
 
             string dbtype = (_factory == null ? _sharedConnection.GetType() : _factory.GetType()).Name;
 

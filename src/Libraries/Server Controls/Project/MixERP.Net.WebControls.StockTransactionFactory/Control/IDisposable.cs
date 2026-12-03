@@ -17,42 +17,69 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
+using System.Collections.Generic;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using MixERP.Net.WebControls.Common;
-using System.Web.UI.HtmlControls;
-using System.Web.UI.WebControls;
 
 namespace MixERP.Net.WebControls.StockTransactionFactory
 {
     public sealed partial class StockTransactionForm
     {
+        /// <summary>
+        ///     The embedded DateTextBox component instance (@ref). Owned by the Blazor renderer.
+        /// </summary>
         private DateTextBox dateTextBox;
-        private bool disposed;
-        private HiddenField itemCodeHidden;
-        private HiddenField itemIdHidden;
-        private HiddenField modeHidden;
-        private HiddenField partyCodeHidden;
-        private HtmlInputText partyCodeInputText;
-        private HiddenField partyIdHidden;
-        private PlaceHolder placeHolder;
-        private HiddenField priceTypeIdHidden;
-        private HiddenField productGridViewDataHidden;
-        private HtmlInputText referenceNumberInputText;
-        private HiddenField salesPersonIdHidden;
-        private HiddenField shipperIdHidden;
-        private HiddenField shippingAddressCodeHidden;
-        private HtmlTextArea statementReferenceTextArea;
-        private HiddenField storeIdHidden;
-        private HtmlGenericControl title;
-        private HiddenField tranIdCollectionHidden;
-        private HiddenField unitIdHidden;
-        private HiddenField unitNameHidden;
 
-        public override void Dispose()
+        private bool disposed;
+        private TagBuilder itemCodeHidden;
+        private TagBuilder itemIdHidden;
+        private TagBuilder modeHidden;
+        private TagBuilder partyCodeHidden;
+        private TagBuilder partyCodeInputText;
+        private TagBuilder partyIdHidden;
+
+        /// <summary>
+        ///     The former PlaceHolder: the sections in render order.
+        /// </summary>
+        private List<RenderFragment> placeHolder;
+
+        private TagBuilder priceTypeIdHidden;
+        private TagBuilder productGridViewDataHidden;
+        private TagBuilder referenceNumberInputText;
+        private TagBuilder salesPersonIdHidden;
+        private TagBuilder shipperIdHidden;
+        private TagBuilder shippingAddressCodeHidden;
+        private TagBuilder statementReferenceTextArea;
+
+        /// <summary>
+        ///     Text of the StatementReference textarea (the former HtmlTextArea.Value).
+        /// </summary>
+        private string statementReferenceText;
+
+        private TagBuilder storeIdHidden;
+        private TagBuilder title;
+        private TagBuilder tranIdCollectionHidden;
+        private TagBuilder unitIdHidden;
+        private TagBuilder unitNameHidden;
+
+        private PersistingComponentStateSubscription persistingSubscription;
+
+        /// <summary>
+        ///     Signature of the parameter values the form was last created from.
+        /// </summary>
+        private string parameterSignature;
+
+        /// <summary>
+        ///     True after the form was recreated for new parameter values, until the next render ran its scripts.
+        /// </summary>
+        private bool rebuildPending;
+
+        public void Dispose()
         {
             if (!this.disposed)
             {
                 this.Dispose(true);
-                base.Dispose();
             }
         }
 
@@ -63,125 +90,33 @@ namespace MixERP.Net.WebControls.StockTransactionFactory
                 return;
             }
 
-            if (this.dateTextBox != null)
-            {
-                this.dateTextBox.Dispose();
-                this.dateTextBox = null;
-            }
+            // The DateTextBox and Attachment child components are disposed by the Blazor renderer;
+            // only the reference is released here.
+            this.dateTextBox = null;
 
-            if (this.itemCodeHidden != null)
-            {
-                this.itemCodeHidden.Dispose();
-                this.itemCodeHidden = null;
-            }
+            this.itemCodeHidden = null;
+            this.itemIdHidden = null;
+            this.modeHidden = null;
+            this.partyCodeHidden = null;
+            this.partyCodeInputText = null;
+            this.partyIdHidden = null;
+            this.priceTypeIdHidden = null;
+            this.productGridViewDataHidden = null;
+            this.referenceNumberInputText = null;
+            this.statementReferenceTextArea = null;
+            this.statementReferenceText = null;
+            this.salesPersonIdHidden = null;
+            this.shipperIdHidden = null;
+            this.shippingAddressCodeHidden = null;
+            this.storeIdHidden = null;
+            this.title = null;
+            this.tranIdCollectionHidden = null;
+            this.unitIdHidden = null;
+            this.unitNameHidden = null;
+            this.placeHolder = null;
+            this.restoredState = null;
 
-            if (this.itemIdHidden != null)
-            {
-                this.itemIdHidden.Dispose();
-                this.itemIdHidden = null;
-            }
-
-            if (this.modeHidden != null)
-            {
-                this.modeHidden.Dispose();
-                this.modeHidden = null;
-            }
-
-            if (this.partyCodeHidden != null)
-            {
-                this.partyCodeHidden.Dispose();
-                this.partyCodeHidden = null;
-            }
-
-            if (this.partyCodeInputText != null)
-            {
-                this.partyCodeInputText.Dispose();
-                this.partyCodeInputText = null;
-            }
-
-            if (this.partyIdHidden != null)
-            {
-                this.partyIdHidden.Dispose();
-                this.partyIdHidden = null;
-            }
-
-            if (this.priceTypeIdHidden != null)
-            {
-                this.priceTypeIdHidden.Dispose();
-                this.priceTypeIdHidden = null;
-            }
-
-            if (this.productGridViewDataHidden != null)
-            {
-                this.productGridViewDataHidden.Dispose();
-                this.productGridViewDataHidden = null;
-            }
-
-            if (this.referenceNumberInputText != null)
-            {
-                this.referenceNumberInputText.Dispose();
-                this.referenceNumberInputText = null;
-            }
-
-            if (this.statementReferenceTextArea != null)
-            {
-                this.statementReferenceTextArea.Dispose();
-                this.statementReferenceTextArea = null;
-            }
-
-            if (this.salesPersonIdHidden != null)
-            {
-                this.salesPersonIdHidden.Dispose();
-                this.salesPersonIdHidden = null;
-            }
-
-            if (this.shipperIdHidden != null)
-            {
-                this.shipperIdHidden.Dispose();
-                this.shipperIdHidden = null;
-            }
-
-            if (this.shippingAddressCodeHidden != null)
-            {
-                this.shippingAddressCodeHidden.Dispose();
-                this.shippingAddressCodeHidden = null;
-            }
-
-            if (this.storeIdHidden != null)
-            {
-                this.storeIdHidden.Dispose();
-                this.storeIdHidden = null;
-            }
-
-            if (this.title != null)
-            {
-                this.title.Dispose();
-                this.title = null;
-            }
-
-            if (this.tranIdCollectionHidden != null)
-            {
-                this.tranIdCollectionHidden.Dispose();
-                this.tranIdCollectionHidden = null;
-            }
-
-            if (this.unitIdHidden != null)
-            {
-                this.unitIdHidden.Dispose();
-                this.unitIdHidden = null;
-            }
-
-            if (this.unitNameHidden != null)
-            {
-                this.unitNameHidden.Dispose();
-                this.unitNameHidden = null;
-            }
-
-            if (this.placeHolder != null)
-            {
-                this.placeHolder.Dispose();
-                this.placeHolder = null;
-            }
+            this.persistingSubscription.Dispose();
 
             this.disposed = true;
         }

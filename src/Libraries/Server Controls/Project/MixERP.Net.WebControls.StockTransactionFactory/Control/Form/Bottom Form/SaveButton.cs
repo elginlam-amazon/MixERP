@@ -17,23 +17,19 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
+using Microsoft.AspNetCore.Mvc.Rendering;
 using MixERP.Net.i18n.Resources;
-using System.Web.UI.HtmlControls;
 
 namespace MixERP.Net.WebControls.StockTransactionFactory
 {
     public partial class StockTransactionForm
     {
-        private static void AddSaveButton(HtmlGenericControl container)
+        private static void AddSaveButton(TagBuilder container)
         {
-            using (HtmlInputButton saveButton = new HtmlInputButton())
-            {
-                saveButton.ID = "SaveButton";
-                saveButton.Attributes.Add("class", "small ui red button");
-                saveButton.Value = Titles.Save;
-
-                container.Controls.Add(saveButton);
-            }
+            TagBuilder saveButton = CreateInput("SaveButton", "button");
+            saveButton.Attributes["class"] = "small ui red button";
+            saveButton.Attributes["value"] = Titles.Save;
+            container.InnerHtml.AppendHtml(saveButton);
         }
     }
 }

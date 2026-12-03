@@ -1,0 +1,12 @@
+@* Forms authentication's loginUrl redirect for routes rendered through AuthorizeRouteView
+   (/SignIn.aspx?ReturnUrl=<current path>). Static SSR requests are normally challenged earlier by the cookie
+   authentication handler, which issues the same redirect. *@
+@inject NavigationManager Navigation
+
+@code {
+    protected override void OnInitialized()
+    {
+        string returnUrl = "/" + this.Navigation.ToBaseRelativePath(this.Navigation.Uri);
+        this.Navigation.NavigateTo("SignIn.aspx?ReturnUrl=" + Uri.EscapeDataString(returnUrl), forceLoad: true);
+    }
+}

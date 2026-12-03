@@ -1,0 +1,112 @@
+@*
+Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+
+This file is part of MixERP.
+
+MixERP is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+MixERP is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with MixERP.  If not, see <http://www.gnu.org/licenses />.
+*@
+@page "/Modules/Inventory/Entry/TransferDelivery.mix"
+@namespace MixERP.Net.Core.Modules.Inventory.Entry
+@attribute [Authorize]
+@inherits MixERPUserControl
+@implements ITransaction
+@rendermode InteractiveServer
+@using MixERP.Net.Core.Modules.Inventory.Data.Transactions
+@inject IJSRuntime JS
+
+@if (!this.isValidRequest)
+{
+    @* <h1> with InnerHtml = Warnings.AccessIsDenied (not encoded), and nothing else. *@
+    <h1>@((MarkupString)Warnings.AccessIsDenied)</h1>
+}
+else
+{
+    @* Placeholder1 + new FormView{...} (StockAdjustmentFactory) with the shipper and source store selects. *@
+    <FormView Text="@this.text"
+              StoreServiceUrl="/Modules/Inventory/Services/ItemData.asmx/GetStores"
+              ItemServiceUrl="/Modules/Inventory/Services/ItemData.asmx/GetItems"
+              UnitServiceUrl="/Modules/Inventory/Services/ItemData.asmx/GetUnits"
+              ItemPopupUrl="/Modules/Inventory/Setup/ItemsPopup.mix?modal=1&CallBackFunctionName=loadItems&AssociatedControlId=ItemIdHidden"
+              ItemIdQuerySericeUrl="/Modules/Inventory/Services/ItemData.asmx/GetItemCodeByItemId"
+              ShippingCompanyServiceUrl="/Modules/Inventory/Services/ItemData.asmx/GetShippers"
+              DisplayShipper="true"
+              DisplaySourceStore="true"
+              ValidateSides="false"
+              HideSides="true"
+              Catalog="@this.catalog"
+              OfficeId="@this.officeId" />
+    @* Not in the original TransferDelivery.ascx although ItemPopupUrl targets it (AssociatedControlId=ItemIdHidden) and
+       FormView.js reads #ItemIdHidden; added as for Entry/Transfer and Entry/TransferRequest (MODULE CONTRACT). *@
+    <input type="hidden" id="ItemIdHidden" />
+}
+
+@* Was the inline <script> of TransferDelivery.ascx: GetModel preload + the save callback. *@
+<SectionContent SectionName="BottomScriptContentPlaceholder">
+    <script src="/_content/MixERP.Net.Core.Modules.Inventory/scripts/entry/TransferDelivery.js"></script>
+</SectionContent>
+
+@code {
+    private bool isValidRequest;
+    private string text;
+    private string catalog;
+    private int officeId;
+
+    [SupplyParameterFromQuery(Name = "RequestId")]
+    public string RequestIdQuery { get; set; }
+
+    public override void OnControlLoad(object sender, EventArgs e)
+    {
+        long tranId = Conversion.TryCastLong(this.RequestIdQuery);
+
+        if (!this.IsValidStockTransferRequestId(tranId))
+        {
+            this.isValidRequest = false;
+            return;
+        }
+
+        this.isValidRequest = true;
+        this.text = Titles.StockTransferDelivery;
+        this.catalog = AppUsers.GetCurrentUserDB();
+        this.officeId = AppUsers.GetCurrent().View.OfficeId.ToInt();
+    }
+
+    private bool IsValidStockTransferRequestId(long requestId)
+    {
+        if (requestId <= 0)
+        {
+            return false;
+        }
+
+        return StockTransferRequest.IsValidStockTransferRequestId(AppUsers.GetCurrentUserDB(), requestId);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || !this.isValidRequest)
+        {
+            return;
+        }
+
+        try
+        {
+            // Was $(document).ready(...): load the request's items into the FormView grid once the interactive
+            // FormView markup exists (the script waits for FormView.js to bind #TransferGridView).
+            await this.JS.InvokeVoidAsync("initInventoryTransferDelivery").ConfigureAwait(true);
+        }
+        catch (JSDisconnectedException)
+        {
+            // The circuit closed before the script could run; there is no page to bind to.
+        }
+    }
+}

@@ -108,7 +108,7 @@ namespace MixERP.Net.Core.Modules.Sales.Data.Transactions
                 }
                 else
                 {
-                    command.Parameters.AddWithValue("@PostedDate", postedDate);
+                    command.Parameters.Add(new NpgsqlParameter("@PostedDate", NpgsqlTypes.NpgsqlDbType.Date) { Value = postedDate.Value });
                 }
 
                 command.Parameters.AddWithValue("@BankInstrumentCode", bankInstrumentCode);

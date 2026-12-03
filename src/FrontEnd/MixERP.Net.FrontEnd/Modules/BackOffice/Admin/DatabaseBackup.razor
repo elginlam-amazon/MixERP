@@ -1,0 +1,176 @@
+@*
+Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+
+This file is part of MixERP.
+
+MixERP is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+MixERP is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with MixERP.  If not, see <http://www.gnu.org/licenses />.
+*@
+@page "/Modules/BackOffice/Admin/DatabaseBackup.mix"
+@namespace MixERP.Net.Core.Modules.BackOffice.Admin
+@attribute [Authorize]
+@inherits MixERPUserControl
+@using System.Collections.ObjectModel
+@using System.IO
+@using MixERP.Net.Common.Models
+@using MixERP.Net.Core.Modules.BackOffice.Services
+
+@* Static SSR: no server events. The backup runs over SignalR (DbHub.BackupDatabase) from DatabaseBackup.ascx.js;
+   the layout calls connectionListener() after the hub connection has started. *@
+
+@* Placeholder1 *@
+@* CreateHeader *@
+<h1>@Titles.BackupDatabase</h1>
+
+@* CreateFormSegment *@
+<div class="ui form segment">
+    <div class="inline fields">
+        @* CreateBackupNameField *@
+        <div class="field">
+            <label for="BackupNameInputText">@Titles.EnterBackupName</label>
+            <input name="BackupNameInputText" type="text" id="BackupNameInputText" value="@this.backupName" />
+        </div>
+        @* CreateBackupButton *@
+        <input name="BackupButton" type="button" id="BackupButton" class="ui red button disabled loading" value="@Titles.BackupNow" />
+        @* CreateViewBackupButton *@
+        <input type="button" class="ui green button" onclick="$(&quot;#BackupModal&quot;).modal(&quot;show&quot;);" value="@Titles.ViewBackups" />
+    </div>
+
+    @* CreateBackupConsole *@
+    <h2 class="ui blue header initially hidden">@Titles.BackupConsole</h2>
+    <div id="Messages" style="overflow:auto;">
+        <div class="ui celled list"></div>
+    </div>
+</div>
+
+@* CreateGridModal *@
+<div id="BackupModal" class="ui large modal">
+    @* CreateCloseIcon *@
+    <i class="close icon"></i>
+    @* CreateModalHeader: the original set InnerText after adding the database icon, which replaced the icon. *@
+    <div class="header">@Titles.DatabaseBackups</div>
+    @* CreateModalContent *@
+    <div class="content">
+        @if (this.files != null)
+        {
+            @* new MixERPGridView(false) { CssClass += "relaxed" } — rendered only when BindGridView data-bound it. *@
+            <MixERPGridView HtmlEncode="false"
+                            CssClass="ui striped table relaxed"
+                            DataSource="@this.files"
+                            RowDataBound="@this.Grid_RowDataBound" />
+        }
+    </div>
+    @* CreateModalActions *@
+    <div class="actions">
+        <div class="ui black button">@Titles.Close</div>
+    </div>
+</div>
+
+<SectionContent SectionName="BottomScriptContentPlaceholder">
+    <script src="/Modules/BackOffice/Scripts/Admin/DatabaseBackup.ascx.js"></script>
+</SectionContent>
+
+@code {
+    private PostgreSQLServer server;
+    private string backupName;
+    private Collection<BackupFile> files;
+
+    public override AccessLevel AccessLevel
+    {
+        get { return AccessLevel.AdminOnly; }
+    }
+
+    public override void OnControlLoad(object sender, EventArgs e)
+    {
+        this.server = new PostgreSQLServer
+        {
+            BinDirectory = ConfigurationHelper.GetDbServerParameter("PostgreSQLBinDirectory"),
+            DatabaseBackupDirectory = ConfigurationHelper.GetDbServerParameter("DatabaseBackupDirectory"),
+            DatabaseName = AppUsers.GetCurrentUserDB(),
+            HostName = ConfigurationHelper.GetDbServerParameter("Server"),
+            PortNumber = Conversion.TryCastInteger(ConfigurationHelper.GetDbServerParameter("Port")),
+            UserId = ConfigurationHelper.GetDbServerParameter("UserId"),
+            Password = ConfigurationHelper.GetDbServerParameter("Password")
+        };
+
+        this.CreateBackupNameField();
+        this.BindGridView();
+    }
+
+    private void CreateBackupNameField()
+    {
+        this.server.Validate();
+
+        if (this.server.IsValid)
+        {
+            this.backupName = string.Format(CultureInfo.InvariantCulture, "{0}.{1}.{2}.{3}",
+                this.server.DatabaseName, AppUsers.GetCurrent().View.OfficeId.ToInt(),
+                AppUsers.GetCurrent().View.UserName, DateTime.Now.ToFileTime());
+        }
+    }
+
+    private void BindGridView()
+    {
+        //HostingEnvironment.MapPath(virtual path) — mapped exactly like DbHub does, so the listed files are the ones the hub writes.
+        string backupDirectory = VirtualPathMapper.MapPath(this.server.DatabaseBackupDirectory);
+
+        if (backupDirectory != null)
+        {
+            if (Directory.Exists(backupDirectory))
+            {
+                DirectoryInfo directory = new DirectoryInfo(backupDirectory);
+                Collection<BackupFile> backupFiles = new Collection<BackupFile>();
+
+                foreach (FileInfo fileInfo in directory.GetFiles("*.zip"))
+                {
+                    if (fileInfo != null)
+                    {
+                        BackupFile file = new BackupFile();
+
+                        string downloadPath =
+                            PageUtility.ResolveUrl(Path.Combine(this.server.DatabaseBackupDirectory, fileInfo.Name));
+
+                        file.Name = string.Format(CultureInfo.InvariantCulture,
+                            "<a href='{0}' target='_blank'>{1}</a>", downloadPath, fileInfo.Name);
+                        file.CreatedOn = fileInfo.CreationTime;
+                        file.LastWrittenOn = fileInfo.LastWriteTime;
+                        file.LastAccessedOn = fileInfo.LastAccessTime;
+
+                        backupFiles.Add(file);
+                    }
+                }
+
+                this.files = backupFiles;
+            }
+        }
+    }
+
+    private void Grid_RowDataBound(MixERPGridRowEventArgs e)
+    {
+        if (e.Row.RowType == MixERPGridRowType.Header)
+        {
+            for (int i = 0; i < e.Row.Cells.Count; i++)
+            {
+                e.Row.Cells[i].Text = Titles.Get(e.Row.Cells[i].Text);
+            }
+        }
+    }
+
+    internal sealed class BackupFile
+    {
+        public DateTime CreatedOn { get; set; }
+        public DateTime LastAccessedOn { get; set; }
+        public DateTime LastWrittenOn { get; set; }
+        public string Name { get; set; }
+    }
+}

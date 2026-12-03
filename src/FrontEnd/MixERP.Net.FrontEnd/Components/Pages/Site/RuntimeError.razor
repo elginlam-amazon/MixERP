@@ -1,0 +1,156 @@
+@*
+Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+
+This file is part of MixERP.
+
+MixERP is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+MixERP is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
+*@
+@*
+    Site/RuntimeError.aspx (+ .cs + designer), BackendMaster → static SSR page. Framework.MixERPException.RuntimeErrorPath
+    is "~/Site/RuntimeError" (the extensionless URL the WebForms friendly URLs served), hence both routes.
+    It derives from MixERPWebpage (SkipLoginCheck was never set), so it requires a signed-in user, as before.
+    The exception comes, in this order, from: the one-time token ?error=<token> (RuntimeErrorTokens, IMemoryCache — set
+    when no session could carry it: interactive circuits, the anonymous-safe /Site/Error exception endpoint), the
+    exception-handler re-execution (HttpContext.Items["ex"]) or Session["ex"] (MixERPException.Handle). The token is
+    removed when read. Details are shown only in Development or with DisplayErrorDetails=true, HTML-encoded.
+*@
+@page "/Site/RuntimeError"
+@page "/Site/RuntimeError.aspx"
+@namespace MixERP.Net.FrontEnd.Site
+@inherits MixERPWebpage
+@attribute [Authorize]
+@using MixERP.Net.Framework
+@using Microsoft.Extensions.Caching.Memory
+@using Microsoft.AspNetCore.Hosting
+@using Microsoft.Extensions.Configuration
+@using Microsoft.Extensions.Hosting
+@using Serilog
+@inject IWebHostEnvironment Environment
+@inject IConfiguration Configuration
+@inject IMemoryCache Cache
+
+@if (!this.IsRedirecting)
+{
+    <h1 class="ui red header">An Exception Occurred</h1>
+    <div class="ui divider"></div>
+    @* ExceptionLiteral: "<h2>{message}</h2>" (the message is now HTML-encoded — hardening) *@
+    @if (this.exceptionMessage != null)
+    {
+        <h2>@this.exceptionMessage</h2>
+    }
+    <a class="ui red button" href="javascript:history.go(-1);"><i class="long arrow left icon"></i>@Titles.Back</a>
+}
+
+@code {
+    private string exceptionMessage;
+    private MixERPExceptionInfo tokenInfo;
+
+    /// <summary>
+    ///     The one-time token of an exception handed over without a session (RuntimeErrorTokens.QueryKey).
+    /// </summary>
+    [SupplyParameterFromQuery(Name = RuntimeErrorTokens.QueryKey)]
+    public string ErrorToken { get; set; }
+
+    public RuntimeError()
+    {
+        //Page_Init
+        this.IsLandingPage = true;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        //One-time: the token is consumed on the first read, whether or not the details are displayed.
+        if (!string.IsNullOrWhiteSpace(this.ErrorToken))
+        {
+            HttpContext requestContext = this.RequestContext;
+            string owner = requestContext != null && requestContext.User != null && requestContext.User.Identity != null
+                ? requestContext.User.Identity.Name
+                : null;
+            this.tokenInfo = RuntimeErrorTokens.Take(this.Cache, this.ErrorToken, owner);
+        }
+
+        //Page_Load: SERVER_SOFTWARE was empty on the Visual Studio development server → the Development environment.
+        if (this.Environment.IsDevelopment())
+        {
+            //Display detailed error message on development.
+            await this.DisplayErrorAsync().ConfigureAwait(true);
+        }
+        else
+        {
+            string setting = this.Configuration["AppSettings:DisplayErrorDetails"] ?? this.Configuration["DisplayErrorDetails"];
+            bool displayError = "true".Equals(setting);
+
+            if (displayError)
+            {
+                await this.DisplayErrorAsync().ConfigureAwait(true);
+            }
+        }
+    }
+
+    private async Task DisplayErrorAsync()
+    {
+        HttpContext context = this.RequestContext;
+
+        if (context == null)
+        {
+            return;
+        }
+
+        string message = null;
+        string details = null;
+
+        //The same request (exception handler re-execution) carries the exception object itself.
+        Exception ex = context.Items[MixERPException.SessionKey] as Exception;
+
+        if (this.tokenInfo != null)
+        {
+            message = this.tokenInfo.Message;
+            details = this.tokenInfo.Details;
+        }
+        else if (ex != null)
+        {
+            message = ex.Message;
+            details = ex.ToString();
+        }
+        else
+        {
+            //Session["ex"] (stored by MixERPException.Handle before the redirect).
+            ISession session = context.Features.Get<Microsoft.AspNetCore.Http.Features.ISessionFeature>()?.Session;
+
+            if (session != null)
+            {
+                await session.LoadAsync().ConfigureAwait(true);
+            }
+
+            MixERPExceptionInfo info = MixERPException.GetFromSession(context);
+
+            if (info != null)
+            {
+                message = info.Message;
+                details = info.Details;
+            }
+        }
+
+        if (message != null)
+        {
+            Log.Verbose("Getting the innermost exception.");
+
+            Log.Verbose("Exception displayed to user.");
+
+            this.exceptionMessage = message;
+
+            Log.Warning("{Exception}.", details);
+        }
+    }
+}

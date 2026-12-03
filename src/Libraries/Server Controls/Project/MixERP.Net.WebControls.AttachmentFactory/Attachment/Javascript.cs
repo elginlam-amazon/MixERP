@@ -1,28 +1,20 @@
-﻿using MixERP.Net.Common;
+using MixERP.Net.Common;
 using MixERP.Net.Common.Helpers;
-using System.Security.Permissions;
-using System.Web;
-using System.Web.UI;
 using ConfigurationHelper = MixERP.Net.WebControls.AttachmentFactory.Helpers.ConfigurationHelper;
-
-[assembly:
-    WebResource("MixERP.Net.WebControls.AttachmentFactory.AttachmentFactory.js", "application/x-javascript",
-        PerformSubstitution = true)]
-[assembly:
-    WebResource("MixERP.Net.WebControls.AttachmentFactory.ajax-file-upload.js", "application/x-javascript",
-        PerformSubstitution = true)]
 
 namespace MixERP.Net.WebControls.AttachmentFactory
 {
     public sealed partial class Attachment
     {
-        [AspNetHostingPermission(SecurityAction.Demand, Level = AspNetHostingPermissionLevel.Minimal)]
+        // The two scripts are embedded with these manifest names (see the .csproj LogicalName) and served by
+        // MixERP.Net.Common's MapCommonEmbeddedScripts() endpoint (replaces [assembly: WebResource] + WebResource.axd).
+        private const string AjaxFileUploadScript = "MixERP.Net.WebControls.AttachmentFactory.ajax-file-upload.js";
+        private const string AttachmentFactoryScript = "MixERP.Net.WebControls.AttachmentFactory.AttachmentFactory.js";
+
         private void AddJavascript()
         {
-            JSUtility.AddJSReference(this.Page, "MixERP.Net.WebControls.AttachmentFactory.ajax-file-upload.js",
-                "AttachmentAjaxFileUpload", typeof (Attachment));
-            JSUtility.AddJSReference(this.Page, "MixERP.Net.WebControls.AttachmentFactory.AttachmentFactory.js",
-                "Attachment", typeof (Attachment));
+            JSUtility.AddJSReference(this.Registry, AjaxFileUploadScript, "AttachmentAjaxFileUpload", typeof(Attachment));
+            JSUtility.AddJSReference(this.Registry, AttachmentFactoryScript, "Attachment", typeof(Attachment));
         }
 
         private void RegisterJavascript()
@@ -33,7 +25,7 @@ namespace MixERP.Net.WebControls.AttachmentFactory
             script += JSUtility.GetVar("undoUploadServiceUrl", ConfigurationHelper.GetUndoUploadServiceUrl(this.Catalog));
             script += JSUtility.GetVar("uploadHandlerUrl", ConfigurationHelper.GetUploadHandlerUrl(this.Catalog));
 
-            PageUtility.RegisterJavascript("AttachmentUserControl_Resources", script, this.Page, true);
+            PageUtility.RegisterJavascript("AttachmentUserControl_Resources", script, this.Registry, true);
         }
     }
 }

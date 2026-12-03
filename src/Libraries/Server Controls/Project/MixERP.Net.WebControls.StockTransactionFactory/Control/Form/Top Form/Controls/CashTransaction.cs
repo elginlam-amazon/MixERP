@@ -17,42 +17,37 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
+using System.Collections.Generic;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using MixERP.Net.Common.Helpers;
 using MixERP.Net.i18n.Resources;
 using MixERP.Net.WebControls.StockTransactionFactory.Helpers;
-using System.Web.UI.HtmlControls;
 
 namespace MixERP.Net.WebControls.StockTransactionFactory
 {
     public partial class StockTransactionForm
     {
-        private void AddCashTransactionDivCell(HtmlTableRow row)
+        private void AddCashTransactionDivCell(ICollection<RenderFragment> row)
         {
-            using (HtmlTableCell cell = TableHelper.GetFieldCell())
+            TagBuilder cell = TableHelper.GetFieldCell();
+
+            if (this.ShowTransactionType)
             {
-                if (this.ShowTransactionType)
-                {
-                    using (HtmlGenericControl toggleCheckBox = HtmlControlHelper.GetToggleCheckBox())
-                    {
-                        toggleCheckBox.ID = "CashTransactionDiv";
-                        using (HtmlInputCheckBox cashTransactionInputCheckBox = new HtmlInputCheckBox())
-                        {
-                            cashTransactionInputCheckBox.ID = "CashTransactionInputCheckBox";
-                            cashTransactionInputCheckBox.Attributes.Add("checked", "checked");
-                            toggleCheckBox.Controls.Add(cashTransactionInputCheckBox);
-                        }
+                TagBuilder toggleCheckBox = HtmlControlHelper.GetToggleCheckBox();
+                toggleCheckBox.Attributes["id"] = "CashTransactionDiv";
 
-                        using (HtmlGenericControl label = HtmlControlHelper.GetLabel(Titles.CashTransaction))
-                        {
-                            toggleCheckBox.Controls.Add(label);
-                        }
+                TagBuilder cashTransactionInputCheckBox = CreateInput("CashTransactionInputCheckBox", "checkbox");
+                cashTransactionInputCheckBox.Attributes["checked"] = "checked";
+                toggleCheckBox.InnerHtml.AppendHtml(cashTransactionInputCheckBox);
 
-                        cell.Controls.Add(toggleCheckBox);
-                    }
-                }
+                TagBuilder label = HtmlControlHelper.GetLabel(Titles.CashTransaction);
+                toggleCheckBox.InnerHtml.AppendHtml(label);
 
-                row.Cells.Add(cell);
+                cell.InnerHtml.AppendHtml(toggleCheckBox);
             }
+
+            AddContent(row, cell);
         }
     }
 }

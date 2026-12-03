@@ -20,31 +20,20 @@ along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 using MixERP.Net.i18n.Resources;
 using System;
 using System.Collections.ObjectModel;
-using System.Web.UI.HtmlControls;
-using System.Web.UI.WebControls;
+using System.Threading.Tasks;
 
 namespace MixERP.Net.WebControls.StockTransactionViewFactory
 {
     public partial class StockTransactionView
     {
-        private void CreateMergeToDeliveryButton(HtmlGenericControl container)
+        // The button markup (rendered only when ShowMergeToDeliveryButton) is in StockTransactionView.razor.
+        private async Task MergeToDeliveryButton_Click()
         {
-            if (this.ShowMergeToDeliveryButton)
+            if (!await this.BeginPostBackAsync(SelectedItemsGuardScript).ConfigureAwait(true))
             {
-                this.mergeToDeliveryButton = new Button();
-                this.mergeToDeliveryButton.ID = "MergeToDeliveryButton";
-                this.mergeToDeliveryButton.CssClass = "ui button";
-                this.mergeToDeliveryButton.Text = Titles.MergeBatchToSalesDelivery;
-                this.mergeToDeliveryButton.OnClientClick = "if(!getSelectedItems()){return false;};";
-
-                this.mergeToDeliveryButton.Click += this.MergeToDeliveryButton_Click;
-
-                container.Controls.Add(this.mergeToDeliveryButton);
+                return;
             }
-        }
 
-        private void MergeToDeliveryButton_Click(object sender, EventArgs e)
-        {
             Collection<long> values = this.GetSelectedValues();
 
             if (this.IsValid(this.Catalog))
@@ -54,7 +43,7 @@ namespace MixERP.Net.WebControls.StockTransactionViewFactory
                     throw new Exception(Warnings.CannotMergeUrlNull);
                 }
 
-                this.Merge(values, MergeToDeliveryButtonUrl);
+                await this.MergeAsync(values, this.MergeToDeliveryButtonUrl).ConfigureAwait(true);
             }
         }
     }

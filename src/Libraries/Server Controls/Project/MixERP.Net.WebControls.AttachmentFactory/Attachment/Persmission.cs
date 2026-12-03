@@ -1,6 +1,6 @@
-﻿using MixERP.Net.Common.Helpers;
 using System;
 using System.Globalization;
+using MixERP.Net.Common.Helpers;
 
 namespace MixERP.Net.WebControls.AttachmentFactory
 {
@@ -8,12 +8,14 @@ namespace MixERP.Net.WebControls.AttachmentFactory
     {
         private void CheckPermission()
         {
+            this.warningText = null;
+
             var folder = Helpers.ConfigurationHelper.GetAttachmentsDirectory(this.Catalog);
             var writable = FileSystemHelper.IsDirectoryWritable(folder);
 
             if (!writable)
             {
-                this.warningLabel.InnerText = String.Format(CultureInfo.CurrentUICulture, "The directory \"{0}\" is write protected", folder);
+                this.warningText = String.Format(CultureInfo.CurrentUICulture, "The directory \"{0}\" is write protected", folder);
             }
         }
     }

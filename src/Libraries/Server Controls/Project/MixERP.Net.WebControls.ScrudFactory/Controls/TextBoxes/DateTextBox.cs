@@ -22,9 +22,7 @@ using MixERP.Net.Common.jQueryHelper;
 using MixERP.Net.i18n.Resources;
 using MixERP.Net.WebControls.ScrudFactory.Helpers;
 using System;
-using System.Web.UI;
-using System.Web.UI.HtmlControls;
-using System.Web.UI.WebControls;
+using System.Collections.Generic;
 
 namespace MixERP.Net.WebControls.ScrudFactory.Controls.TextBoxes
 {
@@ -47,9 +45,13 @@ namespace MixERP.Net.WebControls.ScrudFactory.Controls.TextBoxes
             return date.ToString("f");
         }
 
-        internal static void AddDateTextBox(HtmlTable htmlTable, string resourceClassName, string columnName, string defaultValue, bool isNullable, string validatorCssClass, bool disabled)
+        /// <param name="registry">
+        ///     The client page registry of the hosting page. The original passed a null page (resolved
+        ///     from the current request); the registry is now passed down from ScrudForm through AddField.
+        /// </param>
+        internal static void AddDateTextBox(IList<ScrudFormRow> rows, string resourceClassName, string columnName, string defaultValue, bool isNullable, string validatorCssClass, bool disabled, ClientPageRegistry registry)
         {
-            if (htmlTable == null)
+            if (rows == null)
             {
                 return;
             }
@@ -61,53 +63,50 @@ namespace MixERP.Net.WebControls.ScrudFactory.Controls.TextBoxes
 
             string id = columnName + "_textbox";
 
-            using (TextBox textBox = ScrudTextBox.GetTextBox(id, 100))
+            ScrudFieldControl textBox = ScrudTextBox.GetTextBox(id, 100);
+            textBox.ColumnName = columnName;
+
+            jQueryUI.AddjQueryUIDatePicker(registry, id, null, null);
+
+            string label = ScrudLocalizationHelper.GetResourceString(resourceClassName, columnName);
+
+            textBox.Value = GetLocalizedDate(defaultValue);
+            textBox.ReadOnly = disabled;
+            textBox.CssClass = "date";
+
+            ScrudValidator dateValidator = GetDateValidator(textBox, validatorCssClass);
+
+            if (!isNullable)
             {
-                jQueryUI.AddjQueryUIDatePicker(null, id, null, null);
-
-                string label = ScrudLocalizationHelper.GetResourceString(resourceClassName, columnName);
-
-                textBox.Text = GetLocalizedDate(defaultValue);
-                textBox.ReadOnly = disabled;
-                textBox.CssClass = "date";
-
-                using (CompareValidator dateValidator = GetDateValidator(textBox, validatorCssClass))
-                {
-                    if (!isNullable)
-                    {
-                        using (RequiredFieldValidator required = ScrudFactoryHelper.GetRequiredFieldValidator(textBox, validatorCssClass))
-                        {
-                            ScrudFactoryHelper.AddRow(htmlTable, label + Titles.RequiredFieldIndicator, textBox, dateValidator, required);
-                            return;
-                        }
-                    }
-
-                    ScrudFactoryHelper.AddRow(htmlTable, label, textBox, dateValidator);
-                }
+                ScrudValidator required = ScrudFactoryHelper.GetRequiredFieldValidator(textBox, validatorCssClass);
+                ScrudFactoryHelper.AddRow(rows, label + Titles.RequiredFieldIndicator, textBox, dateValidator, required);
+                return;
             }
+
+            ScrudFactoryHelper.AddRow(rows, label, textBox, dateValidator);
         }
 
-        private static CompareValidator GetDateValidator(Control controlToValidate, string cssClass)
+        private static ScrudValidator GetDateValidator(ScrudFieldControl controlToValidate, string cssClass)
         {
             if (controlToValidate == null)
             {
                 return null;
             }
 
-            using (CompareValidator validator = new CompareValidator())
+            ScrudValidator validator = new ScrudValidator
             {
-                validator.ID = controlToValidate.ID + "CompareValidator";
-                validator.ErrorMessage = @"<br/>" + Titles.InvalidDate;
-                validator.CssClass = cssClass;
-                validator.ControlToValidate = controlToValidate.ID;
-                validator.EnableClientScript = true;
-                validator.SetFocusOnError = true;
-                validator.Display = ValidatorDisplay.Dynamic;
-                validator.Type = ValidationDataType.Date;
-                validator.Operator = ValidationCompareOperator.DataTypeCheck;
+                Kind = ScrudValidatorKind.CompareDate,
+                Id = controlToValidate.Id + "CompareValidator",
+                ErrorMessage = @"<br/>" + Titles.InvalidDate,
+                CssClass = cssClass,
+                ControlToValidate = controlToValidate.Id,
+                EnableClientScript = true,
+                SetFocusOnError = true,
+                Display = "Dynamic",
+                Operator = ScrudCompareOperator.DataTypeCheck
+            };
 
-                return validator;
-            }
+            return validator;
         }
     }
 }

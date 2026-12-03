@@ -1,0 +1,195 @@
+@*
+Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+
+This file is part of MixERP.
+
+MixERP is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+MixERP is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
+@*
+    Reports/ReportViewer.aspx (+ .cs + designer), MixERPReportMaster → interactive page (the Update button postback
+    becomes an @onclick handler; the dynamic TextBoxes of ReportParameterTable become inputs bound to a dictionary).
+    ValidateRequest="false" has no Blazor equivalent (there is no request validation; values are passed as data).
+    Opened inside an iframe by Reports/{path} (ReportMaster) and by the module report links.
+    Render mode: interactive WITHOUT prerendering. The page supplies no HeadContent/SectionContent to the static
+    MixERPReportMaster layout, so nothing the layout renders depends on the prerender pass; without it the report file is
+    parsed and the report queries run once (in the circuit) instead of twice, and the report's registered scripts
+    (barcodes, QR codes, pie charts) run once, through ClientPageRegistry.FlushAsync, against the final DOM. The only
+    prerender-only output was the informational <meta name="generator"> tag the ReportEngine adds to the head.
+    <base href="/">: the "Close This Form" anchor uses href="javascript:void(0);" — href="#" would navigate the iframe to
+    "/#" (the base URL) instead of staying on the report.
+*@
+@page "/Reports/ReportViewer.aspx"
+@namespace MixERP.Net.FrontEnd.Reports
+@inherits MixERPWebReportPage
+@attribute [Authorize]
+@layout MixERPReportMaster
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@using System.Collections.ObjectModel
+@using System.IO
+@using MixERP.Net.ApplicationState.Cache
+@using MixERP.Net.i18n
+@using MixERP.Net.WebControls.ReportEngine.Helpers
+
+@if (!this.IsRedirecting)
+{
+    @* head placeholder was empty. *@
+    <div id="ReportParameterPanel" class="report-parameter hide" style="@this.reportParameterPanelStyle">
+        <table id="ReportParameterTable">
+            @foreach (ParameterRow row in this.rows)
+            {
+                <tr>
+                    <td>@((MarkupString)row.Label)</td>
+                    <td><input name="@row.TextBoxId" type="text" id="@row.TextBoxId" @bind="this.parameterValues[row.TextBoxId]" /></td>
+                </tr>
+            }
+            @if (this.rows.Count > 0)
+            {
+                <tr>
+                    <td></td>
+                    <td><input type="button" name="UpdateButton" value="@Titles.Update" id="UpdateButton" class="myButton report-button" @onclick="this.UpdateButton_Click" /></td>
+                </tr>
+            }
+        </table>
+        <a href="javascript:void(0);" onclick=" $('.report-parameter').toggle(500); " class="ui red button" style="float: right; padding: 4px;">Close This Form</a>
+    </div>
+
+    <div style="padding: 12px">
+        @* Placeholder1 *@
+        <WebReport @ref="this.report" Catalog="@this.catalog" AutoInitialize="@this.autoInitialize" Path="@this.reportPath" />
+    </div>
+}
+
+@code {
+    private sealed class ParameterRow
+    {
+        public string TextBoxId { get; set; }
+        public string Label { get; set; }
+    }
+
+    private WebReport report;
+    private string catalog;
+    private string reportPath;
+    private bool autoInitialize;
+    private string reportParameterPanelStyle;
+    private readonly List<ParameterRow> rows = new List<ParameterRow>();
+    private readonly Dictionary<string, string> parameterValues = new Dictionary<string, string>(StringComparer.Ordinal);
+
+    [SupplyParameterFromQuery(Name = "Id")]
+    public string Id { get; set; }
+
+    protected override void OnInitialized()
+    {
+        //Page_Init: report.Catalog = AppUsers.GetCurrentUserDB(); report.AutoInitialize = false; AddParameters().
+        this.catalog = AppUsers.GetCurrentUserDB();
+        this.autoInitialize = false;
+        this.reportPath = this.ReportPath();
+        this.AddParameters();
+    }
+
+    protected void UpdateButton_Click()
+    {
+        if (this.rows.Count.Equals(0))
+        {
+            return;
+        }
+
+        Collection<KeyValuePair<string, object>> list = new Collection<KeyValuePair<string, object>>();
+
+        foreach (ParameterRow row in this.rows)
+        {
+            string text;
+            this.parameterValues.TryGetValue(row.TextBoxId, out text);
+            list.Add(new KeyValuePair<string, object>("@" + row.TextBoxId.Replace("_text_box", ""), text ?? string.Empty));
+        }
+
+        //report.Path = ReportPath(): the Path parameter is bound to ReportPath() since OnInitialized (it is
+        //constant for the page), so the report already carries it here.
+        this.reportPath = this.ReportPath();
+
+        //Each WebForms postback created a new report, so the parameter collection started empty.
+        this.report.ParameterCollection.Clear();
+
+        foreach (var parameter in ParameterHelper.BindParameters(PageUtility.MapPath(this.ReportPath()), list))
+        {
+            this.report.AddParameterToCollection(parameter);
+        }
+
+        this.report.InitializeReport();
+    }
+
+    private void AddParameters()
+    {
+        Collection<KeyValuePair<string, string>> collection = this.GetParameters();
+
+        if (collection == null || collection.Count.Equals(0))
+        {
+            this.reportParameterPanelStyle = "display:none;";
+            //report.Path = ReportPath(); report.InitializeReport(): the report initializes itself while its
+            //parameters are set (before its first render), like the former Page_Init call.
+            this.reportPath = this.ReportPath();
+            this.autoInitialize = true;
+            return;
+        }
+
+        foreach (KeyValuePair<string, string> parameter in collection)
+        {
+            string textBoxId = parameter.Key.Replace("@", "") + "_text_box";
+            string resource = ResourceManager.GetString(ConfigurationHelper.GetReportParameter("ResourceClassName"), parameter.Key.Replace("@", ""));
+
+            string label = "<label for='" + textBoxId + "'>" + resource + "</label>";
+
+            if (parameter.Value.Equals("Date"))
+            {
+            }
+
+            this.AddRow(label, textBoxId);
+        }
+
+        //The Update button row (UpdateButton, Titles.Update, myButton report-button) is rendered after the rows.
+    }
+
+    private void AddRow(string label, string textBoxId)
+    {
+        if (textBoxId == null)
+        {
+            return;
+        }
+
+        this.rows.Add(new ParameterRow { Label = label, TextBoxId = textBoxId });
+
+        if (!this.parameterValues.ContainsKey(textBoxId))
+        {
+            this.parameterValues[textBoxId] = string.Empty;
+        }
+    }
+
+    private Collection<KeyValuePair<string, string>> GetParameters()
+    {
+        string path = PageUtility.MapPath(this.ReportPath());
+        Collection<KeyValuePair<string, string>> collection = ParameterHelper.GetParameters(path);
+        return collection;
+    }
+
+    private string ReportPath()
+    {
+        string reportId = this.Id;
+        string container = ConfigurationHelper.GetReportParameter("ReportContainer");
+
+        if (string.IsNullOrWhiteSpace(reportId))
+        {
+            return null;
+        }
+
+        return Path.Combine(container, reportId);
+    }
+}

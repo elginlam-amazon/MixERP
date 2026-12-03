@@ -1,0 +1,73 @@
+@*
+Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+
+This file is part of MixERP.
+
+MixERP is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+MixERP is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
+@*
+    Reports/ReportMaster.aspx (+ .cs + designer + its inline server-side script block (Page_Init)), BackendMaster →
+    static SSR page. Application/Routes.cs mapped "Reports/{path}" to this page; the literal routes
+    (/Reports/ReportViewer.aspx) outrank this parameter route, and /Reports/Print.html, /Reports/Assets/Header.html are
+    static files. Page_Init built an HtmlGenericControl iframe into IFramePlaceholder pointing to the report viewer.
+*@
+@page "/Reports/{path}"
+@namespace MixERP.Net.FrontEnd.Reports
+@inherits MixERPWebpage
+@attribute [Authorize]
+
+@if (!this.IsRedirecting)
+{
+    <SectionContent SectionName="ScriptContentPlaceholder">
+    </SectionContent>
+    <SectionContent SectionName="StyleSheetContentPlaceholder">
+        <style type="text/css">
+            #IFramePlaceholder {
+                width: 800px;
+            }
+
+            iframe {
+                min-height: 1000px;
+            }
+        </style>
+    </SectionContent>
+
+    @* ReportPlaceholder (always empty) *@
+    @* IFramePlaceholder *@
+    <iframe src="@this.iFrameSource" style="width:100%;border:1px solid #C0C0C0;"></iframe>
+
+    <SectionContent SectionName="BottomScriptContentPlaceholder">
+    </SectionContent>
+}
+
+@code {
+    private string iFrameSource;
+
+    /// <summary>
+    ///     The route value "path" (RouteData.Values["path"]).
+    /// </summary>
+    [Parameter]
+    public string Path { get; set; }
+
+    public ReportMaster()
+    {
+        //Page_Init
+        this.IsLandingPage = true;
+    }
+
+    protected override void OnParametersSet()
+    {
+        //Page_Init: ResolveUrl("~/Reports/ReportViewer.aspx?Id=" + RouteData.Values["path"]) (concatenated as is).
+        this.iFrameSource = PageUtility.ResolveUrl("~/Reports/ReportViewer.aspx?Id=" + this.Path);
+    }
+}

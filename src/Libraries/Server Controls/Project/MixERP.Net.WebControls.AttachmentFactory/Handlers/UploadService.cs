@@ -1,44 +1,28 @@
-﻿using MixERP.Net.ApplicationState.Cache;
 using System;
 using System.Collections.ObjectModel;
-using System.Reflection;
-using System.Security.Permissions;
-using System.Web;
-using System.Web.Script.Serialization;
-using System.Web.Script.Services;
-using System.Web.Services;
-using System.Web.Services.Protocols;
+using System.IO;
+using Microsoft.AspNetCore.Http;
+using MixERP.Net.ApplicationState.Cache;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 
 namespace MixERP.Net.WebControls.AttachmentFactory.Handlers
 {
-    [WebService(Namespace = "http://tempuri.org/")]
-    [WebServiceBinding(ConformsTo = WsiProfiles.BasicProfile1_1)]
-    [ScriptService]
-    [PermissionSet(SecurityAction.InheritanceDemand, Unrestricted = true)]
-    public class UploadService : WebService, IHttpHandlerFactory
+    /// <summary>
+    ///     Undo-upload service (formerly the ASMX WebService/IHttpHandlerFactory registered as FileUploadHanlder.asmx).
+    ///     <c>UndoUpload</c> is mapped at <c>POST /FileUploadHanlder.asmx/UndoUpload</c> by
+    ///     <see cref="AttachmentFactoryEndpoints.MapAttachmentFactoryEndpoints" />.
+    /// </summary>
+    [CLSCompliant(false)]
+    public class UploadService
     {
-        public IHttpHandler GetHandler(HttpContext context, string requestType, string url, string pathTranslated)
-        {
-            WebServiceHandlerFactory factory = new WebServiceHandlerFactory();
-            MethodInfo method = typeof (WebServiceHandlerFactory).GetMethod("CoreGetHandler",
-                BindingFlags.NonPublic | BindingFlags.Instance, null,
-                new Type[] {typeof (Type), typeof (HttpContext), typeof (HttpRequest), typeof (HttpResponse)}, null);
+        private readonly HttpContext context;
 
-            return (IHttpHandler) method.Invoke(factory, new object[]
-            {
-                this.GetType(),
-                context,
-                context.Request,
-                context.Response
-            });
+        public UploadService(HttpContext context)
+        {
+            this.context = context ?? throw new ArgumentNullException(nameof(context));
         }
 
-        public void ReleaseHandler(IHttpHandler handler)
-        {
-        }
-
-        [WebMethod]
-        [ScriptMethod(ResponseFormat = ResponseFormat.Xml)]
         public bool UndoUpload(string uploadedFilesJson)
         {
             Collection<Entities.Core.Attachment> uploads = GetAttachmentCollection(uploadedFilesJson);
@@ -46,13 +30,23 @@ namespace MixERP.Net.WebControls.AttachmentFactory.Handlers
             string attachmentsDirectory =
                 Helpers.ConfigurationHelper.GetAttachmentsDirectory(AppUsers.GetCurrentUserDB());
 
+            string root = Path.GetFullPath(Helpers.ConfigurationHelper.MapPath(this.context, attachmentsDirectory));
+            string rootWithSeparator = root.EndsWith(Path.DirectorySeparatorChar) ? root : root + Path.DirectorySeparatorChar;
+
             foreach (Entities.Core.Attachment upload in uploads)
             {
-                string path = this.Server.MapPath(attachmentsDirectory + upload.FilePath);
+                string path = Path.GetFullPath(Helpers.ConfigurationHelper.MapPath(this.context, attachmentsDirectory + upload.FilePath));
 
-                if (System.IO.File.Exists(path))
+                // FilePath comes from the browser: only files inside the attachments directory may be deleted
+                // (the upload handler only ever returns bare file names, so legitimate requests are unaffected).
+                if (!path.StartsWith(rootWithSeparator, StringComparison.Ordinal))
                 {
-                    System.IO.File.Delete(path);
+                    continue;
+                }
+
+                if (File.Exists(path))
+                {
+                    File.Delete(path);
                 }
             }
 
@@ -62,18 +56,28 @@ namespace MixERP.Net.WebControls.AttachmentFactory.Handlers
         public static Collection<Entities.Core.Attachment> GetAttachmentCollection(string json)
         {
             Collection<Entities.Core.Attachment> details = new Collection<Entities.Core.Attachment>();
-            var jss = new JavaScriptSerializer();
 
-            dynamic result = jss.Deserialize<dynamic>(json);
-
-            if (result != null)
+            if (string.IsNullOrWhiteSpace(json))
             {
-                foreach (dynamic item in result)
+                return details;
+            }
+
+            JToken result;
+
+            // Keep ISO-8601-looking strings (comments, file names) as text: JavaScriptSerializer did not convert them.
+            using (JsonTextReader reader = new JsonTextReader(new StringReader(json)) { DateParseHandling = DateParseHandling.None })
+            {
+                result = JToken.ReadFrom(reader);
+            }
+
+            if (result is JArray items)
+            {
+                foreach (JToken item in items)
                 {
                     Entities.Core.Attachment detail = new Entities.Core.Attachment();
-                    detail.Comment = item["Comment"];
-                    detail.FilePath = item["FilePath"];
-                    detail.OriginalFileName = item["OriginalFileName"];
+                    detail.Comment = (string)item["Comment"];
+                    detail.FilePath = (string)item["FilePath"];
+                    detail.OriginalFileName = (string)item["OriginalFileName"];
 
                     details.Add(detail);
                 }

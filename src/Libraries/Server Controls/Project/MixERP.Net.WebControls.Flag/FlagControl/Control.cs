@@ -1,104 +1,97 @@
-﻿using MixERP.Net.i18n.Resources;
+﻿using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Components;
+using Microsoft.JSInterop;
+using MixERP.Net.Common;
 using MixERP.Net.WebControls.Flag.Data;
-using System.Security.Permissions;
-using System.Web;
-using System.Web.UI;
-using System.Web.UI.HtmlControls;
-using System.Web.UI.WebControls;
 
 namespace MixERP.Net.WebControls.Flag
 {
-    [ToolboxData("<{0}:Flag runat=server />")]
-    [AspNetHostingPermission(SecurityAction.Demand, Level = AspNetHostingPermissionLevel.Minimal)]
-    public sealed partial class FlagControl : CompositeControl
+    /// <summary>
+    ///     Flag pop-under panel. Usage:
+    ///     <c>&lt;FlagControl ID="FlagPopUnder" AssociatedControlId="FlagButton" CssClass="ui form segment initially hidden"
+    ///     OnClientClick="return getSelectedItems();" Catalog="@catalog" Updated="Flag_Updated" /&gt;</c>.
+    ///     The host must render it in an interactive render mode so the Update button can raise <see cref="Updated" />.
+    /// </summary>
+    public sealed partial class FlagControl : ComponentBase
     {
-        private Panel container;
-        private Button updateButton;
+        private string boundCatalog;
 
-        protected override void CreateChildControls()
+        /// <summary>
+        ///     Parameterless constructor used by the Blazor renderer.
+        /// </summary>
+        public FlagControl()
         {
-            this.container = new Panel();
-            this.Initialize();
+        }
+
+        [Inject]
+        private ClientPageRegistry Registry { get; set; }
+
+        [Inject]
+        private IJSRuntime JS { get; set; }
+
+        /// <summary>
+        ///     Ports CreateChildControls: binds the flag type drop-down list (part of Initialize) and then
+        ///     registers the pop-under script (AddScript), in the original order. The markup produced by
+        ///     Initialize is rendered by FlagControl.razor.
+        /// </summary>
+        protected override void OnParametersSet()
+        {
+            this.BindFlagTypeDropDownList();
             this.AddScript();
         }
 
-        protected override void RecreateChildControls()
+        protected override async Task OnAfterRenderAsync(bool firstRender)
         {
-            this.EnsureChildControls();
-        }
+            if (!firstRender)
+            {
+                return;
+            }
 
-        protected override void Render(HtmlTextWriter w)
-        {
-            this.container.RenderControl(w);
+            try
+            {
+                // Interactive rendering: the markup now exists in the DOM, so execute the registered scripts once
+                // (static rendering emits them through the layout's RenderScripts()).
+                await this.Registry.FlushAsync(this.JS).ConfigureAwait(true);
+
+                // The "flag" script is delivered once per circuit. When this component is mounted again (interactive
+                // navigation to another page with a flag panel), the earlier delivery bound the previous elements,
+                // so bind the new elements with the same script.
+                if (this.scriptRegisteredByEarlierMount)
+                {
+                    await this.JS.InvokeVoidAsync("eval", this.GetScript()).ConfigureAwait(true);
+                }
+            }
+            catch (JSDisconnectedException)
+            {
+                // The circuit was closed before the scripts could run; there is no page to bind to.
+            }
         }
 
         private void BindFlagTypeDropDownList()
         {
-            this.flagDropDownlist.DataSource = FlagType.GetFlagTypes(this.Catalog);
-            this.flagDropDownlist.DataTextField = "FlagTypeName";
-            this.flagDropDownlist.DataValueField = "FlagTypeId";
-            this.flagDropDownlist.DataBind();
+            if (this.flagTypes == null || !string.Equals(this.boundCatalog, this.Catalog, StringComparison.Ordinal))
+            {
+                // DataSource = FlagType.GetFlagTypes(Catalog); DataTextField = FlagTypeName; DataValueField = FlagTypeId.
+                this.flagTypes = FlagType.GetFlagTypes(this.Catalog).ToList();
+                this.boundCatalog = this.Catalog;
+            }
+
+            // A DropDownList without an explicit selection reports the first item's value as SelectedValue.
+            List<string> values = this.flagTypes.Select(t => t.FlagTypeId.ToString(CultureInfo.InvariantCulture)).ToList();
+
+            if (this.selectedFlagTypeValue == null || !values.Contains(this.selectedFlagTypeValue))
+            {
+                this.selectedFlagTypeValue = values.FirstOrDefault() ?? string.Empty;
+            }
         }
 
-        private void Initialize()
+        private string GetCloseScript()
         {
-            using (HtmlGenericControl div = new HtmlGenericControl("div"))
-            {
-                div.Attributes.Add("id", this.ID);
-                div.Attributes.Add("style", "width:300px;z-index:2;");
-                div.Attributes.Add("class", this.CssClass);
-
-                using (HtmlGenericControl h3 = new HtmlGenericControl("h3"))
-                {
-                    h3.Attributes.Add("class", "panel-title");
-                    h3.InnerText = Titles.FlagThisTransaction;
-                    div.Controls.Add(h3);
-                }
-
-                using (HtmlGenericControl contents = new HtmlGenericControl("div"))
-                {
-                    contents.InnerText = Labels.FlagLabel;
-                    div.Controls.Add(contents);
-                }
-
-                using (HtmlGenericControl selectParagraph = new HtmlGenericControl("p"))
-                {
-                    selectParagraph.InnerText = Labels.SelectAFlag;
-                    div.Controls.Add(selectParagraph);
-                }
-
-                this.flagDropDownlist = new DropDownList();
-                this.flagDropDownlist.ID = this.ID + "DropDownList";
-                this.BindFlagTypeDropDownList();
-                div.Controls.Add(this.flagDropDownlist);
-
-                using (HtmlGenericControl buttonContainer = new HtmlGenericControl("p"))
-                {
-                    buttonContainer.Attributes.Add("class", "ui buttons");
-                    this.updateButton = new Button();
-
-                    this.updateButton.Text = Titles.Update;
-                    this.updateButton.CssClass = "green small ui button";
-                    this.updateButton.OnClientClick = this.OnClientClick;
-                    this.updateButton.Click += this.ButtonOnClick;
-
-                    buttonContainer.Controls.Add(this.updateButton);
-
-                    using (HtmlInputButton anchor = new HtmlInputButton())
-                    {
-                        anchor.Attributes.Add("onclick", string.Format("$('#{0}').toggle(500);", this.ID));
-                        anchor.Attributes.Add("class", "red small ui button");
-                        anchor.Value = Titles.Close;
-
-                        buttonContainer.Controls.Add(anchor);
-                    }
-
-                    div.Controls.Add(buttonContainer);
-                }
-
-                this.container.Controls.Add(div);
-                this.Controls.Add(this.container);
-            }
+            return string.Format(CultureInfo.InvariantCulture, "$('#{0}').toggle(500);", this.ID);
         }
     }
 }

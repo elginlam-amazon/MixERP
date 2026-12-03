@@ -17,30 +17,26 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
-using MixERP.Net.Common.Helpers;
-using MixERP.Net.Entities;
+using MixERP.Net.ApplicationState;
 using MixERP.Net.WebControls.Common;
-using System.Web.UI.HtmlControls;
 
 namespace MixERP.Net.WebControls.StockTransactionViewFactory
 {
     public partial class StockTransactionView
     {
-        private void CreateDateFromField(HtmlGenericControl container)
-        {
-            using (HtmlGenericControl field = HtmlControlHelper.GetField())
-            {
-                this.dateFromDateTextBox = new DateTextBox();
-                this.dateFromDateTextBox.ID = "DateFromDateTextBox";
-                this.dateFromDateTextBox.CssClass = "date";
-                this.dateFromDateTextBox.Mode = FrequencyType.FiscalYearStartDate;
-                this.dateFromDateTextBox.Required = true;
-                this.dateFromDateTextBox.Catalog = this.Catalog;
-                this.dateFromDateTextBox.OfficeId = this.OfficeId;
+        /// <summary>The DateFromDateTextBox (markup in StockTransactionView.razor), used for validation.</summary>
+        private DateTextBox dateFromDateTextBox;
 
-                field.Controls.Add(this.dateFromDateTextBox);
-                container.Controls.Add(field);
-            }
+        /// <summary>The date text, two-way bound to the date text box.</summary>
+        private string dateFromText;
+
+        /// <summary>
+        ///     The original DateTextBox (Mode = FrequencyType.FiscalYearStartDate) initialized its text from the office's
+        ///     frequency dates when OfficeId was assigned.
+        /// </summary>
+        private void InitializeDateFrom(FrequencyDates dates)
+        {
+            this.dateFromText = dates.FiscalYearStartDate.ToShortDateString();
         }
     }
 }

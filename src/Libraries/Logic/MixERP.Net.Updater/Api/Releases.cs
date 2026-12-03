@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -8,31 +8,34 @@ namespace MixERP.Net.Updater.Api
 {
     public static class Releases
     {
+        private static readonly HttpClient Client = new HttpClient();
+
         public static async Task<IEnumerable<Release>> GetReleases()
         {
             try
             {
-                using (HttpClient client = new HttpClient())
+                using (HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, Config.ApiUrl))
                 {
-                    client.DefaultRequestHeaders.Accept.Clear();
-                    client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue(Config.MediaType));
-                    client.DefaultRequestHeaders.Add("User-Agent", Config.UserAgent);
+                    request.Headers.Accept.Clear();
+                    request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(Config.MediaType));
+                    request.Headers.TryAddWithoutValidation("User-Agent", Config.UserAgent);
 
-                    HttpResponseMessage response = await client.GetAsync(Config.ApiUrl);
-
-                    if (response.IsSuccessStatusCode)
+                    using (HttpResponseMessage response = await Client.SendAsync(request))
                     {
-                        dynamic content = await response.Content.ReadAsAsync<dynamic>();
-
-                        List<Release> releases = new List<Release>();
-
-                        foreach (dynamic release in content)
+                        if (response.IsSuccessStatusCode)
                         {
-                            releases.Add(Release.Parse(release, Config.AssetsKey));
+                            dynamic content = await response.Content.ReadAsAsync<dynamic>();
+
+                            List<Release> releases = new List<Release>();
+
+                            foreach (dynamic release in content)
+                            {
+                                releases.Add(Release.Parse(release, Config.AssetsKey));
+                            }
+
+
+                            return releases;
                         }
-
-
-                        return releases;
                     }
                 }
             }

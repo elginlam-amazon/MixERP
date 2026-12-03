@@ -17,23 +17,23 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
-using System.Web.UI.HtmlControls;
+using System.Collections.Generic;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace MixERP.Net.WebControls.StockTransactionFactory
 {
     public partial class StockTransactionForm
     {
-        private void AddReferenceNumberInputTextCell(HtmlTableRow row)
+        private void AddReferenceNumberInputTextCell(ICollection<RenderFragment> row)
         {
-            using (HtmlTableCell cell = Helpers.TableHelper.GetFieldCell())
-            {
-                this.referenceNumberInputText = new HtmlInputText();
-                this.referenceNumberInputText.ID = "ReferenceNumberInputText";
-                this.referenceNumberInputText.MaxLength = 24;
+            TagBuilder cell = Helpers.TableHelper.GetFieldCell();
 
-                cell.Controls.Add(this.referenceNumberInputText);
-                row.Cells.Add(cell);
-            }
+            this.referenceNumberInputText = CreateInput("ReferenceNumberInputText", "text");
+            this.referenceNumberInputText.Attributes["maxlength"] = "24";
+            cell.InnerHtml.AppendHtml(this.referenceNumberInputText);
+
+            AddContent(row, cell);
         }
     }
 }

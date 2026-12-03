@@ -17,42 +17,69 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
-using MixERP.Net.WebControls.ReportEngine.Helpers;
+using System;
 using System.IO;
-using System.Web.UI;
-using System.Web.UI.WebControls;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Authorization;
+using MixERP.Net.Common;
+using MixERP.Net.WebControls.ReportEngine.Helpers;
 
 namespace MixERP.Net.WebControls.ReportEngine
 {
-    [ToolboxData("<{0}:ReportHeader runat=server></{0}:ReportHeader>")]
-    public partial class ReportHeader : CompositeControl
+    /// <summary>
+    ///     Report header (formerly a WebForms CompositeControl). Usage: <c>&lt;ReportHeader Path="~/Reports/Assets/Header.html" /&gt;</c>.
+    ///     When <see cref="Path" /> is empty, the "HeaderPath" report parameter is used. Nothing is rendered when the
+    ///     header file does not exist. The markup is rendered by ReportHeader.razor.
+    /// </summary>
+    [CLSCompliant(false)]
+    public partial class ReportHeader : ComponentBase, IDisposable
     {
+        private bool disposed;
+        private string globalLoginId;
         private string html;
+        private bool valid;
+
+        /// <summary>
+        ///     The signed-in user of the circuit, used to resolve {CurrentOffice.*} tokens when there is no HTTP request
+        ///     (interactive rendering). Supplied by the host's cascading authentication state, when configured.
+        /// </summary>
+        [CascadingParameter]
+        private Task<AuthenticationState> AuthenticationStateTask { get; set; }
 
         public string GetHtml()
         {
             return this.html;
         }
 
-        protected override void RecreateChildControls()
+        protected override async Task OnInitializedAsync()
         {
-            this.EnsureChildControls();
+            this.globalLoginId = ReportParser.GetCurrentLoginId();
+
+            if (string.IsNullOrWhiteSpace(this.globalLoginId) && this.AuthenticationStateTask != null)
+            {
+                AuthenticationState state = await this.AuthenticationStateTask.ConfigureAwait(true);
+
+                if (state != null && state.User != null && state.User.Identity != null)
+                {
+                    this.globalLoginId = state.User.Identity.Name;
+                }
+            }
         }
 
-        protected override void Render(HtmlTextWriter w)
+        /// <summary>
+        ///     Ports the former Render override: validates the header path and prepares the header HTML.
+        /// </summary>
+        protected override void OnParametersSet()
         {
-            if (!this.IsValid())
+            this.valid = this.IsValid();
+
+            if (!this.valid)
             {
                 return;
             }
 
             this.PrepareReportHeader();
-
-            w.RenderBeginTag(HtmlTextWriterTag.Div);
-            w.AddAttribute(HtmlTextWriterAttribute.Id, "reportheader");
-            w.Write(this.html);
-            w.RenderEndTag();
-            base.Render(w);
         }
 
         private string GetPath()
@@ -74,7 +101,7 @@ namespace MixERP.Net.WebControls.ReportEngine
                 return false;
             }
 
-            if (!File.Exists(this.Page.Server.MapPath(headerPath)))
+            if (!File.Exists(PageUtility.MapPath(headerPath)))
             {
                 return false;
             }
@@ -84,8 +111,30 @@ namespace MixERP.Net.WebControls.ReportEngine
 
         private void PrepareReportHeader()
         {
-            string header = File.ReadAllText(this.Page.Server.MapPath(this.GetPath()));
-            this.html = ReportParser.ParseExpression(header, null);
+            string header = File.ReadAllText(PageUtility.MapPath(this.GetPath()));
+            this.html = ReportParser.ParseExpression(header, null, this.globalLoginId);
+        }
+
+        public void Dispose()
+        {
+            this.Dispose(true);
+            GC.SuppressFinalize(this);
+        }
+
+        protected virtual void Dispose(bool disposing)
+        {
+            if (this.disposed)
+            {
+                return;
+            }
+
+            if (disposing)
+            {
+                this.html = null;
+                this.valid = false;
+            }
+
+            this.disposed = true;
         }
     }
 }

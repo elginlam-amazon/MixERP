@@ -1,4 +1,4 @@
-﻿/********************************************************************************
+/********************************************************************************
 Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
 
 This file is part of MixERP.
@@ -17,12 +17,16 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
-using Microsoft.AspNet.SignalR;
+
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.VisualBasic.FileIO;
 using MixERP.Net.ApplicationState.Cache;
 using MixERP.Net.Common;
+using MixERP.Net.Common.Extensions;
 using MixERP.Net.Common.Helpers;
 using MixERP.Net.Common.Models;
+using MixERP.Net.Core.Modules.BackOffice.Services;
 using MixERP.Net.i18n.Resources;
 using Serilog;
 using System;
@@ -32,28 +36,50 @@ using System.Globalization;
 using System.IO;
 using System.IO.Compression;
 using System.Text;
-using System.Web.Hosting;
-using MixERP.Net.Common.Extensions;
+using System.Threading.Channels;
+using System.Threading.Tasks;
 
 namespace MixERP.Net.Core.Modules.BackOffice.Hubs
 {
+    /// <summary>
+    ///     SignalR 2 <c>DbHub</c> → ASP.NET Core SignalR hub, mapped by the host at <c>/signalr/dbHub</c>
+    ///     (<c>app.MapHub&lt;DbHub&gt;("/signalr/dbHub")</c>; the <c>signalr-hubs.js</c> façade maps
+    ///     <c>$.connection.dbHub.server.backupDatabase</c> → <c>BackupDatabase</c>).
+    ///     <c>BackupDatabase(fileName)</c> validates the caller (signed in, admin, elevated), runs <c>pg_dump</c> through a
+    ///     batch file, streams every output/error line to the caller (<c>getNotification</c>), then copies the resource
+    ///     directory into the backup, zips it and reports <c>backupCompleted</c> / <c>backupFailed</c>. Client callback
+    ///     names stay camelCase.
+    /// </summary>
+    /// <remarks>
+    ///     Hub instances are transient: process output is raised on thread-pool threads, so every line is queued on a
+    ///     <see cref="Channel{T}" /> and sent through the injected <see cref="IHubContext{THub}" /> to the calling connection
+    ///     by a single awaited pump that is drained before the hub method returns (send order is preserved, no fire-and-forget,
+    ///     no <c>Clients</c> use after the method returns).
+    /// </remarks>
     [CLSCompliant(false)]
+    [Authorize]
     public class DbHub : Hub
     {
+        private readonly IHubContext<DbHub> hubContext;
         private string backupDirectory;
         private string batchFile;
 
-        public void BackupDatabase(string fileName)
+        public DbHub(IHubContext<DbHub> hubContext)
         {
-            if (!this.IsValidRequest())
+            this.hubContext = hubContext;
+        }
+
+        public async Task BackupDatabase(string fileName)
+        {
+            if (!await this.IsValidRequestAsync())
             {
-                this.Clients.Caller.getNotification(Warnings.AccessIsDenied, Warnings.AccessIsDenied);
+                await this.Clients.Caller.SendAsync("getNotification", Warnings.AccessIsDenied, Warnings.AccessIsDenied);
                 return;
             }
 
             if (string.IsNullOrWhiteSpace(fileName))
             {
-                this.Clients.Caller.backupFailed(Warnings.NoFileSpecified);
+                await this.Clients.Caller.SendAsync("backupFailed", Warnings.NoFileSpecified);
                 return;
             }
 
@@ -61,7 +87,8 @@ namespace MixERP.Net.Core.Modules.BackOffice.Hubs
             {
                 BinDirectory = ConfigurationHelper.GetDbServerParameter("PostgreSQLBinDirectory"),
                 DatabaseBackupDirectory = ConfigurationHelper.GetDbServerParameter("DatabaseBackupDirectory"),
-                DatabaseName = AppUsers.GetCurrentUserDB(),
+                //AppUsers.GetCurrentUserDB() read the catalog of the request user; a hub resolves it from the login id.
+                DatabaseName = AppUsers.GetCurrent(this.GetGlobalLoginId()).Catalog,
                 HostName = ConfigurationHelper.GetDbServerParameter("Server"),
                 PortNumber = Conversion.TryCastInteger(ConfigurationHelper.GetDbServerParameter("Port")),
                 UserId = ConfigurationHelper.GetDbServerParameter("UserId"),
@@ -73,27 +100,27 @@ namespace MixERP.Net.Core.Modules.BackOffice.Hubs
             if (server.IsValid && !string.IsNullOrWhiteSpace(server.BinDirectory) &&
                 !string.IsNullOrWhiteSpace(server.DatabaseBackupDirectory))
             {
-                this.Backup(server, fileName);
+                await this.BackupAsync(server, fileName);
                 return;
             }
 
-            this.Clients.Caller.backupFailed(Warnings.ConfigurationError);
+            await this.Clients.Caller.SendAsync("backupFailed", Warnings.ConfigurationError);
         }
 
-        private void Backup(PostgreSQLServer server, string fileName)
+        private async Task BackupAsync(PostgreSQLServer server, string fileName)
         {
             string pgdumpPath = Path.Combine(server.BinDirectory, "pg_dump.exe");
-            backupDirectory = HostingEnvironment.MapPath(server.DatabaseBackupDirectory);
+            //HostingEnvironment.MapPath(virtual path) → content-root mapping.
+            this.backupDirectory = VirtualPathMapper.MapPath(server.DatabaseBackupDirectory);
 
-            if (backupDirectory != null)
+            if (this.backupDirectory != null)
             {
-                backupDirectory = Path.Combine(backupDirectory, fileName);
-                Directory.CreateDirectory(backupDirectory);
+                this.backupDirectory = Path.Combine(this.backupDirectory, fileName);
+                Directory.CreateDirectory(this.backupDirectory);
 
-                string path = Path.Combine(backupDirectory, "db.backup");
+                string path = Path.Combine(this.backupDirectory, "db.backup");
 
-                bool result = this.BackupDatabase(pgdumpPath, server, path);
-
+                bool result = await this.BackupDatabaseAsync(pgdumpPath, server, path);
 
                 if (result)
                 {
@@ -108,67 +135,113 @@ namespace MixERP.Net.Core.Modules.BackOffice.Hubs
                     message.Append(Labels.ClickHereToDownload);
                     message.Append("</a>");
 
-                    this.Clients.Caller.backupCompleted(message.ToString());
+                    await this.Clients.Caller.SendAsync("backupCompleted", message.ToString());
                     return;
                 }
 
-                this.Clients.Caller.backupFailed(Warnings.CannotCreateABackup);
+                await this.Clients.Caller.SendAsync("backupFailed", Warnings.CannotCreateABackup);
             }
         }
 
         private void CompressBackupDirectory(bool removeSource)
         {
-            ZipFile.CreateFromDirectory(backupDirectory, backupDirectory + ".zip");
+            ZipFile.CreateFromDirectory(this.backupDirectory, this.backupDirectory + ".zip");
 
             if (removeSource)
             {
-                Directory.Delete(backupDirectory, true);
+                Directory.Delete(this.backupDirectory, true);
             }
         }
 
-        private bool BackupDatabase(string pgDumpPath, PostgreSQLServer server, string fileName)
+        private async Task<bool> BackupDatabaseAsync(string pgDumpPath, PostgreSQLServer server, string fileName)
         {
             this.CreateBatchFile(server, pgDumpPath, fileName);
 
-            using (Process process = new Process())
+            Channel<string> lines = Channel.CreateUnbounded<string>(new UnboundedChannelOptions
             {
-                process.StartInfo.FileName = batchFile;
+                SingleReader = true,
+                SingleWriter = false
+            });
 
-                process.StartInfo.CreateNoWindow = true;
-                process.StartInfo.ErrorDialog = false;
-                process.StartInfo.RedirectStandardInput = true;
-                process.StartInfo.UseShellExecute = false;
-                process.StartInfo.RedirectStandardOutput = true;
-                process.StartInfo.RedirectStandardError = true;
+            IClientProxy caller = this.hubContext.Clients.Client(this.Context.ConnectionId);
+            Task pump = PumpNotificationsAsync(lines.Reader, caller);
 
-                process.ErrorDataReceived += this.Data_Received;
-                process.OutputDataReceived += this.Data_Received;
-                process.Disposed += this.Completed;
+            DataReceivedEventHandler dataReceived = (sender, e) =>
+            {
+                if (!string.IsNullOrWhiteSpace(e.Data))
+                {
+                    lines.Writer.TryWrite(e.Data);
+                }
+            };
 
-                process.Start();
+            try
+            {
+                using (Process process = new Process())
+                {
+                    process.StartInfo.FileName = this.batchFile;
 
-                process.BeginErrorReadLine();
-                process.BeginOutputReadLine();
+                    process.StartInfo.CreateNoWindow = true;
+                    process.StartInfo.ErrorDialog = false;
+                    process.StartInfo.RedirectStandardInput = true;
+                    process.StartInfo.UseShellExecute = false;
+                    process.StartInfo.RedirectStandardOutput = true;
+                    process.StartInfo.RedirectStandardError = true;
 
-                process.WaitForExit();
+                    process.ErrorDataReceived += dataReceived;
+                    process.OutputDataReceived += dataReceived;
 
+                    process.Start();
 
-                return true;
+                    process.BeginErrorReadLine();
+                    process.BeginOutputReadLine();
+
+                    //Also waits for the redirected output/error streams to reach EOF.
+                    await process.WaitForExitAsync();
+
+                    process.ErrorDataReceived -= dataReceived;
+                    process.OutputDataReceived -= dataReceived;
+                }
+            }
+            finally
+            {
+                lines.Writer.TryComplete();
+                await pump;
+            }
+
+            //The SignalR 2 hub ran this from the Process.Disposed event, i.e. right after the using block above and
+            //before the success message.
+            await this.CompletedAsync();
+
+            return true;
+        }
+
+        private static async Task PumpNotificationsAsync(ChannelReader<string> reader, IClientProxy caller)
+        {
+            await foreach (string line in reader.ReadAllAsync())
+            {
+                try
+                {
+                    await caller.SendAsync("getNotification", line);
+                }
+                catch (Exception ex)
+                {
+                    Log.Warning("Could not send the database backup notification. {Exception}", ex);
+                }
             }
         }
 
-        private void Completed(object sender, EventArgs e)
+        private async Task CompletedAsync()
         {
-            this.RemoveFile(batchFile);
+            this.RemoveFile(this.batchFile);
             this.CopyResource();
             this.CompressBackupDirectory(true);
-            this.Clients.Caller.backupCompleted(string.Empty);
+            await this.Clients.Caller.SendAsync("backupCompleted", string.Empty);
         }
 
         private void CopyResource()
         {
             string source = ConfigurationHelper.GetResourceDirectory();
-            string destination = Path.Combine(backupDirectory, new DirectoryInfo(source).Name);
+            string destination = Path.Combine(this.backupDirectory, new DirectoryInfo(source).Name);
 
             FileSystem.CopyDirectory(source, destination);
         }
@@ -185,17 +258,9 @@ namespace MixERP.Net.Core.Modules.BackOffice.Hubs
             commands.Add(command);
             commands.Add("exit");
 
-            batchFile = fileName + ".bat";
+            this.batchFile = fileName + ".bat";
 
-            File.WriteAllText(batchFile, string.Join(Environment.NewLine, commands));
-        }
-
-        private void Data_Received(object sender, DataReceivedEventArgs e)
-        {
-            if (!string.IsNullOrWhiteSpace(e.Data))
-            {
-                this.Clients.Caller.getNotification(e.Data);
-            }
+            File.WriteAllText(this.batchFile, string.Join(Environment.NewLine, commands));
         }
 
         private void RemoveFile(string fileName)
@@ -213,21 +278,31 @@ namespace MixERP.Net.Core.Modules.BackOffice.Hubs
             }
         }
 
-        private bool IsValidRequest()
+        private long GetGlobalLoginId()
         {
-            System.Threading.Thread.Sleep(2000);
+            if (this.Context == null || this.Context.User == null || this.Context.User.Identity == null)
+            {
+                return 0;
+            }
+
+            return Conversion.TryCastLong(this.Context.User.Identity.Name);
+        }
+
+        private async Task<bool> IsValidRequestAsync()
+        {
+            await Task.Delay(2000);
 
             if (this.Context == null)
             {
-                this.Clients.Caller.getNotification(Warnings.AccessIsDenied);
+                await this.Clients.Caller.SendAsync("getNotification", Warnings.AccessIsDenied);
                 return false;
             }
 
-            long globalLoginId = Conversion.TryCastLong(this.Context.User.Identity.Name);
+            long globalLoginId = this.GetGlobalLoginId();
 
             if (globalLoginId <= 0)
             {
-                this.Clients.Caller.getNotification(Warnings.AccessIsDenied);
+                await this.Clients.Caller.SendAsync("getNotification", Warnings.AccessIsDenied);
                 return false;
             }
 
@@ -243,6 +318,5 @@ namespace MixERP.Net.Core.Modules.BackOffice.Hubs
 
             return true;
         }
-
     }
 }

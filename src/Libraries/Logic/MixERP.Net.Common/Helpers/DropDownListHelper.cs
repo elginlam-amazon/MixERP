@@ -18,25 +18,34 @@ along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
 using System;
-using System.Web.UI.WebControls;
+using System.Collections.Generic;
+using System.Linq;
+using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace MixERP.Net.Common.Helpers
 {
+    [CLSCompliant(false)]
     public static class DropDownListHelper
     {
         /// <summary>
-        /// Selects the item in the list control that contains the specified value, if it exists.
+        /// Selects the item in the list that contains the specified value, if it exists.
         /// </summary>
-        /// <param name="dropDownList"></param>
-        /// <param name="selectedValue">The value of the item in the list control to select</param>
-        /// <returns>Returns true if the value exists in the list control, false otherwise</returns>
-        public static bool SetSelectedValue(ListControl dropDownList, String selectedValue)
+        /// <param name="dropDownList">The list items of the drop-down.</param>
+        /// <param name="selectedValue">The value of the item in the list to select</param>
+        /// <returns>Returns true if the value exists in the list, false otherwise</returns>
+        public static bool SetSelectedValue(IList<SelectListItem> dropDownList, String selectedValue)
         {
             if (dropDownList != null)
             {
-                dropDownList.ClearSelection();
+                foreach (SelectListItem item in dropDownList)
+                {
+                    if (item != null)
+                    {
+                        item.Selected = false;
+                    }
+                }
 
-                ListItem selectedListItem = dropDownList.Items.FindByValue(selectedValue);
+                SelectListItem selectedListItem = dropDownList.FirstOrDefault(item => item != null && string.Equals(item.Value, selectedValue, StringComparison.Ordinal));
 
                 if (selectedListItem != null)
                 {

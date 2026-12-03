@@ -80,7 +80,7 @@ namespace MixERP.Net.HtmlParser.ImageSerializer
 
                     browser.DrawToBitmap(bitmap, new Rectangle(margin, 0, width, height));
                     bitmap.SetResolution(3200, 3200);
-                    bitmap.Save(imagePath, ImageHelper.GetEncoder(this.ImageFormat), null);
+                    bitmap.Save(imagePath, GdiImageCodec.GetEncoder(this.ImageFormat), null);
 
                     this.OnImageSaved(new ImageSavedEventArgs(imagePath));
                 }

@@ -1,0 +1,85 @@
+@*
+Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+
+This file is part of MixERP.
+
+MixERP is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+MixERP is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with MixERP.  If not, see <http://www.gnu.org/licenses />.
+*@
+@page "/Modules/Purchase/Entry/DirectPurchase.mix"
+@namespace MixERP.Net.Core.Modules.Purchase.Entry
+@attribute [Authorize]
+@inherits MixERPUserControl
+@implements MixERP.Net.Entities.Contracts.ITransaction
+@rendermode InteractiveServer
+@using Microsoft.JSInterop
+@using MixERP.Net.Common
+@inject ClientPageRegistry Registry
+@inject IJSRuntime JS
+
+@* Placeholder1 + new StockTransactionForm{...}. *@
+<StockTransactionForm ID="DirectPurchase"
+                      Book="TranBook.Purchase"
+                      SubBook="SubTranBook.Direct"
+                      Text="@this.text"
+                      ShowTransactionType="true"
+                      ShowStore="true"
+                      ShowCostCenter="true"
+                      Catalog="@this.catalog"
+                      OfficeId="@this.officeId" />
+
+@code {
+    // The .ascx script reference (Entry/DirectPurchase.js under the old module Scripts folder) → RCL static web asset (absolute URL: <base href="/">).
+    private const string ScriptKey = "MixERP.Net.Core.Modules.Purchase.Entry.DirectPurchase";
+    private const string ScriptUrl = "/_content/MixERP.Net.Core.Modules.Purchase/scripts/entry/directpurchase.js";
+
+    private string text;
+    private string catalog;
+    private int officeId;
+
+    public DirectPurchase()
+    {
+        // .ascx directive OverridePath="/Modules/Purchase/DirectPurchase.mix"
+        this.OverridePath = "/Modules/Purchase/DirectPurchase.mix";
+    }
+
+    public override void OnControlLoad(object sender, EventArgs e)
+    {
+        this.text = Titles.DirectPurchase;
+        this.catalog = AppUsers.GetCurrentUserDB();
+        this.officeId = AppUsers.GetCurrent().View.OfficeId.ToInt();
+
+        // Registered before the form registers StockTransactionForm.js, so (as in the .ascx, where the module script
+        // followed the form markup) it is emitted once per request/circuit: by the layout outlet in the prerendered
+        // response and by the form's FlushAsync in the circuit. The script binds #SaveButton with a delegated,
+        // namespaced handler (off/on), so the second execution never double-binds.
+        PageUtility.RegisterJavascript(ScriptKey, "<script type=\"text/javascript\" src=\"" + ScriptUrl + "\"></script>", this.Registry, false);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            try
+            {
+                // The form (child) has already flushed the registry; this delivers the module script only if it is
+                // still pending. ClientPageRegistry marks delivered keys, so nothing runs twice.
+                await this.Registry.FlushAsync(this.JS).ConfigureAwait(true);
+            }
+            catch (JSDisconnectedException)
+            {
+                // The circuit closed before the script could run; there is no page to bind to.
+            }
+        }
+    }
+}

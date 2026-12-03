@@ -17,34 +17,28 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
-using System.Web.UI.HtmlControls;
-using System.Web.UI.WebControls;
+using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace MixERP.Net.WebControls.StockTransactionFactory
 {
     public partial class StockTransactionForm
     {
-        private void CreateShippingChargeField(TableRow row)
+        private void CreateShippingChargeField(TagBuilder row)
         {
-            using (TableCell cell = new TableCell())
+            TagBuilder cell = new TagBuilder("td");
+
+            TagBuilder shippingChargeInputText = CreateInput("ShippingChargeInputText", "text");
+            shippingChargeInputText.Attributes["title"] = "Ctrl + D";
+            shippingChargeInputText.Attributes["class"] = "currency text-right";
+
+            if (!this.ShowShippingInformation)
             {
-                using (HtmlInputText shippingChargeInputText = new HtmlInputText())
-                {
-                    shippingChargeInputText.ID = "ShippingChargeInputText";
-                    shippingChargeInputText.Attributes.Add("title", "Ctrl + D");
-                    shippingChargeInputText.Attributes.Add("class", "currency text-right");
-
-                    if (!this.ShowShippingInformation)
-                    {
-                        shippingChargeInputText.Attributes.Add("readonly", "readonly");
-                    }
-
-
-                    cell.Controls.Add(shippingChargeInputText);
-                }
-
-                row.Cells.Add(cell);
+                shippingChargeInputText.Attributes["readonly"] = "readonly";
             }
+
+            cell.InnerHtml.AppendHtml(shippingChargeInputText);
+
+            row.InnerHtml.AppendHtml(cell);
         }
     }
 }

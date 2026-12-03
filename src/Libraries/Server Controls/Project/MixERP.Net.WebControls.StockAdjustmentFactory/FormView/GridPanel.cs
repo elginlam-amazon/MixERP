@@ -1,88 +1,87 @@
-﻿using MixERP.Net.i18n.Resources;
+/********************************************************************************
+Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+
+This file is part of MixERP.
+
+MixERP is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+MixERP is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
+***********************************************************************************/
+
+using System.Collections.Generic;
 using System.Globalization;
-using System.Web.UI.HtmlControls;
-using System.Web.UI.WebControls;
+using Microsoft.AspNetCore.Components;
+using MixERP.Net.i18n.Resources;
 
 namespace MixERP.Net.WebControls.StockAdjustmentFactory
 {
     public partial class FormView
     {
-        private void CreateGridPanel()
+        /// <summary>
+        ///     Builds one header cell of the grid. With no associated control the text is written raw
+        ///     (as TableHeaderCell.Text was); otherwise it is an HTML-encoded &lt;label for="..."&gt;.
+        /// </summary>
+        private static RenderFragment GetHeaderCell(string innerText, string AssociatedControlId, bool alignRight, int width)
         {
-            using (HtmlGenericControl gridPanel = new HtmlGenericControl("div"))
+            return builder =>
             {
-                gridPanel.Attributes.Add("style", "width: 100%;overflow:auto;");
+                builder.OpenElement(0, "th");
 
-                using (Table table = new Table())
-                {
-                    table.ID = "TransferGridView";
-                    table.Attributes.Add("class", "ui table segment");
-                    table.Attributes.Add("style", "min-width:1000px;max-width:2000px;");
-
-                    table.Rows.Add(this.GetHeaderRow());
-                    table.Rows.Add(this.GetControlRow());
-
-                    gridPanel.Controls.Add(table);
-                }
-
-                this.container.Controls.Add(gridPanel);
-            }
-        }
-
-        private TableHeaderCell GetHeaderCell(string innerText, string AssociatedControlId, bool alignRight, int width)
-        {
-            using (TableHeaderCell header = new TableHeaderCell())
-            {
                 if (alignRight)
                 {
-                    header.Attributes.Add("class", "text-right");
+                    builder.AddAttribute(1, "class", "text-right");
                 }
 
                 if (width > 0)
                 {
-                    header.Attributes.Add("style", "width:" + width.ToString(CultureInfo.InvariantCulture) + "px;");
+                    builder.AddAttribute(2, "style", "width:" + width.ToString(CultureInfo.InvariantCulture) + "px;");
                 }
 
                 if (string.IsNullOrWhiteSpace(AssociatedControlId))
                 {
-                    header.Text = innerText;
+                    builder.AddMarkupContent(3, innerText);
                 }
                 else
                 {
-                    using (HtmlGenericControl label = new HtmlGenericControl())
-                    {
-                        label.TagName = "label";
-                        label.Attributes.Add("for", AssociatedControlId);
-                        label.InnerText = innerText;
-
-                        header.Controls.Add(label);
-                    }
+                    builder.OpenElement(4, "label");
+                    builder.AddAttribute(5, "for", AssociatedControlId);
+                    builder.AddContent(6, innerText);
+                    builder.CloseElement();
                 }
 
-                return header;
-            }
+                builder.CloseElement();
+            };
         }
 
-        private TableHeaderRow GetHeaderRow()
+        /// <summary>
+        ///     The header cells of the grid (rendered in the table's &lt;thead&gt; by FormView.razor).
+        /// </summary>
+        private IEnumerable<RenderFragment> GetHeaderRow()
         {
-            using (TableHeaderRow row = new TableHeaderRow())
+            List<RenderFragment> cells = new List<RenderFragment>();
+
+            if (!this.HideSides)
             {
-                row.TableSection = TableRowSection.TableHeader;
-
-                if (!this.HideSides)
-                {
-                    row.Cells.Add(this.GetHeaderCell(Titles.Type, "TransactionTypeSelect", false, 80));
-                }
-
-                row.Cells.Add(this.GetHeaderCell(Titles.Store, "StoreSelect", false, 140));
-                row.Cells.Add(this.GetHeaderCell(Titles.ItemCode, "ItemCodeInputText", false, 90));
-                row.Cells.Add(this.GetHeaderCell(Titles.ItemName, "ItemSelect", false, 0));
-                row.Cells.Add(this.GetHeaderCell(Titles.Unit, "UnitSelect", false, 120));
-                row.Cells.Add(this.GetHeaderCell(Titles.Quantity, "QuantityInputText", true, 120));
-                row.Cells.Add(this.GetHeaderCell(Titles.Action, null, false, 120));
-
-                return row;
+                cells.Add(GetHeaderCell(Titles.Type, "TransactionTypeSelect", false, 80));
             }
+
+            cells.Add(GetHeaderCell(Titles.Store, "StoreSelect", false, 140));
+            cells.Add(GetHeaderCell(Titles.ItemCode, "ItemCodeInputText", false, 90));
+            cells.Add(GetHeaderCell(Titles.ItemName, "ItemSelect", false, 0));
+            cells.Add(GetHeaderCell(Titles.Unit, "UnitSelect", false, 120));
+            cells.Add(GetHeaderCell(Titles.Quantity, "QuantityInputText", true, 120));
+            cells.Add(GetHeaderCell(Titles.Action, null, false, 120));
+
+            return cells;
         }
     }
 }

@@ -17,27 +17,25 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
-using System.Web.UI.HtmlControls;
+using System.Collections.Generic;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace MixERP.Net.WebControls.StockTransactionFactory
 {
     public partial class StockTransactionForm
     {
-        private void AddPaymentTermSelectCell(HtmlTableRow row)
+        private void AddPaymentTermSelectCell(ICollection<RenderFragment> row)
         {
-            using (HtmlTableCell cell = Helpers.TableHelper.GetFieldCell())
-            {
-                if (this.ShowPaymentTerms)
-                {
-                    using (HtmlSelect paymentTermSelect = new HtmlSelect())
-                    {
-                        paymentTermSelect.ID = "PaymentTermSelect";
-                        cell.Controls.Add(paymentTermSelect);
-                    }
-                }
+            TagBuilder cell = Helpers.TableHelper.GetFieldCell();
 
-                row.Cells.Add(cell);
+            if (this.ShowPaymentTerms)
+            {
+                TagBuilder paymentTermSelect = CreateSelect("PaymentTermSelect");
+                cell.InnerHtml.AppendHtml(paymentTermSelect);
             }
+
+            AddContent(row, cell);
         }
     }
 }

@@ -1,0 +1,191 @@
+@*
+Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+
+This file is part of MixERP.
+
+MixERP is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+MixERP is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
+@*
+    Modules/Default.aspx (+ .cs + designer) → the /Modules/{*path} plugin host (Application/Routes.cs "Modules/{*path}").
+    Module components carry their own @page "/Modules/<Module>/<path>.mix" routes, which outrank this catch-all, so this
+    page is reached only for paths no module component routes. It keeps the WebForms plugin-hosting logic for a
+    component registered through ModuleRegistry.Map(path, type) (MODULE WIRING POINT, Components/ModuleRegistry.cs):
+      OnPreInit  InitializeControl (route value path, ".mix" removed → registered MixERPUserControl type, the
+                 Page.LoadControl replacement), MasterPageFile = "~/" + MasterPageId → <LayoutView> layout mapping,
+                 RemoveTheme (no-op: themes are disabled);
+                 the directive values are read from metadata, never from an instance (an instance created outside the
+                 renderer has no injected services and would be disposed unrendered): MasterPageId from
+                 ModuleRegistry.Map(path, type, masterPageId) or the component's [MasterPage("...")] attribute;
+                 OverridePath / IsLandingPage / RemoveTheme / ValidDateRequest from its [ModuleControl(...)] attribute
+                 (Shared Base);
+      OnInit     DefaultContentPlaceholder.Controls.Add(plugin) → <ModuleHost> (interactive, DynamicComponent with
+                 HostedByPage=true: this page already ran the login/culture/force-logoff checks, and the component runs
+                 its own Initialize() — OnControlLoad → CheckAccessLevel → CheckTransactionPostingStatus — so the host
+                 does not call it again), ValidateRequestMode, OverridePath, IsLandingPage.
+    An unresolved path renders the empty <div class="container">, as WebForms did when the .ascx did not exist.
+    [Authorize] comes from Components/Pages/Modules/_Imports.razor.
+*@
+@page "/Modules/{*path}"
+@namespace MixERP.Net.FrontEnd.Modules
+@inherits MixERPWebpage
+@layout ModuleHostLayout
+@using System.Reflection
+@using MixERP.Net.FrontEnd.Components
+@using Serilog
+
+@if (!this.IsRedirecting)
+{
+    <LayoutView Layout="this.masterLayout">
+        <div class="container">
+            @* DefaultContentPlaceholder *@
+            @if (this.plugin != null)
+            {
+                <ModuleHost Path="@this.Path" @rendermode="InteractiveServer" />
+            }
+        </div>
+    </LayoutView>
+}
+
+@code {
+    private Type plugin;
+    private Type masterLayout = typeof(BackendMaster);
+    private ValidateRequestMode validateRequestMode = ValidateRequestMode.Inherit;
+
+    /// <summary>
+    ///     The route value "path" (RouteData.Values["path"]).
+    /// </summary>
+    [Parameter]
+    public string Path { get; set; }
+
+    protected override void OnInitialized()
+    {
+        //OnPreInit
+        this.InitializeControl();
+
+        if (this.plugin == null)
+        {
+            return;
+        }
+
+        //The plugin's directive values (.ascx attributes → values its constructor assigned), read from the component's
+        //metadata: the registration's master page id, then [MasterPage], and [ModuleControl] for the rest.
+        this.masterLayout = GetLayout(this.plugin, GetMasterPageId(this.Path, this.plugin));
+
+        ModuleControlAttribute directives = this.plugin.GetCustomAttribute<ModuleControlAttribute>(true);
+
+        if (directives == null)
+        {
+            return;
+        }
+
+        if (directives.RemoveTheme)
+        {
+            //this.Page.Theme = null: the WebForms host had themes disabled (pages theme=""), there is no theme to remove.
+            Log.Verbose("{Control} requested RemoveTheme; no theme is applied.", this.plugin);
+        }
+
+        //OnInit
+        this.validateRequestMode = directives.ValidateRequest;
+
+        if (!string.IsNullOrWhiteSpace(directives.OverridePath))
+        {
+            this.OverridePath = directives.OverridePath;
+        }
+
+        this.IsLandingPage = directives.IsLandingPage;
+    }
+
+    /// <summary>
+    ///     MasterPageId of the plugin: ModuleRegistry.Map(path, type, masterPageId), else [MasterPage("...")], else null.
+    /// </summary>
+    private static string GetMasterPageId(string path, Type component)
+    {
+        string registered = ModuleRegistry.ResolveMasterPageId(path);
+
+        if (!string.IsNullOrWhiteSpace(registered))
+        {
+            return registered;
+        }
+
+        MasterPageAttribute attribute = component.GetCustomAttribute<MasterPageAttribute>(true);
+        return attribute != null ? attribute.MasterPageId : null;
+    }
+
+    private void InitializeControl()
+    {
+        if (this.plugin == null)
+        {
+            if (this.Path != null)
+            {
+                this.plugin = ResolvePlugin(this.Path);
+            }
+        }
+    }
+
+    /// <summary>
+    ///     "~/Modules/" + path.Replace(".mix", "") + ".ascx" → the registered MixERPUserControl component, or null
+    ///     (File.Exists failed / LoadControl(path) as MixERPUserControl was null).
+    /// </summary>
+    internal static Type ResolvePlugin(string path)
+    {
+        Type type = ModuleRegistry.Resolve(path);
+
+        if (type == null)
+        {
+            return null;
+        }
+
+        if (!typeof(MixERPUserControl).IsAssignableFrom(type) || type.IsAbstract)
+        {
+            Log.Warning("The component {Component} registered for the module path {Path} is not a MixERPUserControl.", type, path);
+            return null;
+        }
+
+        return type;
+    }
+
+    /// <summary>
+    ///     MasterPageId → layout (design decision 4). A component's own @layout attribute wins.
+    /// </summary>
+    private static Type GetLayout(Type component, string masterPageId)
+    {
+        LayoutAttribute layout = component.GetCustomAttribute<LayoutAttribute>(true);
+
+        if (layout != null)
+        {
+            return layout.LayoutType;
+        }
+
+        if (string.IsNullOrWhiteSpace(masterPageId))
+        {
+            return typeof(BackendMaster);
+        }
+
+        string name = System.IO.Path.GetFileNameWithoutExtension(masterPageId.Trim().TrimStart('~', '/'));
+
+        switch (name.ToUpperInvariant())
+        {
+            case "MIXERPREPORTMASTER":
+                return typeof(MixERPReportMaster);
+            case "MIXERPBLANKMASTER":
+                return typeof(MixERPBlankMaster);
+            case "MIXERPMASTER":
+                return typeof(MixERPMaster);
+            case "BACKENDMASTER":
+                return typeof(BackendMaster);
+            default:
+                Log.Warning("Unknown master page {MasterPageId}; the default layout is used.", masterPageId);
+                return typeof(BackendMaster);
+        }
+    }
+}

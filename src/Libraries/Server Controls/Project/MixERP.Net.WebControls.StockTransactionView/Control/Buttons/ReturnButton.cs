@@ -19,33 +19,21 @@ along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 
 using MixERP.Net.Framework;
 using MixERP.Net.i18n.Resources;
-using System;
 using System.Collections.ObjectModel;
-using System.Web.UI.HtmlControls;
-using System.Web.UI.WebControls;
+using System.Threading.Tasks;
 
 namespace MixERP.Net.WebControls.StockTransactionViewFactory
 {
     public partial class StockTransactionView
     {
-        private void CreateReturnButton(HtmlGenericControl container)
+        // The button markup (rendered only when ShowReturnButton) is in StockTransactionView.razor.
+        private async Task ReturnButton_Click()
         {
-            if (this.ShowReturnButton)
+            if (!await this.BeginPostBackAsync(SelectedItemsGuardScript).ConfigureAwait(true))
             {
-                this.returnButton = new Button();
-                this.returnButton.ID = "ReturnButton";
-                this.returnButton.CssClass = "ui button";
-                this.returnButton.Text = Titles.Return;
-                this.returnButton.OnClientClick = "if(!getSelectedItems()){return false;};";
-
-                this.returnButton.Click += this.ReturnButton_Click;
-
-                container.Controls.Add(this.returnButton);
+                return;
             }
-        }
 
-        private void ReturnButton_Click(object sender, EventArgs e)
-        {
             Collection<long> values = this.GetSelectedValues();
 
             if (string.IsNullOrWhiteSpace(this.ReturnButtonUrl))
@@ -53,7 +41,8 @@ namespace MixERP.Net.WebControls.StockTransactionViewFactory
                 throw new MixERPException(Warnings.ReturnButtonUrlNull);
             }
 
-            this.Page.Response.Redirect(this.ReturnButtonUrl + "?TranId=" + values[0]);
+            // Response.Redirect resolved "~/" against the application path.
+            this.Navigation.NavigateTo(this.ResolveUrl(this.ReturnButtonUrl + "?TranId=" + values[0]), true);
         }
     }
 }

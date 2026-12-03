@@ -17,13 +17,20 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
+using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Configuration;
-using System.Web.Hosting;
+using System.IO;
+using System.Linq;
+using System.Xml.Linq;
 
 namespace MixERP.Net.Common.Helpers
 {
+    /// <summary>
+    ///     Reads and writes the external legacy-format "&lt;configuration&gt;&lt;appSettings&gt;&lt;add key value/&gt;" files
+    ///     (DbServer.config, Parameters.config, ...). The host appsettings.json key named by <c>configFileName</c>
+    ///     holds the virtual path of the file.
+    /// </summary>
     public static class ConfigurationHelper
     {
         public static string GetConfigurationValue(string configFileName, string sectionName)
@@ -33,18 +40,24 @@ namespace MixERP.Net.Common.Helpers
                 return string.Empty;
             }
 
-            string path = HostingEnvironment.MapPath(ConfigurationManager.AppSettings[configFileName]);
+            string path = CommonConfiguration.MapPath(CommonConfiguration.GetAppSetting(configFileName));
 
-            ExeConfigurationFileMap configFileMap = new ExeConfigurationFileMap {ExeConfigFilename = path};
-            Configuration config = ConfigurationManager.OpenMappedExeConfiguration(configFileMap,
-                ConfigurationUserLevel.None);
-            AppSettingsSection section = config.GetSection("appSettings") as AppSettingsSection;
+            if (!File.Exists(path))
+            {
+                // OpenMappedExeConfiguration on a missing file yielded an empty configuration.
+                return string.Empty;
+            }
+
+            XDocument config = XDocument.Load(path);
+            XElement section = GetAppSettingsSection(config);
 
             if (section != null)
             {
-                if (section.Settings[sectionName] != null)
+                XElement setting = FindSetting(section, sectionName);
+
+                if (setting != null)
                 {
-                    return section.Settings[sectionName].Value;
+                    return (string)setting.Attribute("value") ?? string.Empty;
                 }
             }
 
@@ -69,7 +82,7 @@ namespace MixERP.Net.Common.Helpers
 
         public static string GetResourceDirectory()
         {
-            return HostingEnvironment.MapPath(ConfigurationManager.AppSettings["ResourceDirectory"]);
+            return CommonConfiguration.MapPath(CommonConfiguration.GetAppSetting("ResourceDirectory"));
         }
 
         public static string GetStockTransactionFactoryParameter(string key)
@@ -90,18 +103,20 @@ namespace MixERP.Net.Common.Helpers
 
         public static string SetConfigurationValues(string configFileName, string sectionName, string value)
         {
-            ExeConfigurationFileMap configFileMap = new ExeConfigurationFileMap {ExeConfigFilename = configFileName};
-            var config = ConfigurationManager.OpenMappedExeConfiguration(configFileMap, ConfigurationUserLevel.None);
-            AppSettingsSection section = config.GetSection("appSettings") as AppSettingsSection;
+            XDocument config = Load(configFileName);
+            XElement section = GetAppSettingsSection(config);
 
             if (section != null)
             {
-                if (section.Settings[sectionName] != null)
+                XElement setting = FindSetting(section, sectionName);
+
+                if (setting != null)
                 {
-                    section.Settings[sectionName].Value = value;
+                    setting.SetAttributeValue("value", value ?? string.Empty);
                 }
             }
-            config.Save(ConfigurationSaveMode.Modified);
+
+            Save(config, configFileName);
 
             return string.Empty;
         }
@@ -109,9 +124,8 @@ namespace MixERP.Net.Common.Helpers
         public static void SetConfigurationValues(string configFileName,
             Collection<KeyValuePair<string, string>> sections)
         {
-            ExeConfigurationFileMap configFileMap = new ExeConfigurationFileMap {ExeConfigFilename = configFileName};
-            var config = ConfigurationManager.OpenMappedExeConfiguration(configFileMap, ConfigurationUserLevel.None);
-            AppSettingsSection appsetting = config.GetSection("appSettings") as AppSettingsSection;
+            XDocument config = Load(configFileName);
+            XElement appsetting = GetAppSettingsSection(config);
 
             if (appsetting == null)
             {
@@ -124,15 +138,47 @@ namespace MixERP.Net.Common.Helpers
                 {
                     if (section.Key != null)
                     {
-                        if (appsetting.Settings[section.Key] != null)
+                        XElement setting = FindSetting(appsetting, section.Key);
+
+                        if (setting != null)
                         {
-                            appsetting.Settings[section.Key].Value = section.Value;
+                            setting.SetAttributeValue("value", section.Value ?? string.Empty);
                         }
                     }
                 }
             }
 
-            config.Save(ConfigurationSaveMode.Modified);
+            Save(config, configFileName);
+        }
+
+        private static XDocument Load(string path)
+        {
+            if (!File.Exists(path))
+            {
+                // A mapped configuration over a missing file was an empty <configuration/> that Save() wrote out.
+                return new XDocument(new XDeclaration("1.0", "utf-8", null), new XElement("configuration"));
+            }
+
+            return XDocument.Load(path, LoadOptions.PreserveWhitespace);
+        }
+
+        private static XElement GetAppSettingsSection(XDocument config)
+        {
+            return config.Root == null ? null : config.Root.Element("appSettings");
+        }
+
+        /// <summary>
+        ///     AppSettingsSection semantics: keys are case-insensitive and the last duplicate wins.
+        /// </summary>
+        private static XElement FindSetting(XElement section, string key)
+        {
+            return section.Elements("add")
+                .LastOrDefault(e => string.Equals((string)e.Attribute("key"), key, StringComparison.OrdinalIgnoreCase));
+        }
+
+        private static void Save(XDocument config, string path)
+        {
+            config.Save(path, SaveOptions.DisableFormatting);
         }
     }
 }

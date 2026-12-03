@@ -1,0 +1,91 @@
+@*
+Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+
+This file is part of MixERP.
+
+MixERP is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+MixERP is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with MixERP.  If not, see <http://www.gnu.org/licenses />.
+*@
+@namespace MixERP.Net.Core.Modules.Inventory
+@inherits MixERPUserControl
+
+@* Not a page: the shared markup of TransferRequest/TransferAcknowledgement/TransferAuthorization/TransferDelivery
+   (each .ascx repeated it verbatim). The code is in TransferRequestListBase.cs. The pages render @FilterForm and
+   @GridArea after their own header and buttons. *@
+
+@code {
+    /// <summary>The #FilterDiv segment of the four .ascx files (ten filter fields + the Show button).</summary>
+    protected RenderFragment FilterForm => @<div id="FilterDiv" class="ui segment">
+        <div class="ui form" style="margin-left: 8px;">
+            <div class="eight fields">
+                <div class="field">
+                    <label>@Titles.From</label>
+                    <DateTextBox ID="DateFromDateTextBox" Mode="FrequencyType.MonthStartDate" Catalog="@this.catalog" OfficeId="@this.officeId" @bind-Text="this.dateFromText" />
+                </div>
+                <div class="field">
+                    <label>@Titles.To</label>
+                    <DateTextBox ID="DateToDateTextBox" Mode="FrequencyType.MonthEndDate" Catalog="@this.catalog" OfficeId="@this.officeId" @bind-Text="this.dateToText" />
+                </div>
+                <div class="field">
+                    <label>@Titles.Office</label>
+                    <input id="OfficeTextBox" name="OfficeTextBox" type="text" @bind="this.officeText" @bind:event="oninput" />
+                </div>
+                <div class="field">
+                    <label>@Titles.Store</label>
+                    <input id="StoreTextBox" name="StoreTextBox" type="text" @bind="this.storeText" @bind:event="oninput" />
+                </div>
+                <div class="field">
+                    <label>@Titles.Authorized</label>
+                    <input id="AuthorizedTextBox" name="AuthorizedTextBox" type="text" @bind="this.authorizedText" @bind:event="oninput" />
+                </div>
+                <div class="field">
+                    <label>@Titles.Delivered</label>
+                    <input id="DeliveredTextBox" name="DeliveredTextBox" type="text" @bind="this.deliveredText" @bind:event="oninput" />
+                </div>
+                <div class="field">
+                    <label>@Titles.Received</label>
+                    <input id="ReceivedTextBox" name="ReceivedTextBox" type="text" @bind="this.receivedText" @bind:event="oninput" />
+                </div>
+                <div class="field">
+                    <label>@Titles.User</label>
+                    <input id="UserTextBox" name="UserTextBox" type="text" @bind="this.userText" @bind:event="oninput" />
+                </div>
+                <div class="field">
+                    <label>@Titles.ReferenceNumberAbbreviated</label>
+                    <input id="ReferenceNumberTextBox" name="ReferenceNumberTextBox" type="text" @bind="this.referenceNumberText" @bind:event="oninput" />
+                </div>
+                <div class="field">
+                    <label>@Titles.StatementReference</label>
+                    <input id="StatementReferenceTextBox" name="StatementReferenceTextBox" type="text" @bind="this.statementReferenceText" @bind:event="oninput" />
+                </div>
+                <div class="field">
+                    <label>&nbsp;</label>
+                    @* asp:Button Text="Show" (literal, not localized in the original). *@
+                    <input type="button" id="ShowButton" name="ShowButton" class="blue ui button" value="Show" @onclick="this.ShowButton_Click" />
+                </div>
+            </div>
+        </div>
+    </div>;
+
+    /// <summary>
+    ///     GridViewPlaceholder: AddGridView (TransferRequestGridView), AddFlagControl (FlagPopUnder) and AddHiddenField
+    ///     (SelectedValuesHidden), in that order. TransferRequest.js (initTransferRequestGrid) prepends the Actions/Select
+    ///     cells with jQuery, so the grid is keyed by the bind counter: every bind renders a fresh table.
+    /// </summary>
+    protected RenderFragment GridArea => @<text>
+        <MixERPGridView @key="this.gridLoadCounter" ID="TransferRequestGridView" DataSource="@this.gridDataSource" />
+        <FlagControl ID="FlagPopUnder" AssociatedControlId="FlagButton" OnClientClick="return getSelectedItems();"
+                     CssClass="ui form segment initially hidden" Catalog="@this.catalog" Updated="this.Flag_Updated" />
+        <input type="hidden" id="SelectedValuesHidden" name="SelectedValuesHidden" />
+    </text>;
+}

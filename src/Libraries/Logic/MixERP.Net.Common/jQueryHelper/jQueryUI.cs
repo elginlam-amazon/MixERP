@@ -22,8 +22,6 @@ using MixERP.Net.i18n;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.Web;
-using System.Web.UI;
 
 namespace MixERP.Net.Common.jQueryHelper
 {
@@ -33,13 +31,13 @@ namespace MixERP.Net.Common.jQueryHelper
         ////////////////////////////////////////////////////////////////////////////////////////////////////
         /// <summary>Add jQueryUI datepicker control.</summary>
         ///
-        /// <param name="p">        The page instance.</param>
+        /// <param name="p">        The client page registry of the current page (resolved from the request when null).</param>
         /// <param name="controlId">Target control id to bind jQuery UI datepicker to.</param>
         /// <param name="minDate">  The minimum date.</param>
         /// <param name="maxDate">  The maximum date.</param>
         ////////////////////////////////////////////////////////////////////////////////////////////////////
 
-        public static void AddjQueryUIDatePicker(Page p, string controlId, DateTime? minDate, DateTime? maxDate)
+        public static void AddjQueryUIDatePicker(ClientPageRegistry p, string controlId, DateTime? minDate, DateTime? maxDate)
         {
             if (string.IsNullOrWhiteSpace(controlId))
             {
@@ -48,7 +46,7 @@ namespace MixERP.Net.Common.jQueryHelper
 
             if (p == null)
             {
-                p = HttpContext.Current.Handler as Page;
+                p = PageUtility.GetCurrentRegistry();
             }
 
             string script = GetDatePickerScript(controlId, minDate, maxDate);

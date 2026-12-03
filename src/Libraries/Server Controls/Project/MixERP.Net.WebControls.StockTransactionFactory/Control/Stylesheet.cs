@@ -17,33 +17,36 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
-using System;
-using System.Security.Permissions;
-using System.Web;
-using System.Web.UI;
-using System.Web.UI.HtmlControls;
-
-[assembly: WebResource("MixERP.Net.WebControls.StockTransactionFactory.Includes.Style.StockTransactionFactory.css", "text/css", PerformSubstitution = true)]
+using MixERP.Net.Common;
 
 namespace MixERP.Net.WebControls.StockTransactionFactory
 {
     public partial class StockTransactionForm
     {
-        private const string resource = "MixERP.Net.WebControls.StockTransactionFactory.Includes.Style.StockTransactionFactory.css";
+        /// <summary>
+        ///     The stylesheet is a static web asset of this Razor class library (wwwroot/css), served by the host at
+        ///     _content/MixERP.Net.WebControls.StockTransactionFactory/css/StockTransactionFactory.css (replaces the
+        ///     embedded WebResource).
+        /// </summary>
+        private const string resource = "css/StockTransactionFactory.css";
 
-        [AspNetHostingPermission(SecurityAction.Demand, Level = AspNetHostingPermissionLevel.Minimal)]
+        /// <summary>
+        ///     Href of the &lt;link rel="stylesheet"&gt; rendered into the page head through &lt;HeadContent&gt;
+        ///     (the former Page.Header.Controls.Add(HtmlLink)).
+        /// </summary>
+        private string stylesheetHref;
+
         private void AddStylesheet()
         {
-            string href = this.Page.Request.Url.GetLeftPart(UriPartial.Authority) + this.Page.ClientScript.GetWebResourceUrl(typeof(StockTransactionForm), resource);
+            string href = PageUtility.ResolveUrl("~/_content/MixERP.Net.WebControls.StockTransactionFactory/" + resource);
 
-            using (HtmlLink link = new HtmlLink())
+            if (href.StartsWith("~", System.StringComparison.Ordinal))
             {
-                link.Attributes.Add("rel", "stylesheet");
-                link.Attributes.Add("type", "text/css");
-                link.Href = href;
-
-                this.Page.Header.Controls.Add(link);
+                // No request (interactive circuit) and no configured path base: root-relative URL.
+                href = href.Substring(1);
             }
+
+            this.stylesheetHref = href;
         }
     }
 }

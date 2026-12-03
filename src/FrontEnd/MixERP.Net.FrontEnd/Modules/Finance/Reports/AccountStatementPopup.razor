@@ -1,0 +1,42 @@
+@*
+Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+
+This file is part of MixERP.
+
+MixERP is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+MixERP is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with MixERP.  If not, see <http://www.gnu.org/licenses />.
+*@
+@page "/Modules/Finance/Reports/AccountStatementPopup.mix"
+@namespace MixERP.Net.Core.Modules.Finance.Reports
+@attribute [Authorize]
+@inherits AccountStatementBase
+@layout MixERPBlankMaster
+@rendermode InteractiveServer
+
+@* AccountStatementPopup.ascx: CodeBehind AccountStatement.ascx.cs (AccountStatementBase), MasterPageId="MixERPBlankMaster.Master".
+   Opened by BalanceSheet with ?AccountId={0}&To={1} (AutoInitialize). MixERPBlankMaster has only the head
+   placeholder, so the style and the module script go to ContentPlaceHolderHead; AccountStatement.js looks every element
+   up when used and initializes on document ready, so it does not depend on its position in the document. *@
+<SectionContent SectionName="ContentPlaceHolderHead">
+    <style type="text/css">
+        #AccountOverViewGrid td:nth-child(1),
+        #AccountOverViewGrid th:nth-child(1) {
+            width: 200px;
+        }
+    </style>
+    <script src="/_content/MixERP.Net.Core.Modules.Finance/scripts/reports/AccountStatement.js"></script>
+</SectionContent>
+
+<div style="padding: 24px;">
+    @Placeholder1
+</div>

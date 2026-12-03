@@ -19,65 +19,62 @@ along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 
 using MixERP.Net.i18n.Resources;
 using MixERP.Net.WebControls.ScrudFactory.Helpers;
-using System.Web.UI;
-using System.Web.UI.HtmlControls;
-using System.Web.UI.WebControls;
+using System.Collections.Generic;
 
 namespace MixERP.Net.WebControls.ScrudFactory.Controls.TextBoxes
 {
     internal static class ScrudDecimalTextBox
     {
-        internal static void AddDecimalTextBox(HtmlTable htmlTable, string resourceClassName, string columnName, string defaultValue, bool isNullable, int maxLength, string domain, string errorCssClass, bool disabled)
+        internal static void AddDecimalTextBox(IList<ScrudFormRow> rows, string resourceClassName, string columnName, string defaultValue, bool isNullable, int maxLength, string domain, string errorCssClass, bool disabled)
         {
-            using (TextBox textBox = ScrudTextBox.GetTextBox(columnName + "_textbox", maxLength))
+            ScrudFieldControl textBox = ScrudTextBox.GetTextBox(columnName + "_textbox", maxLength);
+            textBox.ColumnName = columnName;
+
+            string label = ScrudLocalizationHelper.GetResourceString(resourceClassName, columnName);
+
+            ScrudValidator validator = GetDecimalValidator(textBox, domain, errorCssClass);
+
+            textBox.Value = defaultValue;
+            textBox.ReadOnly = disabled;
+            textBox.CssClass = "decimal";
+
+            if (!isNullable)
             {
-                string label = ScrudLocalizationHelper.GetResourceString(resourceClassName, columnName);
-
-                using (CompareValidator validator = GetDecimalValidator(textBox, domain, errorCssClass))
-                {
-                    textBox.Text = defaultValue;
-                    textBox.ReadOnly = disabled;
-                    textBox.CssClass = "decimal";
-
-                    if (!isNullable)
-                    {
-                        RequiredFieldValidator required = ScrudFactoryHelper.GetRequiredFieldValidator(textBox, errorCssClass);
-                        ScrudFactoryHelper.AddRow(htmlTable, label + Titles.RequiredFieldIndicator, textBox, validator, required);
-                        return;
-                    }
-
-                    ScrudFactoryHelper.AddRow(htmlTable, label, textBox, validator);
-                }
+                ScrudValidator required = ScrudFactoryHelper.GetRequiredFieldValidator(textBox, errorCssClass);
+                ScrudFactoryHelper.AddRow(rows, label + Titles.RequiredFieldIndicator, textBox, validator, required);
+                return;
             }
+
+            ScrudFactoryHelper.AddRow(rows, label, textBox, validator);
         }
 
-        private static CompareValidator GetDecimalValidator(Control controlToValidate, string domain, string cssClass)
+        private static ScrudValidator GetDecimalValidator(ScrudFieldControl controlToValidate, string domain, string cssClass)
         {
-            using (CompareValidator validator = new CompareValidator())
+            ScrudValidator validator = new ScrudValidator
             {
-                validator.ID = controlToValidate.ID + "DecimalValidator";
-                validator.ErrorMessage = @"<br/>" + Titles.OnlyNumbersAllowed;
-                validator.CssClass = cssClass;
-                validator.ControlToValidate = controlToValidate.ID;
-                validator.EnableClientScript = true;
-                validator.SetFocusOnError = true;
-                validator.Display = ValidatorDisplay.Dynamic;
-                validator.Type = ValidationDataType.Currency;
+                Kind = ScrudValidatorKind.CompareCurrency,
+                Id = controlToValidate.Id + "DecimalValidator",
+                ErrorMessage = @"<br/>" + Titles.OnlyNumbersAllowed,
+                CssClass = cssClass,
+                ControlToValidate = controlToValidate.Id,
+                EnableClientScript = true,
+                SetFocusOnError = true,
+                Display = "Dynamic"
+            };
 
-                //MixERP strict data type
-                if (domain.EndsWith("strict"))
-                {
-                    validator.Operator = ValidationCompareOperator.GreaterThan;
-                }
-                else
-                {
-                    validator.Operator = ValidationCompareOperator.GreaterThanEqual;
-                }
-
-                validator.ValueToCompare = "0";
-
-                return validator;
+            //MixERP strict data type
+            if (domain.EndsWith("strict"))
+            {
+                validator.Operator = ScrudCompareOperator.GreaterThan;
             }
+            else
+            {
+                validator.Operator = ScrudCompareOperator.GreaterThanEqual;
+            }
+
+            validator.ValueToCompare = "0";
+
+            return validator;
         }
     }
 }

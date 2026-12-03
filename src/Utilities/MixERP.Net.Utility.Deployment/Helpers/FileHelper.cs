@@ -14,7 +14,14 @@ namespace MixERP.Net.Utility.Installer.Helpers
     {
         public static string GetBaseDirectory()
         {
-            return Path.GetDirectoryName(Assembly.GetAssembly(typeof(FileHelper)).Location);
+            string location = Assembly.GetAssembly(typeof(FileHelper)).Location;
+
+            if (string.IsNullOrEmpty(location))
+            {
+                return AppContext.BaseDirectory;
+            }
+
+            return Path.GetDirectoryName(location);
         }
 
         public static string CombineWithBaseDirectory(string path)

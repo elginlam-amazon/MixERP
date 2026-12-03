@@ -1,0 +1,13 @@
+@*
+    Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+    This file is part of MixERP, licensed under the GNU General Public License v3 or later.
+    Blazor replacement of the WebForms ReportHeader (CompositeControl). The original Render wrote
+    <div>{html}</div> and then the control's own <span>, which received the pending id="reportheader"
+    attribute; the same markup is reproduced here. Nothing is rendered when the header path is invalid.
+*@
+@namespace MixERP.Net.WebControls.ReportEngine
+@using Microsoft.AspNetCore.Components
+@if (this.valid)
+{
+    <div>@((MarkupString)this.html)</div><span id="reportheader"></span>
+}

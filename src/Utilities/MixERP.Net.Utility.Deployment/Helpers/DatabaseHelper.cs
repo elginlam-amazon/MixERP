@@ -28,11 +28,15 @@ namespace MixERP.Net.Utility.Installer.Helpers
             NpgsqlConnectionStringBuilder builder = new NpgsqlConnectionStringBuilder
             {
                 Host = "localhost",
-                Database = this.DatabaseName,
-                UserName = this.UserName,
+                Username = this.UserName,
                 Password = this.Password,
                 ApplicationName = "MixERP Installer"
             };
+
+            if (!string.IsNullOrEmpty(this.DatabaseName))
+            {
+                builder.Database = this.DatabaseName;
+            }
 
             return builder.ConnectionString;
         }

@@ -1,4 +1,4 @@
-﻿/********************************************************************************
+/********************************************************************************
 Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
 
 This file is part of MixERP.
@@ -17,117 +17,199 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
-using MixERP.Net.Common;
-using MixERP.Net.i18n.Resources;
 using System;
-using System.Globalization;
-using System.Web.UI.WebControls;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Components;
 
 namespace MixERP.Net.WebControls.Common
 {
-    public sealed class MixERPGridView : GridView
+    /// <summary>
+    ///     Data grid with the MixERP defaults ("ui striped table" class, no grid lines, localized empty text,
+    ///     numeric/date formatting of auto-generated columns). Replaces the WebForms MixERPGridView (GridView).
+    ///     Usage: <c>&lt;MixERPGridView ID="GridView" DataSource="@table" HtmlEncode="false" RowDataBound="OnRow" /&gt;</c>.
+    /// </summary>
+    [CLSCompliant(false)]
+    public sealed partial class MixERPGridView : ComponentBase
     {
-        private readonly bool htmlEncode;
+        private MixERPGrid grid = new MixERPGrid();
+        private object boundDataSource;
+        private IList<MixERPGridColumn> boundColumns;
+        private string boundSignature;
+        private bool bound;
+        private bool raiseDataBound;
 
-        public MixERPGridView()
+        [Parameter]
+        public string ID { get; set; }
+
+        /// <summary>The table class. Defaults to "ui striped table " (assigning a value replaces it, as before).</summary>
+        [Parameter]
+        public string CssClass { get; set; }
+
+        /// <summary>HTML-encodes auto-generated string columns. <c>HtmlEncode="false"</c> replaces <c>new MixERPGridView(false)</c>.</summary>
+        [Parameter]
+        public bool HtmlEncode { get; set; } = true;
+
+        [Parameter]
+        public MixERPGridLines GridLines { get; set; } = MixERPGridLines.None;
+
+        [Parameter]
+        public string BorderStyle { get; set; }
+
+        /// <summary>Text of the empty data row. Defaults to the localized "no record found".</summary>
+        [Parameter]
+        public string EmptyDataText { get; set; }
+
+        [Parameter]
+        public bool AutoGenerateColumns { get; set; } = true;
+
+        [Parameter]
+        public bool ShowHeader { get; set; } = true;
+
+        [Parameter]
+        public string RowCssClass { get; set; }
+
+        [Parameter]
+        public string AlternatingRowCssClass { get; set; }
+
+        /// <summary>Explicit columns (BoundField/TemplateField equivalents), rendered before auto-generated columns.</summary>
+        [Parameter]
+        public IList<MixERPGridColumn> Columns { get; set; }
+
+        /// <summary>A DataTable, DataView, DataSet (first table), IListSource or IEnumerable.</summary>
+        [Parameter]
+        public object DataSource { get; set; }
+
+        [Parameter]
+        public Action<MixERPGridRowEventArgs> RowCreated { get; set; }
+
+        [Parameter]
+        public Action<MixERPGridRowEventArgs> RowDataBound { get; set; }
+
+        /// <summary>Raised after binding when there are rows and a header row (the original OnDataBound).</summary>
+        [Parameter]
+        public EventCallback DataBound { get; set; }
+
+        [Parameter(CaptureUnmatchedValues = true)]
+        public Dictionary<string, object> AdditionalAttributes { get; set; }
+
+        public MixERPGridRow HeaderRow
         {
-            this.htmlEncode = true;
-            this.Initialize();
+            get { return this.grid.HeaderRow; }
         }
 
-        public MixERPGridView(bool htmlEncode)
+        public IReadOnlyList<MixERPGridRow> Rows
         {
-            this.htmlEncode = htmlEncode;
-            this.Initialize();
+            get { return this.grid.Rows; }
         }
 
-        private void Initialize()
+        /// <summary>The underlying binding engine.</summary>
+        public MixERPGrid Grid
         {
-            this.CssClass += "ui striped table ";
-            this.GridLines = GridLines.None;
-            this.EmptyDataText = CommonResource.NoRecordFound;
+            get { return this.grid; }
         }
 
-        protected override void OnDataBound(EventArgs e)
+        protected override void OnParametersSet()
         {
-            if (this.Rows.Count.Equals(0))
+            string signature = string.Join("|", this.HtmlEncode, this.AutoGenerateColumns, this.ShowHeader, this.EmptyDataText, this.RowCssClass, this.AlternatingRowCssClass);
+
+            bool rebind = !this.bound ||
+                          !ReferenceEquals(this.boundDataSource, this.DataSource) ||
+                          !ReferenceEquals(this.boundColumns, this.Columns) ||
+                          !string.Equals(this.boundSignature, signature, StringComparison.Ordinal);
+
+            this.ApplyPresentation();
+
+            if (rebind)
+            {
+                this.boundSignature = signature;
+                this.Bind();
+            }
+        }
+
+        protected override async Task OnParametersSetAsync()
+        {
+            await this.RaiseDataBoundAsync().ConfigureAwait(true);
+        }
+
+        /// <summary>
+        ///     Re-binds the current data source (the equivalent of GridView.DataBind()), e.g. after the same
+        ///     DataTable instance was modified, and re-renders.
+        /// </summary>
+        public async Task DataBindAsync()
+        {
+            this.ApplyPresentation();
+            this.Bind();
+            this.StateHasChanged();
+            await this.RaiseDataBoundAsync().ConfigureAwait(true);
+        }
+
+        private void ApplyPresentation()
+        {
+            this.grid.ID = this.ID;
+            this.grid.GridLines = this.GridLines;
+            this.grid.BorderStyle = this.BorderStyle;
+
+            if (this.CssClass != null)
+            {
+                this.grid.CssClass = this.CssClass;
+            }
+        }
+
+        private void Bind()
+        {
+            MixERPGrid next = new MixERPGrid(this.HtmlEncode)
+            {
+                ID = this.ID,
+                GridLines = this.GridLines,
+                BorderStyle = this.BorderStyle,
+                AutoGenerateColumns = this.AutoGenerateColumns,
+                ShowHeader = this.ShowHeader,
+                RowCssClass = this.RowCssClass,
+                AlternatingRowCssClass = this.AlternatingRowCssClass,
+                DataSource = this.DataSource,
+                RowCreated = this.RowCreated,
+                RowDataBound = this.RowDataBound,
+                DataBound = () => this.raiseDataBound = true
+            };
+
+            if (this.CssClass != null)
+            {
+                next.CssClass = this.CssClass;
+            }
+
+            if (this.EmptyDataText != null)
+            {
+                next.EmptyDataText = this.EmptyDataText;
+            }
+
+            if (this.Columns != null)
+            {
+                next.Columns = this.Columns;
+            }
+
+            next.DataBind();
+
+            this.grid = next;
+            this.boundDataSource = this.DataSource;
+            this.boundColumns = this.Columns;
+            this.bound = true;
+        }
+
+        private async Task RaiseDataBoundAsync()
+        {
+            if (!this.raiseDataBound)
             {
                 return;
             }
 
-            if (this.HeaderRow == null)
-            {
-                return;
-            }
-
-            this.HeaderRow.TableSection = TableRowSection.TableHeader;
-            base.OnDataBound(e);
+            this.raiseDataBound = false;
+            await this.DataBound.InvokeAsync().ConfigureAwait(true);
         }
 
-        protected override void OnRowDataBound(GridViewRowEventArgs e)
+        private static string CellColumnSpan(MixERPGridCell cell)
         {
-            if (e == null)
-            {
-                return;
-            }
-
-            foreach (TableCell cell in e.Row.Cells)
-            {
-                DataControlFieldCell dataControlField = cell as DataControlFieldCell;
-
-                if (dataControlField != null)
-                {
-                    AutoGeneratedField field = dataControlField.ContainingField as AutoGeneratedField;
-
-                    if (field != null)
-                    {
-
-                        field.HeaderStyle.CssClass = "text left";
-
-                        switch (field.DataType.FullName)
-                        {
-                            case "System.String":
-                                field.HtmlEncode = this.htmlEncode;
-                            break;
-                            case "System.Decimal":
-                            case "System.Double":
-                            case "System.Single":
-                                cell.CssClass = "text right";
-                                field.HeaderStyle.CssClass = "text right";
-
-                                if (e.Row.RowType == DataControlRowType.DataRow)
-                                {
-                                    decimal value = Conversion.TryCastDecimal(cell.Text);
-
-                                    if (!value.Equals(0))
-                                    {
-                                        cell.Text = value.ToString("N", CultureInfo.CurrentCulture);
-                                    }
-                                }
-                                break;
-                            case "System.DateTime":
-                                if (e.Row.RowType == DataControlRowType.DataRow)
-                                {
-                                    DateTime date = Conversion.TryCastDate(cell.Text);
-
-                                    if (date.Date == date)
-                                    {
-                                        cell.Text = Conversion.TryCastDate(cell.Text).ToString("D", CultureInfo.CurrentCulture);
-                                    }
-                                    else
-                                    {
-                                        cell.Text = Conversion.TryCastDate(cell.Text).ToString("F", CultureInfo.CurrentCulture);
-                                    }
-                                }
-
-                                break;
-                        }
-
-                    }
-                }
-            }
-
-            base.OnRowDataBound(e);
+            return cell.ColumnSpan > 0 ? cell.ColumnSpan.ToString(System.Globalization.CultureInfo.InvariantCulture) : null;
         }
     }
 }

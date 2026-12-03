@@ -21,7 +21,6 @@ using MixERP.Net.Common;
 using MixERP.Net.Common.Helpers;
 using System;
 using System.Globalization;
-using System.Reflection;
 
 namespace MixERP.Net.WebControls.ScrudFactory.Helpers
 {
@@ -29,7 +28,19 @@ namespace MixERP.Net.WebControls.ScrudFactory.Helpers
     {
         internal static string GetScript(string catalog, string keyColumn, string customFormUrl, string formGridViewId, string gridPanelId, string userIdHiddenId, string officeCodeHiddenId, string titleLabelId, string formPanelId, string cancelButtonId)
         {
-            string resource = JSUtility.GetEmbeddedScript("MixERP.Net.WebControls.ScrudFactory.Scrud.js", Assembly.GetExecutingAssembly());
+            string resource = JSUtility.GetEmbeddedScript("MixERP.Net.WebControls.ScrudFactory.Scrud.js", typeof(ScrudJavascriptHelper).Assembly);
+            string script = GetVariables(catalog, keyColumn, customFormUrl, formGridViewId, gridPanelId, userIdHiddenId, officeCodeHiddenId, titleLabelId, formPanelId, cancelButtonId);
+
+            script += resource;
+            return script;
+        }
+
+        /// <summary>
+        /// Builds the per-instance JavaScript variable block that precedes Scrud.js.
+        /// Re-evaluated by ScrudForm when Scrud.js was already delivered earlier in the circuit.
+        /// </summary>
+        internal static string GetVariables(string catalog, string keyColumn, string customFormUrl, string formGridViewId, string gridPanelId, string userIdHiddenId, string officeCodeHiddenId, string titleLabelId, string formPanelId, string cancelButtonId)
+        {
             string script = string.Empty;
 
             script += JSUtility.GetVar("gridPanelId", gridPanelId);
@@ -46,7 +57,6 @@ namespace MixERP.Net.WebControls.ScrudFactory.Helpers
             script += JSUtility.GetVar("keyColumn", keyColumn);
             script += JSUtility.GetVar("customFormUrl", customFormUrl);
 
-            script += resource;
             return script;
         }
     }

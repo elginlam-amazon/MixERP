@@ -1,0 +1,184 @@
+@*
+Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+
+This file is part of MixERP.
+
+MixERP is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+MixERP is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
+*@
+@page "/Modules/BackOffice/OTS/OpeningInventory.mix"
+@namespace MixERP.Net.Core.Modules.BackOffice.OTS
+@attribute [Authorize]
+@inherits MixERPUserControl
+@implements MixERP.Net.Entities.Contracts.ITransaction
+@using MixERP.Net.Entities
+
+@* Static SSR: the page has no server events; the grid rows and the save are handled client-side by
+   OpeningInventory.ascx.js (ItemData.asmx GetItems/GetStores/GetUnits, OpeningInventory.asmx/Save). *@
+
+<SectionContent SectionName="StyleSheetContentPlaceholder">
+    <style type="text/css">
+        table input[type=radio] {
+            margin: 4px;
+        }
+
+        #OpeningInventoryGridView th:nth-child(1) {
+            width: 10%;
+        }
+
+        #OpeningInventoryGridView th:nth-child(2) {
+            width: 20%;
+        }
+
+        #OpeningInventoryGridView th:nth-child(3) {
+            width: 15%;
+        }
+
+        #OpeningInventoryGridView th:nth-child(4) {
+            width: 15%;
+        }
+
+        #OpeningInventoryGridView th:nth-child(5) {
+            width: 15%;
+        }
+
+        #OpeningInventoryGridView th:nth-child(6) {
+            width: 15%;
+        }
+
+        #OpeningInventoryGridView th:nth-child(7) {
+            width: 10%;
+        }
+    </style>
+</SectionContent>
+
+@* Placeholder1 *@
+@* CreateHeader *@
+<h2>@Titles.OpeningInventory</h2>
+
+@* CreateTopPanel *@
+<div class="ui form">
+    <div class="inline fields">
+        @* AddDateTextBox *@
+        <div class="field">
+            <label for="ValueDateTextBox">@Titles.ValueDate</label>
+            <DateTextBox ID="ValueDateTextBox"
+                         Mode="FrequencyType.Today"
+                         Catalog="@this.catalog"
+                         OfficeId="@this.officeId" />
+        </div>
+        @* AddReferenceNumberTextBox *@
+        <div class="field">
+            <label for="ReferenceNumberInputText">@Titles.ReferenceNumber</label>
+            <input name="ReferenceNumberInputText" type="text" id="ReferenceNumberInputText" maxlength="24" />
+        </div>
+    </div>
+</div>
+
+@if (this.showMessage)
+{
+    @* CreateMessage — the original returned here: no grid, no bottom panel. *@
+    <div class="ui positive message">@Labels.OpeningInventoryAlreadyEntered</div>
+}
+else
+{
+    @* CreateGridView *@
+    <table id="OpeningInventoryGridView" class="ui table">
+        <thead>
+            <tr>
+                @foreach (HeaderCell cell in HeaderCells())
+                {
+                    <th class="@cell.CssClass"><label for="@cell.TargetControlId">@cell.LabelText</label></th>
+                }
+            </tr>
+        </thead>
+        <tbody>
+            @* CreateControlRow *@
+            <tr class="ui footer-row form">
+                <td><input name="ItemCodeInputText" type="text" id="ItemCodeInputText" class="" /></td>
+                <td><select name="ItemSelect" id="ItemSelect"></select></td>
+                <td><select name="StoreSelect" id="StoreSelect"></select></td>
+                <td><input name="QuantityInputText" type="text" id="QuantityInputText" class="integer text-right" /></td>
+                <td><select name="UnitSelect" id="UnitSelect"></select></td>
+                <td><input name="AmountInputText" type="text" id="AmountInputText" class="currency text-right" /></td>
+                <td><input name="TotalInputText" type="text" id="TotalInputText" class="currency text-right" readonly="readonly" /></td>
+                <td><input name="AddRowButton" type="button" id="AddRowButton" class="small ui blue button" value="Add" /></td>
+            </tr>
+        </tbody>
+    </table>
+
+    @* CreateBottomPanel *@
+    <div class="ui form" style="width:290px;">
+        @* AddStatementReferenceTextArea *@
+        <div class="field">
+            <label for="StatementReferenceTextArea">@Titles.StatementReference</label>
+            <textarea name="StatementReferenceTextArea" rows="4" id="StatementReferenceTextArea"></textarea>
+        </div>
+        @* CreateSaveButton *@
+        <input name="SaveButton" type="button" id="SaveButton" class="small ui button red" value="@Titles.Save" />
+    </div>
+}
+
+<SectionContent SectionName="BottomScriptContentPlaceholder">
+    <script src="/Modules/BackOffice/Scripts/OTS/OpeningInventory.ascx.js"></script>
+</SectionContent>
+
+@code {
+    private string catalog;
+    private int officeId;
+    private bool showMessage;
+
+    public override AccessLevel AccessLevel
+    {
+        get { return AccessLevel.AdminOnly; }
+    }
+
+    public override void OnControlLoad(object sender, EventArgs e)
+    {
+        this.catalog = AppUsers.GetCurrentUserDB();
+        this.officeId = AppUsers.GetCurrent().View.OfficeId.ToInt();
+
+        bool allowMultipleOpeningInventory = DbConfig.GetSwitch(AppUsers.GetCurrentUserDB(), "AllowMultipleOpeningInventory");
+        bool entryExists = Data.OpeningInventory.Exists(AppUsers.GetCurrentUserDB(),
+            AppUsers.GetCurrent().View.OfficeId.ToInt());
+
+        this.showMessage = entryExists && !allowMultipleOpeningInventory;
+    }
+
+    // CreateHeaderRow / AddHeaderCell
+    private static IEnumerable<HeaderCell> HeaderCells()
+    {
+        yield return new HeaderCell("ItemCodeInputText", Titles.ItemCode, "");
+        yield return new HeaderCell("ItemSelect", Titles.ItemName, "");
+        yield return new HeaderCell("StoreSelect", Titles.StoreName, "");
+        yield return new HeaderCell("QuantityInputText", Titles.Quantity, "integer text-right");
+        yield return new HeaderCell("UnitSelect", Titles.Unit, "");
+        yield return new HeaderCell("AmountInputText", Titles.Amount, "currency text-right");
+        yield return new HeaderCell("TotalInputText", Titles.Total, "currency text-right");
+        yield return new HeaderCell("AddRowButton", Titles.Action, "");
+    }
+
+    private sealed class HeaderCell
+    {
+        public HeaderCell(string targetControlId, string labelText, string cssClass)
+        {
+            this.TargetControlId = targetControlId;
+            this.LabelText = labelText;
+            this.CssClass = cssClass;
+        }
+
+        public string TargetControlId { get; }
+        public string LabelText { get; }
+        public string CssClass { get; }
+    }
+}
