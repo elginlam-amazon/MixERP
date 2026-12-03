@@ -14,4 +14,11 @@ src-beta2/Web/MixERP.Net.Web.UI/Resource/Temp
 src-beta2/Web/MixERP.Net.Web.UI/Resource/CustomReports
 *.exe
 *.suo
-*.user
+*.userchecklist-*.md
+checklist-planner-*.md
+checklist-convert-*.md
+.artifacts/
+.migration-artifacts/
+progress.json
+migration-summary.md
+nextsteps.md
