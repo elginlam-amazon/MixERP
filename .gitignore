@@ -14,7 +14,8 @@ src-beta2/Web/MixERP.Net.Web.UI/Resource/Temp
 src-beta2/Web/MixERP.Net.Web.UI/Resource/CustomReports
 *.exe
 *.suo
-*.userchecklist-*.md
+*.user
+checklist-*.md
 checklist-planner-*.md
 checklist-convert-*.md
 .artifacts/
