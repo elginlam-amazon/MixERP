@@ -1,0 +1,93 @@
+@*
+Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+
+This file is part of MixERP.
+
+MixERP is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+MixERP is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with MixERP.  If not, see <http://www.gnu.org/licenses />.
+*@
+@namespace MixERP.Net.Core.Modules.Finance.Widgets
+@attribute [WidgetSource("/Modules/Finance/Widgets/WorkflowWidget.ascx")]
+@attribute [CLSCompliant(false)]
+@inherits MixERPWidget
+@using System.Collections.Generic
+@using MixERP.Net.ApplicationState.Cache
+@using MixERP.Net.Core.Modules.Finance.Data.Core
+@using MixERP.Net.Entities.Core
+
+@* Dashboard widget (static, no server events, no @page). Placeholder1 + CreateWidget(): the HtmlGenericControl tree is
+   rendered as markup; HtmlControlHelper.GetSegment/GetIcon/AddListItem produced exactly these elements
+   (AddListItem: <li>{key} : {value}</li>, text encoded). *@
+<div id="WorkflowWidget" class="eight wide column widget">
+    <div class="ui attached segment">
+        <div class="ui left floated column">
+            <div class="ui header">@this.header</div>
+        </div>
+        <div class="ui right floated column">
+            <i class="expand disabled icon"></i>
+            <i class="move icon"></i>
+            <i class="help icon"></i>
+            <i class="close icon"></i>
+        </div>
+    </div>
+    <div class="ui attached segment">
+        <ul>
+            @foreach (KeyValuePair<string, object> item in this.items)
+            {
+                <li>@(item.Key + " : " + item.Value)</li>
+            }
+        </ul>
+    </div>
+</div>
+
+@code {
+    private readonly List<KeyValuePair<string, object>> items = new List<KeyValuePair<string, object>>();
+    private string header;
+
+    public override void OnControlLoad(object sender, EventArgs e)
+    {
+        this.CreateWidget();
+    }
+
+    private void CreateWidget()
+    {
+        this.CreateHeader();
+        this.CreateList();
+    }
+
+    private void CreateList()
+    {
+        DbGetWorkflowModelResult model = Workflow.GetWorkflowModel(AppUsers.GetCurrentUserDB());
+
+        this.items.Clear();
+
+        this.AddListItem(Titles.FlaggedTransactions, model.FlaggedTransactions);
+        this.AddListItem(Titles.InVerificationStack, model.InVerificationStack);
+        this.AddListItem(Titles.AutomaticallyApprovedByWorkflow, model.AutoApproved);
+        this.AddListItem(Titles.ApprovedTransactions, model.Approved);
+        this.AddListItem(Titles.RejectedTransactions, model.Rejected);
+        this.AddListItem(Titles.ClosedTransactions, model.Closed);
+        this.AddListItem(Titles.WithdrawnTransactions, model.Withdrawn);
+    }
+
+    private void AddListItem(string key, object value)
+    {
+        // HtmlControlHelper.AddListItem(ul, key, value)
+        this.items.Add(new KeyValuePair<string, object>(key, value));
+    }
+
+    private void CreateHeader()
+    {
+        this.header = Titles.Workflow;
+    }
+}

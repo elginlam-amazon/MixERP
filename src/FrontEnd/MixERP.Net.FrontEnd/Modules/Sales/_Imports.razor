@@ -1,0 +1,24 @@
+@using System
+@using System.Collections.Generic
+@using System.Collections.ObjectModel
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Components.Routing
+@using Microsoft.AspNetCore.Components.Sections
+@using Microsoft.AspNetCore.Components.Web
+@using static Microsoft.AspNetCore.Components.Web.RenderMode
+@using Microsoft.JSInterop
+@using MixERP.Net.ApplicationState.Cache
+@using MixERP.Net.Common
+@using MixERP.Net.Common.Helpers
+@using MixERP.Net.Entities
+@using MixERP.Net.Framework
+@using MixERP.Net.Framework.Controls
+@using MixERP.Net.i18n.Resources
+@using MixERP.Net.TransactionGovernor
+@using MixERP.Net.FrontEnd
+@using MixERP.Net.FrontEnd.Base
+@using MixERP.Net.FrontEnd.Controls
+@* Razor components expose ASP.NET Core types (not CLS-annotated) while the assembly is [CLSCompliant(true)] (as the host _Imports does). *@
+@attribute [CLSCompliant(false)]

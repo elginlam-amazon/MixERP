@@ -1,0 +1,48 @@
+@*
+Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+
+This file is part of MixERP.
+
+MixERP is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+MixERP is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with MixERP.  If not, see <http://www.gnu.org/licenses />.
+*@
+@page "/Modules/Inventory/TransferRequest.mix"
+@namespace MixERP.Net.Core.Modules.Inventory
+@attribute [Authorize]
+@attribute [CLSCompliant(false)]
+@inherits TransferRequestListBase
+@rendermode InteractiveServer
+
+@* TransferRequest.ascx (Inherits="...Inventory.TransferRequest": the shared code-behind is TransferRequestListBase). *@
+<h2>@Titles.StockTransferRequest</h2>
+<div class="basic ui buttons">
+    @* onclick was window.location = 'Entry/TransferRequest.mix' (relative; absolute because of <base href="/">). *@
+    <input id="AddNewButton" value="@Titles.AddNew" class="ui button" onclick=" window.location = '/Modules/Inventory/Entry/TransferRequest.mix' " type="button" />
+    <input id="FlagButton" value="@Titles.Flag" class="ui button" type="button" />
+</div>
+
+@FilterForm
+
+@GridArea
+
+<SectionContent SectionName="BottomScriptContentPlaceholder">
+    <script src="/_content/MixERP.Net.Core.Modules.Inventory/scripts/Interop.js"></script>
+    <script src="/_content/MixERP.Net.Core.Modules.Inventory/scripts/TransferRequest.js"></script>
+</SectionContent>
+
+@code {
+    /// <summary>The filter defaults of TransferRequest.ascx: AuthorizedTextBox "", DeliveredTextBox "", ReceivedTextBox "false".</summary>
+    public TransferRequest() : base("", "", "false")
+    {
+    }
+}

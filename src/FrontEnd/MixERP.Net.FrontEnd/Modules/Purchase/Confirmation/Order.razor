@@ -1,0 +1,75 @@
+@*
+Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+
+This file is part of MixERP.
+
+MixERP is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+MixERP is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with MixERP.  If not, see <http://www.gnu.org/licenses />.
+*@
+@page "/Modules/Purchase/Confirmation/Order.mix"
+@namespace MixERP.Net.Core.Modules.Purchase.Confirmation
+@attribute [Authorize]
+@inherits TransactionCheckListControl
+@rendermode InteractiveServer
+@using Microsoft.AspNetCore.WebUtilities
+@using Microsoft.Extensions.Primitives
+@using MixERP.Net.Common
+
+@* Placeholder1 + new Checklist{...}: the e-mail handler of the checklist needs a circuit.
+   A purchase order is a non-GL transaction: no withdraw button, no GL entry button and no GlAdvicePath (as the original). *@
+<Checklist ViewReportButtonText="@this.viewReportButtonText"
+           EmailReportButtonText="@this.emailReportButtonText"
+           Text="@this.text"
+           PartyEmailAddress="@this.partyEmailAddress"
+           AttachmentBookName="non-gl-transaction"
+           OverridePath="/Modules/Purchase/Order.mix"
+           DisplayViewReportButton="true"
+           DisplayEmailReportButton="true"
+           DisplayAttachmentButton="true"
+           IsNonGlTransaction="true"
+           ReportPath="~/Modules/Purchase/Reports/PurchaseOrderReport.mix"
+           ViewPath="/Modules/Purchase/Order.mix"
+           AddNewPath="/Modules/Purchase/Entry/Order.mix"
+           UserId="@this.userId"
+           RestrictedTransactionMode="@this.restrictedTransactionMode" />
+
+@code {
+    private string text;
+    private string viewReportButtonText;
+    private string emailReportButtonText;
+    private string partyEmailAddress;
+    private int userId;
+    private bool restrictedTransactionMode;
+
+    public Order()
+    {
+        // .ascx directive OverridePath="/Modules/Purchase/Order.mix"
+        this.OverridePath = "/Modules/Purchase/Order.mix";
+    }
+
+    public override void OnControlLoad(object sender, EventArgs e)
+    {
+        // this.Request["TranId"]: read from the current URI (case-insensitive, multiple values comma-joined).
+        Dictionary<string, StringValues> query = QueryHelpers.ParseQuery(new Uri(this.Navigation.Uri).Query);
+        string tranId = query.TryGetValue("TranId", out StringValues value) ? value.ToString() : null;
+        long transactionMasterId = Conversion.TryCastLong(tranId);
+
+        this.viewReportButtonText = Titles.ViewThisOrder;
+        this.emailReportButtonText = Titles.EmailThisOrder;
+        this.text = Titles.PurchaseOrder;
+        this.partyEmailAddress = Data.Helpers.Parties.GetEmailAddress(AppUsers.GetCurrentUserDB(),
+            TranBook.Purchase, SubTranBook.Order, transactionMasterId);
+        this.userId = AppUsers.GetCurrent().View.UserId.ToInt();
+        this.restrictedTransactionMode = this.IsRestrictedMode;
+    }
+}

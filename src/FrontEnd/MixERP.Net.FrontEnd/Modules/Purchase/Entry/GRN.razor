@@ -1,0 +1,83 @@
+@*
+Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+
+This file is part of MixERP.
+
+MixERP is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+MixERP is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with MixERP.  If not, see <http://www.gnu.org/licenses />.
+*@
+@page "/Modules/Purchase/Entry/GRN.mix"
+@namespace MixERP.Net.Core.Modules.Purchase.Entry
+@attribute [Authorize]
+@inherits MixERPUserControl
+@implements MixERP.Net.Entities.Contracts.ITransaction
+@rendermode InteractiveServer
+@using Microsoft.JSInterop
+@using MixERP.Net.Common
+@inject ClientPageRegistry Registry
+@inject IJSRuntime JS
+
+@* Placeholder1 + new StockTransactionForm{...}. The form reads the "Product" merge session written by
+   Order.mix → Merge to GRN (StockTransactionView hand-off endpoint), which always arrives with a full page load. *@
+<StockTransactionForm ID="GRN"
+                      Book="TranBook.Purchase"
+                      SubBook="SubTranBook.Receipt"
+                      Text="@this.text"
+                      ShowStore="true"
+                      ShowCostCenter="true"
+                      Catalog="@this.catalog"
+                      OfficeId="@this.officeId" />
+
+@code {
+    // The .ascx script reference (Entry/GRN.js under the old module Scripts folder) → RCL static web asset (absolute URL: <base href="/">).
+    private const string ScriptKey = "MixERP.Net.Core.Modules.Purchase.Entry.GRN";
+    private const string ScriptUrl = "/_content/MixERP.Net.Core.Modules.Purchase/scripts/entry/grn.js";
+
+    private string text;
+    private string catalog;
+    private int officeId;
+
+    public GRN()
+    {
+        // .ascx directive OverridePath="/Modules/Purchase/GRN.mix"
+        this.OverridePath = "/Modules/Purchase/GRN.mix";
+    }
+
+    public override void OnControlLoad(object sender, EventArgs e)
+    {
+        this.text = Titles.GoodsReceiptNote;
+        this.catalog = AppUsers.GetCurrentUserDB();
+        this.officeId = AppUsers.GetCurrent().View.OfficeId.ToInt();
+
+        // Emitted once per request/circuit (layout outlet when prerendered, the form's FlushAsync in the circuit);
+        // grn.js binds #SaveButton with a delegated, namespaced handler (off/on), so it never double-binds.
+        PageUtility.RegisterJavascript(ScriptKey, "<script type=\"text/javascript\" src=\"" + ScriptUrl + "\"></script>", this.Registry, false);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            try
+            {
+                // Delivers the module script only if the form's flush has not already done so (delivered keys are
+                // tracked by ClientPageRegistry).
+                await this.Registry.FlushAsync(this.JS).ConfigureAwait(true);
+            }
+            catch (JSDisconnectedException)
+            {
+                // The circuit closed before the script could run; there is no page to bind to.
+            }
+        }
+    }
+}

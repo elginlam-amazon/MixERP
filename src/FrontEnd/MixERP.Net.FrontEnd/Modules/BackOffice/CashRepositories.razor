@@ -1,0 +1,83 @@
+@*
+Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+
+This file is part of MixERP.
+
+MixERP is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+MixERP is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with MixERP.  If not, see <http://www.gnu.org/licenses />.
+*@
+@page "/Modules/BackOffice/CashRepositories.mix"
+@namespace MixERP.Net.Core.Modules.BackOffice
+@attribute [Authorize]
+@attribute [CLSCompliant(false)]
+@inherits MixERPUserControl
+@rendermode InteractiveServer
+
+@* ScrudPlaceholder + new Scrud{...}: the Scrud form's postback handlers need a circuit. *@
+<Scrud KeyColumn="@this.keyColumn"
+       TableSchema="@this.tableSchema"
+       Table="@this.table"
+       ViewSchema="@this.viewSchema"
+       View="@this.view"
+       DisplayFields="@this.displayFields"
+       DisplayViews="@this.displayViews"
+       Text="@this.text" />
+
+@code {
+    private string keyColumn;
+    private string tableSchema;
+    private string table;
+    private string viewSchema;
+    private string view;
+    private string displayFields;
+    private string displayViews;
+    private string text;
+
+    public override AccessLevel AccessLevel
+    {
+        get { return AccessLevel.AdminOnly; }
+    }
+
+    public override void OnControlLoad(object sender, EventArgs e)
+    {
+        this.keyColumn = "cash_repository_id";
+
+        this.tableSchema = "office";
+        this.table = "cash_repositories";
+        this.viewSchema = "office";
+        this.view = "cash_repository_scrud_view";
+
+        this.displayFields = GetDisplayFields();
+        this.displayViews = GetDisplayViews();
+
+        this.text = Titles.CashRepositories;
+    }
+
+    private static string GetDisplayFields()
+    {
+        List<string> displayFields = new List<string>();
+        ScrudHelper.AddDisplayField(displayFields, "office.cash_repositories.cash_repository_id",
+            DbConfig.GetDbParameter(AppUsers.GetCurrentUserDB(), "CashRepositoryDisplayField"));
+        ScrudHelper.AddDisplayField(displayFields, "office.offices.office_id",
+            DbConfig.GetDbParameter(AppUsers.GetCurrentUserDB(), "OfficeDisplayField"));
+        return string.Join(",", displayFields);
+    }
+
+    private static string GetDisplayViews()
+    {
+        List<string> displayViews = new List<string>();
+        ScrudHelper.AddDisplayView(displayViews, "office.cash_repositories.cash_repository_id", "office.cash_repository_scrud_view");
+        ScrudHelper.AddDisplayView(displayViews, "office.offices.office_id", "office.office_scrud_view");
+        return string.Join(",", displayViews);
+    }
+}

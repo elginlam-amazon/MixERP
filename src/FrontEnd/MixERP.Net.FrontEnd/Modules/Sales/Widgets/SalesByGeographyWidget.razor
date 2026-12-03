@@ -1,0 +1,51 @@
+@*
+Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+
+This file is part of MixERP.
+
+MixERP is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+MixERP is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with MixERP.  If not, see <http://www.gnu.org/licenses />.
+*@
+@namespace MixERP.Net.Core.Modules.Sales.Widgets
+@inherits MixERPWidget
+@using MixERP.Net.WebControls.Common
+
+@* Dashboard widget (static SSR, no @page, no server events). Placeholder1 + CreateGridView() + CreateWidget():
+   the MixERPGridView (same component and formatting as the original) and the HtmlGenericControl tree are rendered as
+   markup, in the same order. HtmlControlHelper.GetIcon(css) produced <i class="css"></i>. *@
+@* CreateGridView *@
+<MixERPGridView ID="SalesByGeographyGridView" CssClass="initially hidden" DataSource="@this.salesByCountry" />
+@* CreateWidget *@
+<div id="SalesByGeographyWidget" class="sixteen wide column widget">
+    <div class="ui attached segment">
+        <div class="ui left floated column">
+            <div class="ui header">@this.header</div>
+        </div>
+        <div class="right floated column">
+            <i class="expand disabled icon"></i>
+            <i class="move icon"></i>
+            <i class="help icon"></i>
+            <i class="close icon"></i>
+        </div>
+    </div>
+    <div class="ui attached segment">
+        <div id="map-container" style="height: 400px; width: 980px;"></div>
+    </div>
+</div>
+
+
+<script src="/scripts/d3.min.js"></script>
+<script src="/scripts/Datamaps/topojson.js"></script>
+<script src="/scripts/Datamaps/datamaps.all.min.js"></script>
+<script src="/scripts/mixerp/utitlities/country-codes.js"></script>
+<script src="/Modules/Sales/Scripts/Widgets/SalesByGeographyWidget.ascx.js"></script>

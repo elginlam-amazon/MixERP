@@ -1,0 +1,62 @@
+@*
+Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+
+This file is part of MixERP.
+
+MixERP is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+MixERP is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with MixERP.  If not, see <http://www.gnu.org/licenses />.
+*@
+@page "/Modules/Inventory/Entry/Transfer.mix"
+@namespace MixERP.Net.Core.Modules.Inventory.Entry
+@attribute [Authorize]
+@attribute [CLSCompliant(false)]
+@inherits MixERPUserControl
+@implements ITransaction
+@rendermode InteractiveServer
+
+@* Placeholder1 + new FormView{...} (StockAdjustmentFactory). FormView.js calls the global
+   StockAdjustmentFactory_FormvView_SaveButton_Callback() defined in scripts/entry/Transfer.js. *@
+<FormView Text="@this.text"
+          StoreServiceUrl="/Modules/Inventory/Services/ItemData.asmx/GetStores"
+          ItemServiceUrl="/Modules/Inventory/Services/ItemData.asmx/GetItems"
+          UnitServiceUrl="/Modules/Inventory/Services/ItemData.asmx/GetUnits"
+          ItemPopupUrl="/Modules/Inventory/Setup/ItemsPopup.mix?modal=1&CallBackFunctionName=loadItems&AssociatedControlId=ItemIdHidden"
+          ItemIdQuerySericeUrl="/Modules/Inventory/Services/ItemData.asmx/GetItemCodeByItemId"
+          ValidateSides="true"
+          Catalog="@this.catalog"
+          OfficeId="@this.officeId" />
+<input type="hidden" id="ItemIdHidden" />
+
+@* Was the inline <script> of Transfer.ascx (the save callback → Services/Entry/Transfer.asmx/Save). *@
+<SectionContent SectionName="BottomScriptContentPlaceholder">
+    <script src="/_content/MixERP.Net.Core.Modules.Inventory/scripts/entry/Transfer.js"></script>
+</SectionContent>
+
+@code {
+    private string text;
+    private string catalog;
+    private int officeId;
+
+    public Transfer()
+    {
+        // Directive attribute OverridePath="/Modules/Inventory/Transfer.mix".
+        this.OverridePath = "/Modules/Inventory/Transfer.mix";
+    }
+
+    public override void OnControlLoad(object sender, EventArgs e)
+    {
+        this.text = Titles.StockTransferJournal;
+        this.catalog = AppUsers.GetCurrentUserDB();
+        this.officeId = AppUsers.GetCurrent().View.OfficeId.ToInt();
+    }
+}

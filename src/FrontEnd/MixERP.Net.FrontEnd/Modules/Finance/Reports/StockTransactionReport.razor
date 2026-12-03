@@ -1,0 +1,62 @@
+@*
+Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+
+This file is part of MixERP.
+
+MixERP is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+MixERP is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with MixERP.  If not, see <http://www.gnu.org/licenses />.
+*@
+@page "/Modules/Finance/Reports/StockTransactionReport.mix"
+@namespace MixERP.Net.Core.Modules.Finance.Reports
+@attribute [Authorize]
+@attribute [CLSCompliant(false)]
+@inherits MixERPUserControl
+@layout MixERPReportMaster
+@using System.Collections.Generic
+@using System.Collections.ObjectModel
+@using Microsoft.AspNetCore.WebUtilities
+@using Microsoft.Extensions.Primitives
+
+@* MasterPageId="MixERPReportMaster.Master" → @layout MixERPReportMaster. Static SSR: the report has no server
+   events. this.Controls.Add(new WebReport{...}) (no placeholder) → <WebReport/> rendered directly. *@
+<WebReport Path="~/Modules/Finance/Reports/Source/Transactions.StockTransaction.xml" AutoInitialize="true"
+           RunningTotalText="@Titles.RunningTotal" Parameters="@this.lists" />
+
+@code {
+    private Collection<Collection<KeyValuePair<string, object>>> lists;
+
+    public StockTransactionReport()
+    {
+        // .ascx directive RemoveTheme="true"
+        this.RemoveTheme = true;
+    }
+
+    public override void OnControlLoad(object sender, EventArgs e)
+    {
+        Collection<KeyValuePair<string, object>> list = new Collection<KeyValuePair<string, object>>();
+        list.Add(new KeyValuePair<string, object>("@transaction_master_id", this.GetQueryValue("TranId")));
+
+        // report.AddParameterToCollection(list) was called twice (one entry per datasource): the order is kept.
+        this.lists = new Collection<Collection<KeyValuePair<string, object>>>();
+        this.lists.Add(list);
+        this.lists.Add(list);
+    }
+
+    // this.Page.Request["X"]: the raw query value (null when missing; case-insensitive, multiple values comma-joined).
+    // NavigationManager.Uri is available both in prerender and in the circuit.
+    private string GetQueryValue(string key)
+    {
+        Dictionary<string, StringValues> query = QueryHelpers.ParseQuery(new Uri(this.Navigation.Uri).Query);
+        return query.TryGetValue(key, out StringValues value) ? value.ToString() : null;
+    }
+}

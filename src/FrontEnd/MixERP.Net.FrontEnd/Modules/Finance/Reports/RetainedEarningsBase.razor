@@ -1,0 +1,53 @@
+@*
+Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+
+This file is part of MixERP.
+
+MixERP is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+MixERP is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with MixERP.  If not, see <http://www.gnu.org/licenses />.
+*@
+@namespace MixERP.Net.Core.Modules.Finance.Reports
+@inherits MixERPUserControl
+@using MixERP.Net.Entities
+@* Not a page: the markup RetainedEarnings.ascx.cs built into Placeholder1 (CreateTopPanel: header, CreateForm,
+   CreateGridPanel). The code is in RetainedEarningsBase.cs; RetainedEarnings.razor and RetainedEarningsPopup.razor
+   render @Placeholder1. *@
+@code {
+    protected RenderFragment Placeholder1 => @<text>
+        <h2>@Titles.RetainedEarnings</h2>
+        @* CreateForm: GetFormSegment ("ui form segment") > GetInlineFields ("inline fields") *@
+        <div class="ui form segment">
+            <div class="inline fields">
+                <div class="field">
+                    <label for="DateTextBox">@Titles.Date</label>
+                    <DateTextBox ID="DateTextBox" Mode="FrequencyType.FiscalYearEndDate" Catalog="@this.catalog" OfficeId="@this.officeId" @bind-Text="this.dateText" />
+                </div>
+                <div class="field">
+                    <label for="FactorInputText">@Titles.Factor</label>
+                    <input type="text" id="FactorInputText" name="FactorInputText" class="integer" value="@this.factorText" />
+                </div>
+                <input type="button" id="ShowButton" name="ShowButton" class="ui green button" value="@Titles.Show" @onclick="this.ShowButton_Click" />
+                <input type="button" id="PrintButton" name="PrintButton" class="ui orange button" value="@Titles.Print" />
+            </div>
+        </div>
+        @* CreateGridPanel: GridView RetainedEarningsGridView (bound fields; Grid_DataBound moved the header into <thead>,
+           which MixERPGridView does when there are rows). A GridView without rows rendered nothing. *@
+        <div class="auto-overflow-panel">
+            @if (this.HasRows)
+            {
+                <MixERPGridView @key="this.gridBindCounter" ID="RetainedEarningsGridView" CssClass="ui celled segment table nowrap"
+                                AutoGenerateColumns="false" Columns="@this.columns" DataSource="@this.gridDataSource" RowDataBound="this.Grid_RowDataBound" />
+            }
+        </div>
+    </text>;
+}

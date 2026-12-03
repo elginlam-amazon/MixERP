@@ -1,0 +1,212 @@
+@*
+Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+
+This file is part of MixERP.
+
+MixERP is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+MixERP is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with MixERP.  If not, see <http://www.gnu.org/licenses />.
+*@
+@page "/Modules/Sales/Entry/Receipt.mix"
+@namespace MixERP.Net.Core.Modules.Sales.Entry
+@attribute [Authorize]
+@inherits MixERPUserControl
+@implements MixERP.Net.Entities.Contracts.ITransaction
+@using MixERP.Net.WebControls.Common
+@using MixERP.Net.WebControls.PartyControl
+@* Static SSR (no @rendermode): the WebForms control had no server events; Receipt.js drives the form client-side. *@
+
+<h2>
+    @this.titleText
+</h2>
+
+@* <asp:ScriptManagerProxy> dropped: no ASP.NET AJAX script services are referenced through it. *@
+
+@* Placeholder1 + new PartyControl() *@
+<PartyControl />
+
+<div id="receipt" class="">
+    <div class="row ui grid fluid form segment">
+        <div class="four wide column">
+            <div class="field">
+                <label for="DueAmountInputText">
+                    @this.totalDueAmountInBaseCurrencyText
+                </label>
+                <input type="text" id="DueAmountInputText" readonly="readonly" class="currency" />
+            </div>
+            <div class="field">
+                <label for="CurrencyInputText">
+                    @this.baseCurrencyText
+                </label>
+                <input type="text" id="CurrencyInputText" readonly="readonly" class="text-right" />
+            </div>
+
+            <div class="field">
+                <label for="CurrencySelect">
+                    @this.receivedCurrencyText
+                </label>
+                <select id="CurrencySelect" class="text-right"></select>
+            </div>
+            <div class="field">
+                <label for="AmountInputText">
+                    @this.receivedAmountInaboveCurrencyText
+                </label>
+                <input type="text" id="AmountInputText" class="currency" />
+            </div>
+            <div class="field">
+                <label for="DebitExchangeRateInputText">
+                    @this.debitExchangeRateText
+                </label>
+                <input type="text" id="DebitExchangeRateInputText" class="decimal4 text-right" />
+            </div>
+            <div class="field">
+                <label for="AmountInHomeCurrencyInputText">
+                    @this.convertedToHomeCurrencyText
+                </label>
+                <input type="text" id="AmountInHomeCurrencyInputText" class="currency" readonly="readonly" />
+            </div>
+
+            <div class="field">
+                <label for="CreditExchangeRateInputText">
+                    @this.creditExchangeRateText
+                </label>
+                <input type="text" id="CreditExchangeRateInputText" class="decimal4 text-right" />
+            </div>
+            <div class="field">
+                <label for="BaseAmountInputText">
+                    @this.convertedToBaseCurrencyText
+                </label>
+                <input type="text" id="BaseAmountInputText" readonly="readonly" class="currency text-right" />
+            </div>
+
+            <div class="field">
+                <label for="FinalDueAmountInputText">
+                    @this.finalDueAmountInBaseCurrencyText
+                </label>
+                <input type="text" id="FinalDueAmountInputText" readonly="readonly" class="currency text-right" />
+            </div>
+        </div>
+        <div class="four wide column">
+            <div class="field">
+                <label>
+                    @this.receiptTypeText
+                </label>
+                <div class="vpad8" id="ReceiptType">
+
+                    <div class="blue ui buttons">
+                        <input type="button" class="ui active button" id="CashButton" value="Cash" />
+                        <div class="or"></div>
+                        <input type="button" class="ui button" id="BankButton" value="Bank" />
+                    </div>
+                </div>
+            </div>
+
+            <div class="field">
+                <label for="CostCenterSelect">
+                    @this.costCenterText
+                </label>
+                <select id="CostCenterSelect"></select>
+            </div>
+
+            <div id="CashFormGroup" style="padding-bottom: 12px;">
+                <div class="field">
+                    <label for="CashRepositorySelect">
+                        @this.cashRepositoryText
+                    </label>
+                    <select id="CashRepositorySelect"></select>
+                </div>
+            </div>
+
+            <div id="BankFormGroup" style="display: none; padding-bottom: 12px;">
+                <div class="field">
+                    <label for="BankSelect">
+                        @this.whichBankText
+                    </label>
+                    <select id="BankSelect"></select>
+                </div>
+
+                <div class="field">
+                    <label for="PaymentCardSelect">
+                        @this.paymentCardText
+                    </label>
+                    <select id="PaymentCardSelect"></select>
+                </div>
+                <div class="two fields">
+                    <div class="field">
+                        <label for="MerchantFeeInputText">
+                            @this.merchantFeeText
+                        </label>
+                        <input type="text" id="MerchantFeeInputText" readonly="readonly" />
+                    </div>
+                    <div class="field">
+                        <label>
+                            @this.customerPaysFeesText
+                        </label>
+                        <div class="ui checkbox">
+                            <input type="radio" disabled="disabled" id="CustomerPaysFeeRadio" />
+                            <label>
+                                @this.yesText
+                            </label>
+                        </div>
+                    </div>
+                </div>
+                <div class="field">
+                    <label for="PostedDateTextBox">
+                        @this.postedDateText
+                    </label>
+
+                    @* <mixerp:DateTextBox ID="PostedDateTextBox" CssClass="date" Required="true" AssociatedControlId="Trigger1" />
+                       (AssociatedControlId was never rendered by the control). *@
+                    <DateTextBox ID="PostedDateTextBox"
+                                 CssClass="date"
+                                 Required="true" />
+                </div>
+                <div class="field">
+                    <label for="InstrumentCodeInputText">
+                        @this.instrumentCodeText
+                    </label>
+                    <input type="text" id="InstrumentCodeInputText" />
+                </div>
+
+                <div class="field">
+                    <label for="TransactionCodeInputText">
+                        @this.bankTransactionCodeText
+                    </label>
+                    <input type="text" id="TransactionCodeInputText" />
+                </div>
+            </div>
+
+            <div class="field">
+                <label for="ReferenceNumberInputText">
+                    @this.referenceNumberText
+                </label>
+                <input type="text" id="ReferenceNumberInputText" />
+            </div>
+
+            <div class="field">
+                <label for="StatementReferenceTextArea">
+                    @this.statementReferenceText
+                </label>
+                <textarea id="StatementReferenceTextArea" rows="3"></textarea>
+            </div>
+            <button type="button" id="SaveButton" class="ui small submit button green">
+                @this.saveText
+            </button>
+        </div>
+    </div>
+</div>
+
+@* var exchangeRateLocalized = "<%= this.ExchangeRateLocalized() %>"; then the Receipt.js script tag (relative ../Scripts/Entry path in the .ascx, absolute now because of <base href="/">). *@
+<SectionContent SectionName="BottomScriptContentPlaceholder">
+    @((MarkupString)this.ExchangeRateScript())
+    <script src="/Modules/Sales/Scripts/Entry/Receipt.js"></script>
+</SectionContent>

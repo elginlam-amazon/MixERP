@@ -17,12 +17,12 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
+using MixERP.Net.Common;
 using MixERP.Net.Common.Helpers;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO;
-using System.Web.Hosting;
 
 namespace MixERP.Net.Core.Modules.BackOffice.Models
 {
@@ -38,7 +38,7 @@ namespace MixERP.Net.Core.Modules.BackOffice.Models
             Collection<Report> models = new Collection<Report>();
 
             string reportContainer =
-                HostingEnvironment.MapPath(ConfigurationHelper.GetReportParameter("ReportContainer"));
+                PageUtility.MapPath(ConfigurationHelper.GetReportParameter("ReportContainer"));
 
             if (reportContainer != null)
             {

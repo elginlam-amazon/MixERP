@@ -1,0 +1,82 @@
+@*
+Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+
+This file is part of MixERP.
+
+MixERP is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+MixERP is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with MixERP.  If not, see <http://www.gnu.org/licenses />.
+*@
+@page "/Modules/BackOffice/Flags.mix"
+@namespace MixERP.Net.Core.Modules.BackOffice
+@using System.Diagnostics.CodeAnalysis
+@attribute [Authorize]
+@attribute [CLSCompliant(false)]
+@attribute [SuppressMessage("Microsoft.Naming", "CA1726:UsePreferredTerms", MessageId = "Flags")]
+@inherits MixERPUserControl
+@rendermode InteractiveServer
+
+@* The colorpicker stylesheet goes to the BackendMaster head section. The colorpicker plugin scripts are jQuery UI
+   widgets that need jQuery at load time: in the original control they were emitted inline in the body, i.e. after the
+   master page's script bundle (/bundles/scripts/master-page.js, which provides jQuery / jQuery UI). The head section
+   (ScriptContentPlaceholder) renders BEFORE that bundle, so they go to BottomScriptContentPlaceholder instead, in the
+   original order and ahead of Flags.ascx.js. *@
+<SectionContent SectionName="StyleSheetContentPlaceholder">
+    <link href="/Scripts/colorpicker/jquery.colorpicker.css" rel="stylesheet" type="text/css" />
+</SectionContent>
+
+<div style="position: fixed; left: 980px; top: 250px; z-index: 2;" class="ui small segment center initially hidden lorem ipsum">
+Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.
+</div>
+
+@* ScrudPlaceholder + new Scrud{...}. FlagsScrudContainer is observed by Flags.ascx.js, which re-applies the grid
+   colors and the color pickers after every Scrud re-render (the old ASP.NET AJAX AsyncListener hook). *@
+<div id="FlagsScrudContainer">
+    <Scrud KeyColumn="@this.keyColumn"
+           TableSchema="@this.tableSchema"
+           Table="@this.table"
+           ViewSchema="@this.viewSchema"
+           View="@this.view"
+           Text="@this.text" />
+</div>
+
+<SectionContent SectionName="BottomScriptContentPlaceholder">
+    <script src="/Scripts/colorpicker/jquery.colorpicker.js"></script>
+    <script src="/Scripts/colorpicker/i18n/jquery.ui.colorpicker-nl.js"></script>
+    <script src="/Scripts/colorpicker/swatches/jquery.ui.colorpicker-pantone.js"></script>
+    <script src="/Scripts/colorpicker/parts/jquery.ui.colorpicker-rgbslider.js"></script>
+    <script src="/Scripts/colorpicker/parts/jquery.ui.colorpicker-memory.js"></script>
+    <script src="/Scripts/colorpicker/parsers/jquery.ui.colorpicker-cmyk-parser.js"></script>
+    <script src="/Scripts/colorpicker/parsers/jquery.ui.colorpicker-cmyk-percentage-parser.js"></script>
+    <script src="/Modules/BackOffice/Scripts/Flags.ascx.js"></script>
+</SectionContent>
+
+@code {
+    private string keyColumn;
+    private string tableSchema;
+    private string table;
+    private string viewSchema;
+    private string view;
+    private string text;
+
+    public override void OnControlLoad(object sender, EventArgs e)
+    {
+        this.keyColumn = "flag_type_id";
+
+        this.tableSchema = "core";
+        this.table = "flag_types";
+        this.viewSchema = "core";
+        this.view = "flag_type_scrud_view";
+
+        this.text = Titles.Flags;
+    }
+}

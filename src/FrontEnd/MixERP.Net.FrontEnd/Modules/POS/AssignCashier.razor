@@ -1,0 +1,40 @@
+@*
+Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+
+This file is part of MixERP.
+
+MixERP is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+MixERP is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with MixERP.  If not, see <http://www.gnu.org/licenses />.
+*@
+@page "/Modules/POS/AssignCashier.mix"
+@namespace MixERP.Net.Core.Modules.POS
+@attribute [Authorize]
+@inherits MixERPUserControl
+@*
+    Assign Cashier. Static SSR (no server events). AssignCashier.ascx contained only
+    <asp:PlaceHolder ID="ScrudPlaceholder" runat="server" /> and its OnControlLoad was empty: no Scrud (or any other
+    control) was ever added to the placeholder, and an empty PlaceHolder renders no markup. The response therefore
+    consisted of the layout chrome and the empty <div class="container"> of the Modules/Default.aspx host, which is
+    rendered here. The base still runs the page checks and Initialize() (OnControlLoad → CheckAccessLevel).
+*@
+<div class="@HostContainerCssClass"></div>
+
+@code {
+    // CSS class of the Modules/Default.aspx content container that hosted the module control.
+    private const string HostContainerCssClass = "container";
+
+    public override void OnControlLoad(object sender, EventArgs e)
+    {
+        // The original AssignCashier control added nothing to ScrudPlaceholder and loaded no data.
+    }
+}

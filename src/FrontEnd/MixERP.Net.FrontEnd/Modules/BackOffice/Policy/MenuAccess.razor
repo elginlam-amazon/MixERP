@@ -1,0 +1,314 @@
+@*
+Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+
+This file is part of MixERP.
+
+MixERP is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+MixERP is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with MixERP.  If not, see <http://www.gnu.org/licenses />.
+*@
+@page "/Modules/BackOffice/Policy/MenuAccess.mix"
+@namespace MixERP.Net.Core.Modules.BackOffice.Policy
+@using System.Net
+@using Microsoft.AspNetCore.WebUtilities
+@using MixERP.Net.Core.Modules.BackOffice.Data.Admin
+@using OfficeEntity = MixERP.Net.Entities.Office.Office
+@using UserSelectorView = MixERP.Net.Entities.Office.UserSelectorView
+@using Serilog
+@using Menu = MixERP.Net.Core.Modules.BackOffice.Data.Policy.Menu
+@attribute [Authorize]
+@attribute [CLSCompliant(false)]
+@inherits MixERPUserControl
+@rendermode InteractiveServer
+@inject IJSRuntime JS
+
+@* Placeholder1: CreateFormPanel → CreateGridPanel → CreateHiddenField *@
+<div class="ui tiny pink form segment" style="position:fixed;right:4px;top:40px;">
+    @* CreateHeader: HtmlControlHelper.GetPageHeader(Titles.MenuAccessPolicy) *@
+    <div>
+        <h1 class="ui purple header">@Titles.MenuAccessPolicy</h1>
+        <div class="ui divider"></div>
+    </div>
+
+    <div class="field">
+        <label for="UserSelect">@Titles.SelectUser</label>
+        <select id="UserSelect" name="UserSelect" value="@this.selectedUserId" @onchange="this.UserSelect_Changed">
+            @foreach (UserSelectorView user in this.users)
+            {
+                string value = Convert.ToString(user.UserId, CultureInfo.InvariantCulture);
+                <option value="@value" selected="@(value == this.selectedUserId)">@user.UserName</option>
+            }
+        </select>
+    </div>
+
+    <div class="field">
+        <label for="OfficeSelect">@Titles.SelectOffice</label>
+        <select id="OfficeSelect" name="OfficeSelect" value="@this.selectedOfficeId" @onchange="this.OfficeSelect_Changed">
+            @foreach (OfficeEntity office in this.offices)
+            {
+                string value = Convert.ToString(office.OfficeId, CultureInfo.InvariantCulture);
+                <option value="@value" selected="@(value == this.selectedOfficeId)">@office.OfficeName</option>
+            }
+        </select>
+    </div>
+
+    @* CreateButtons *@
+    <div class="ui buttons vpad8">
+        <input type="button" class="ui red button" value="@Titles.Show" @onclick="this.ShowButton_Click" />
+        <input type="button" id="CheckAllButton" class="ui blue button" value="@Titles.CheckAll" />
+        <input type="button" id="UncheckAllButton" class="ui pink button" value="@Titles.UncheckAll" />
+        <input type="button" class="ui green button" value="@Titles.Save" @onclick="this.SaveButton_Click" />
+    </div>
+</div>
+
+@* CreateGridPanel *@
+<MixERPGridView ID="MenuAccessGridView" DataSource="@this.gridDataSource" RowDataBound="this.Grid_RowDataBound" />
+
+@* CreateHiddenField: written by updateSelection() *@
+<input type="hidden" id="SelectedMenusHidden" name="SelectedMenusHidden" />
+
+@* Exceptions of the Show/Save handlers go to the shared layout error handling (MixERPException → runtime error page),
+   as an unhandled postback exception did (Application_Error); the layout ErrorBoundary is static and does not see them. *@
+@if (this.handlerException != null)
+{
+    <LayoutErrorHandler Exception="this.handlerException" />
+}
+
+<SectionContent SectionName="BottomScriptContentPlaceholder">
+    <script src="/Modules/BackOffice/Scripts/Policy/MenuAccess.ascx.js"></script>
+</SectionContent>
+
+@code {
+    private IEnumerable<UserSelectorView> users = Enumerable.Empty<UserSelectorView>();
+    private IEnumerable<OfficeEntity> offices = Enumerable.Empty<OfficeEntity>();
+    private string selectedUserId;
+    private string selectedOfficeId;
+    private object gridDataSource;
+    private bool initializePending;
+
+    public override AccessLevel AccessLevel
+    {
+        get { return AccessLevel.LocalhostAdmin; }
+    }
+
+    public override void OnControlLoad(object sender, EventArgs e)
+    {
+        this.CreateFormPanel();
+        this.BindGrid();
+    }
+
+    private void CreateFormPanel()
+    {
+        //DropDownList DataSource/DataTextField/DataValueField/DataBind. Without a posted selection a DropDownList
+        //selects (and reports as SelectedValue) its first item.
+        this.users = User.GetUserSelectorView(AppUsers.GetCurrentUserDB()).ToList();
+        this.selectedUserId = this.users.Select(u => Convert.ToString(u.UserId, CultureInfo.InvariantCulture)).FirstOrDefault();
+
+        this.offices = Office.GetOffices(AppUsers.GetCurrentUserDB()).ToList();
+        this.selectedOfficeId = this.offices.Select(o => Convert.ToString(o.OfficeId, CultureInfo.InvariantCulture)).FirstOrDefault();
+    }
+
+    private void UserSelect_Changed(ChangeEventArgs e)
+    {
+        this.selectedUserId = Convert.ToString(e.Value, CultureInfo.InvariantCulture);
+    }
+
+    private void OfficeSelect_Changed(ChangeEventArgs e)
+    {
+        this.selectedOfficeId = Convert.ToString(e.Value, CultureInfo.InvariantCulture);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        //The interactive render replaces the prerendered grid, and Show/Save re-bind it: (re)apply the client-side
+        //behaviour of MenuAccess.ascx.js (enable the check boxes; the delegated click handlers are idempotent).
+        if (firstRender || this.initializePending)
+        {
+            this.initializePending = false;
+
+            try
+            {
+                await this.JS.InvokeVoidAsync("menuAccessInitialize").ConfigureAwait(true);
+            }
+            catch (JSException ex)
+            {
+                Log.Warning("MenuAccess: menuAccessInitialize could not be called. {Exception}.", ex);
+            }
+        }
+    }
+
+    private Exception handlerException;
+
+    private async Task SaveButton_Click()
+    {
+        try
+        {
+            await this.SaveAsync().ConfigureAwait(true);
+        }
+        catch (Exception ex) when (!(ex is NavigationException) && !(ex is JSDisconnectedException))
+        {
+            this.handlerException = ex;
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        //OnClientClick="return updateSelection();" ran before the postback and filled SelectedMenusHidden.
+        string menus = await this.JS.InvokeAsync<string>("updateSelection").ConfigureAwait(true);
+
+        int userId = Conversion.TryCastInteger(this.selectedUserId);
+        int officeId = Conversion.TryCastInteger(this.selectedOfficeId);
+
+        if (userId.Equals(0) || officeId.Equals(0))
+        {
+            return;
+        }
+
+        Menu.SaveMenuPolicy(AppUsers.GetCurrentUserDB(), userId, officeId, menus);
+
+        string returnUrl = this.GetReturnUrl();
+
+        if (returnUrl != null)
+        {
+            //Formerly Response.Redirect(ReturnUrl). Only a local URL is followed (open redirect hardening).
+            if (this.IsLocalReturnUrl(returnUrl))
+            {
+                this.Navigation.NavigateTo(GetNavigableReturnUrl(returnUrl), true);
+                return;
+            }
+
+            Log.Warning("MenuAccess: the ReturnUrl {ReturnUrl} is not a local URL and was ignored.", returnUrl);
+        }
+
+        this.BindGrid();
+    }
+
+    private void ShowButton_Click()
+    {
+        try
+        {
+            this.BindGrid();
+        }
+        catch (Exception ex) when (!(ex is NavigationException))
+        {
+            this.handlerException = ex;
+        }
+    }
+
+    private void BindGrid()
+    {
+        int userId = Conversion.TryCastInteger(this.selectedUserId);
+        int officeId = Conversion.TryCastInteger(this.selectedOfficeId);
+        string culture = AppUsers.GetCurrent().View.Culture;
+
+        if (userId.Equals(0) || officeId.Equals(0))
+        {
+            return;
+        }
+
+        //A new list instance on every bind makes the grid re-bind (GridView.DataBind()).
+        this.gridDataSource = Menu.GetMenuPolicy(AppUsers.GetCurrentUserDB(), userId, officeId, culture).ToList();
+        this.initializePending = true;
+    }
+
+    private void Grid_RowDataBound(MixERPGridRowEventArgs e)
+    {
+        if (e.Row.RowType == MixERPGridRowType.Header)
+        {
+            for (int i = 0; i < e.Row.Cells.Count - 1; i++)
+            {
+                e.Row.Cells[i].Text = this.GetLocalizedResource(e.Row.Cells[i].Text);
+            }
+        }
+
+        if (e.Row.RowType == MixERPGridRowType.DataRow)
+        {
+            string url = e.Row.Cells[5].Text;
+
+            url = WebUtility.HtmlDecode(url ?? string.Empty).Trim();
+
+            //HtmlAnchor { InnerText = url, Target = "_blank", HRef = ResolveUrl(url) } (cell Text is HTML).
+            e.Row.Cells[5].Text = "<a target=\"_blank\" href=\"" + WebUtility.HtmlEncode(PageUtility.ResolveUrl(url)) + "\">" +
+                                  WebUtility.HtmlEncode(url) + "</a>";
+        }
+    }
+
+    private string GetLocalizedResource(string key)
+    {
+        return Titles.Get(key);
+    }
+
+    /// <summary>The ReturnUrl query string value (Request.QueryString["ReturnUrl"]), or null.</summary>
+    private string GetReturnUrl()
+    {
+        var query = QueryHelpers.ParseQuery(new Uri(this.Navigation.Uri).Query);
+
+        Microsoft.Extensions.Primitives.StringValues value;
+
+        if (query.TryGetValue("ReturnUrl", out value))
+        {
+            return value.ToString();
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    ///     True for a local return URL: an app-relative ("~/") or root-relative path (not "//" or "/\"), a relative
+    ///     path, or an absolute URL on the host of the application (same rule as the ScrudForm ReturnUrl).
+    /// </summary>
+    private bool IsLocalReturnUrl(string url)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            return false;
+        }
+
+        if (url[0] == '/')
+        {
+            return url.Length == 1 || (url[1] != '/' && url[1] != '\\');
+        }
+
+        if (url.Length > 1 && url[0] == '~' && url[1] == '/')
+        {
+            return url.Length == 2 || (url[2] != '/' && url[2] != '\\');
+        }
+
+        if (url[0] == '\\')
+        {
+            return false;
+        }
+
+        Uri absolute;
+
+        if (Uri.TryCreate(url, UriKind.Absolute, out absolute))
+        {
+            Uri baseUri = new Uri(this.Navigation.BaseUri);
+
+            return (absolute.Scheme == Uri.UriSchemeHttp || absolute.Scheme == Uri.UriSchemeHttps) &&
+                   string.Equals(absolute.Authority, baseUri.Authority, StringComparison.OrdinalIgnoreCase);
+        }
+
+        return Uri.IsWellFormedUriString(url, UriKind.Relative) || !url.Contains(':');
+    }
+
+    private static string GetNavigableReturnUrl(string url)
+    {
+        //An app-relative URL is resolved against the base URI of the application.
+        if (url.StartsWith("~/", StringComparison.Ordinal))
+        {
+            return url.Substring(2);
+        }
+
+        return url;
+    }
+}

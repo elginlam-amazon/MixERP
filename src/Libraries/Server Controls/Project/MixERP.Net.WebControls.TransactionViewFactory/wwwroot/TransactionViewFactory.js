@@ -93,21 +93,28 @@ var getSelectedItems = function () {
     }
 };
 
+// The host renders <base href="/">, so bare relative URLs would resolve against the site root.
+// Resolve them against the current page's folder (e.g. /Modules/Finance/), as WebForms did.
+function resolvePageRelativeUrl(path) {
+    var pathName = window.location.pathname;
+    return pathName.substring(0, pathName.lastIndexOf("/") + 1) + path;
+};
+
 function showCheckList(element) {
     var current = parseFloat2($(element).parent().parent().find("td:nth-child(3)").html());
-    var url = "Confirmation/JournalVoucher.mix?TranId=" + current;
+    var url = resolvePageRelativeUrl("Confirmation/JournalVoucher.mix?TranId=" + current);
 
     window.location = url;
 };
 
 function showPreview(element) {
     var current = parseFloat2($(element).parent().parent().find("td:nth-child(3)").html());
-    showWindow('Reports/GLAdviceReport.mix?TranId=' + current);
+    showWindow(resolvePageRelativeUrl('Reports/GLAdviceReport.mix?TranId=' + current));
     return false;
 };
 
 function showStockDetail(element) {
     var current = parseFloat2($(element).parent().parent().find("td:nth-child(3)").html());
-    showWindow('Reports/StockTransactionReport.mix?TranId=' + current);
+    showWindow(resolvePageRelativeUrl('Reports/StockTransactionReport.mix?TranId=' + current));
     return false;
 };

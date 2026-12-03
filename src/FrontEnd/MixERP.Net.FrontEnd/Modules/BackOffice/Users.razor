@@ -1,0 +1,84 @@
+@*
+Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+
+This file is part of MixERP.
+
+MixERP is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+MixERP is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with MixERP.  If not, see <http://www.gnu.org/licenses />.
+*@
+@page "/Modules/BackOffice/Users.mix"
+@namespace MixERP.Net.Core.Modules.BackOffice
+@attribute [Authorize]
+@attribute [CLSCompliant(false)]
+@inherits MixERPUserControl
+@rendermode InteractiveServer
+
+@* Placeholder1 + new Scrud{...} *@
+<Scrud Text="@this.text"
+       TableSchema="office"
+       Table="users"
+       ViewSchema="office"
+       View="user_view"
+       KeyColumn="user_id"
+       DisplayFields="@this.displayFields"
+       DisplayViews="@this.displayViews"
+       ExcludeEdit="password, user_name"
+       DenyAdd="@this.denyToNonAdmins"
+       DenyEdit="@this.denyToNonAdmins"
+       DenyDelete="@this.denyToNonAdmins" />
+
+@code {
+    private string text;
+    private string displayFields;
+    private string displayViews;
+    private bool denyToNonAdmins;
+
+    public override AccessLevel AccessLevel
+    {
+        get { return AccessLevel.LocalhostAdmin; }
+    }
+
+    public override void OnControlLoad(object sender, EventArgs e)
+    {
+        this.text = Titles.Users;
+
+        this.displayFields = GetDisplayFields();
+        this.displayViews = GetDisplayViews();
+
+        this.denyToNonAdmins = !AppUsers.GetCurrent().View.IsAdmin.ToBool();
+    }
+
+    private static string GetDisplayFields()
+    {
+        List<string> displayFields = new List<string>();
+        ScrudHelper.AddDisplayField(displayFields, "office.offices.office_id",
+            DbConfig.GetDbParameter(AppUsers.GetCurrentUserDB(), "OfficeDisplayField"));
+        ScrudHelper.AddDisplayField(displayFields, "office.roles.role_id",
+            DbConfig.GetDbParameter(AppUsers.GetCurrentUserDB(), "RoleDisplayField"));
+        ScrudHelper.AddDisplayField(displayFields, "office.departments.department_id",
+            DbConfig.GetDbParameter(AppUsers.GetCurrentUserDB(), "DepartmentDisplayField"));
+        ScrudHelper.AddDisplayField(displayFields, "office.stores.store_id",
+            DbConfig.GetDbParameter(AppUsers.GetCurrentUserDB(), "StoreDisplayField"));
+        return string.Join(",", displayFields);
+    }
+
+    private static string GetDisplayViews()
+    {
+        List<string> displayViews = new List<string>();
+        ScrudHelper.AddDisplayView(displayViews, "office.offices.office_id", "office.office_scrud_view");
+        ScrudHelper.AddDisplayView(displayViews, "office.roles.role_id", "office.role_scrud_view");
+        ScrudHelper.AddDisplayView(displayViews, "office.departments.deparment_id", "office.department_scrud_view");
+        ScrudHelper.AddDisplayView(displayViews, "office.stores.store_id", "office.store_scrud_view");
+        return string.Join(",", displayViews);
+    }
+}

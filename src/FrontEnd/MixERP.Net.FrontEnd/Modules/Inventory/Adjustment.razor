@@ -1,0 +1,200 @@
+@*
+Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+
+This file is part of MixERP.
+
+MixERP is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+MixERP is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with MixERP.  If not, see <http://www.gnu.org/licenses />.
+*@
+@page "/Modules/Inventory/Adjustment.mix"
+@namespace MixERP.Net.Core.Modules.Inventory
+@attribute [Authorize]
+@attribute [CLSCompliant(false)]
+@inherits MixERPUserControl
+@implements ITransaction
+@rendermode InteractiveServer
+@using MixERP.Net.Core.Modules.Inventory.Data.Reports
+@inject IJSRuntime JS
+
+@* Adjustment.ascx: Placeholder1 filled by CreateHeader, CreateTopFormSegment, CreateGridView and CreateBottomPanel
+   (OnControlLoad). The imperative HtmlGenericControl trees are markup now, with the same static ids and classes. *@
+
+@* CreateHeader *@
+<h2>@Titles.StockAdjustment</h2>
+
+@* CreateTopFormSegment: div.ui.form.segment > HtmlControlHelper.GetFields() *@
+<div class="ui form segment">
+    <div class="fields">
+        @* CreateValueDateField *@
+        <div class="field">
+            <label for="ValueDateTextBox">@Titles.ValueDate</label>
+            <DateTextBox ID="ValueDateTextBox" Mode="FrequencyType.Today" Catalog="@this.catalog" OfficeId="@this.officeId" />
+        </div>
+        @* CreateReferenceNumberField *@
+        <div class="field">
+            <label for="ReferenceNumberInputText">@Titles.ReferenceNumber</label>
+            <input type="text" id="ReferenceNumberInputText" name="ReferenceNumberInputText" />
+        </div>
+        @* CreateStoreField: the options are loaded by Adjustment.js (ItemData.asmx/GetStores). *@
+        <div class="four wide column field">
+            <label for="StoreSelect">@Titles.SelectStore</label>
+            <select id="StoreSelect" name="StoreSelect" tabindex="0"></select>
+            <input type="hidden" id="StoreHidden" name="StoreHidden" />
+        </div>
+        @* CreateShowButton: OnClientClick "return ShowButton_ClientClick();" + server Click. *@
+        <div class="field">
+            <label for="ShowButton">@Titles.ListItems</label>
+            <input type="button" id="ShowButton" name="ShowButton" tabindex="0" class="ui small positive button" value="@Titles.Show" @onclick="this.ShowButton_Click" />
+        </div>
+    </div>
+</div>
+
+@* CreateGridView. A GridView that was never bound rendered nothing. Adjustment.js appends the Actual/Difference
+   columns with jQuery, so the grid is keyed by the bind counter: every bind renders fresh table DOM. *@
+@if (this.gridDataSource != null)
+{
+    <MixERPGridView @key="this.gridLoadCounter" ID="grid" CssClass="ui striped collapsing table form" GridLines="MixERPGridLines.None"
+                    DataSource="@this.gridDataSource" RowDataBound="this.Grid_RowCreated" />
+}
+
+@* CreateBottomPanel: CreateErrorDivBottom + CreateBottomForm (HtmlControlHelper.GetForm(), width:300px). *@
+<div id="ErrorDiv" class="big error vpad16"></div>
+<div class="ui form" style="width:300px;">
+    <div class="field">
+        <label for="StatementReferenceTextArea">@Titles.StatementReference</label>
+        <textarea id="StatementReferenceTextArea" name="StatementReferenceTextArea" rows="4"></textarea>
+    </div>
+    @* CreateSaveButton: client-only (Adjustment.js → Services/Entry/Adjustment.asmx/Save). *@
+    <input type="button" id="SaveButton" name="SaveButton" value="@Titles.Save" class="ui red button" />
+</div>
+
+@* Was the inline <script> of Adjustment.ascx. *@
+<SectionContent SectionName="BottomScriptContentPlaceholder">
+    <script src="/_content/MixERP.Net.Core.Modules.Inventory/scripts/Interop.js"></script>
+    <script src="/_content/MixERP.Net.Core.Modules.Inventory/scripts/Adjustment.js"></script>
+</SectionContent>
+
+@code {
+    private string catalog;
+    private int officeId;
+
+    private object gridDataSource;
+    private int gridLoadCounter;
+    private bool gridRebound;
+
+    public override void OnControlLoad(object sender, EventArgs e)
+    {
+        // CreateValueDateField: DateTextBox Catalog / OfficeId (Mode Today).
+        this.catalog = AppUsers.GetCurrentUserDB();
+        this.officeId = AppUsers.GetCurrent().View.OfficeId.ToInt();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        try
+        {
+            if (firstRender)
+            {
+                // Was $(document).ready(...): loadStores(), the Save button and the grid columns.
+                await this.JS.InvokeVoidAsync("initInventoryAdjustment").ConfigureAwait(true);
+                return;
+            }
+
+            if (this.gridRebound)
+            {
+                // A postback re-ran createControls() + the blur bindings on the new grid.
+                this.gridRebound = false;
+                await this.JS.InvokeVoidAsync("initInventoryAdjustmentGrid").ConfigureAwait(true);
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+            // The circuit closed before the script could run; there is no page to bind to.
+        }
+    }
+
+    private async Task ShowButton_Click()
+    {
+        // OnClientClick="return ShowButton_ClientClick();": writes the selected store into #StoreHidden; false cancels.
+        bool proceed = await this.JS.InvokeAsync<bool>("ShowButton_ClientClick").ConfigureAwait(true);
+
+        if (!proceed)
+        {
+            return;
+        }
+
+        // The HiddenField value was posted back; jQuery wrote it, so read it from the page.
+        string[] values = await this.JS.InvokeAsync<string[]>("mixerpInventoryReadValues", new object[] { new[] { "StoreHidden" } }).ConfigureAwait(true);
+        string storeHiddenValue = values != null && values.Length > 0 ? values[0] : null;
+
+        int storeId = Conversion.TryCastInteger(storeHiddenValue);
+
+        if (storeId.Equals(0))
+        {
+            return;
+        }
+
+
+        this.gridDataSource = StockItems.ListClosingStock(AppUsers.GetCurrentUserDB(), storeId);
+        this.gridLoadCounter++;
+        this.gridRebound = true;
+    }
+
+    /// <summary>
+    ///     Ports Grid_RowCreated: cells [0 .. Count - 2) are translated with Titles.Get unless empty.
+    ///     In GridView the header cells already carried the column names at RowCreated while data cells were still empty
+    ///     (they are filled at DataBind), so only the header was translated. MixERPGrid fills the cells after
+    ///     RowCreated, so the same translation runs at RowDataBound and is limited to the header row.
+    /// </summary>
+    private void Grid_RowCreated(MixERPGridRowEventArgs e)
+    {
+        if (e.Row.RowType != MixERPGridRowType.Header)
+        {
+            return;
+        }
+
+        for (int i = 0; i < e.Row.Cells.Count - 2; i++)
+        {
+            if (!IsEmptyCell(e.Row.Cells[i]))
+            {
+                e.Row.Cells[i].Text = Titles.Get(e.Row.Cells[i].Text);
+            }
+        }
+    }
+
+    public bool IsEmptyCell(MixERPGridCell cell)
+    {
+        if (string.IsNullOrWhiteSpace(cell.Text))
+        {
+            return true;
+        }
+
+        if (cell.Text.ToUpperInvariant().Equals("&NBSP;"))
+        {
+            return true;
+        }
+
+        return false;
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing && !this.IsDisposed)
+        {
+            // Dispose(bool): released the grid / show button / hidden field / date text box references.
+            this.gridDataSource = null;
+        }
+
+        base.Dispose(disposing);
+    }
+}

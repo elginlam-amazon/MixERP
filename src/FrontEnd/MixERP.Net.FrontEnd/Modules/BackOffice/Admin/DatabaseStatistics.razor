@@ -1,0 +1,147 @@
+@*
+Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+
+This file is part of MixERP.
+
+MixERP is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+MixERP is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with MixERP.  If not, see <http://www.gnu.org/licenses />.
+*@
+@page "/Modules/BackOffice/Admin/DatabaseStatistics.mix"
+@namespace MixERP.Net.Core.Modules.BackOffice.Admin
+@attribute [Authorize]
+@attribute [CLSCompliant(false)]
+@inherits MixERPUserControl
+@rendermode InteractiveServer
+@using MixERP.Net.Core.Modules.BackOffice.Data.Admin
+@inject IJSRuntime JS
+
+@* ScrudPlaceholder + AddScrud *@
+<Scrud DenyAdd="true"
+       DenyDelete="true"
+       DenyEdit="true"
+       KeyColumn="relname"
+       PageSize="500"
+       TableSchema="public"
+       Table="db_stat"
+       ViewSchema="public"
+       View="db_stat"
+       Text="@this.text" />
+
+<h1>Maintenance</h1>
+
+@* MessageLiteral *@
+@if (!string.IsNullOrEmpty(this.message))
+{
+    @((MarkupString)this.message)
+}
+
+@* asp:Button + OnClientClick "return(confirm('...'));" → confirm through JS interop, then the server handler. *@
+<input type="button" name="VacuumButton" id="VacuumButton" class="ui red button" value="@this.vacuumButtonText" @onclick="this.VacuumButton_Click" />
+<input type="button" name="FullVacuumButton" id="FullVacuumButton" class="ui red button" value="@this.fullVacuumButtonText" @onclick="this.FullVacuumButton_Click" />
+<input type="button" name="AnalyzeButton" id="AnalyzeButton" class="ui red button" value="@this.analyzeButtonText" @onclick="this.AnalyzeButton_Click" />
+
+@* Exceptions of the maintenance handlers go to the shared layout error handling (MixERPException → runtime error page),
+   as an unhandled postback exception did (Application_Error); the layout ErrorBoundary is static and does not see them. *@
+@if (this.handlerException != null)
+{
+    <LayoutErrorHandler Exception="this.handlerException" />
+}
+
+@code {
+    private string text;
+    private string message;
+    private string vacuumButtonText;
+    private string fullVacuumButtonText;
+    private string analyzeButtonText;
+    private Exception handlerException;
+
+    public override AccessLevel AccessLevel
+    {
+        get { return AccessLevel.AdminOnly; }
+    }
+
+    public override void OnControlLoad(object sender, EventArgs e)
+    {
+        this.vacuumButtonText = Titles.VacuumDatabase;
+        this.fullVacuumButtonText = Titles.VacuumFullDatabase;
+        this.analyzeButtonText = Titles.AnalyzeDatabse;
+
+        this.AddScrud();
+    }
+
+    private void AddScrud()
+    {
+        this.text = Titles.DatabaseStatistics;
+    }
+
+    private async Task<bool> ConfirmAsync(string question)
+    {
+        return await this.JS.InvokeAsync<bool>("confirm", question);
+    }
+
+    protected async Task AnalyzeButton_Click()
+    {
+        if (!await this.ConfirmAsync(Questions.ConfirmAnalyze))
+        {
+            return;
+        }
+
+        //A postback recreated the (empty) literal.
+        this.message = null;
+
+        this.RunMaintenance(utility => utility.Analyze(AppUsers.GetCurrentUserDB()));
+    }
+
+    protected async Task FullVacuumButton_Click()
+    {
+        if (!await this.ConfirmAsync(Questions.ConfirmVacuumFull))
+        {
+            return;
+        }
+
+        this.message = null;
+
+        this.RunMaintenance(utility => utility.VacuumFull(AppUsers.GetCurrentUserDB()));
+    }
+
+    protected async Task VacuumButton_Click()
+    {
+        if (!await this.ConfirmAsync(Questions.ConfirmVacuum))
+        {
+            return;
+        }
+
+        this.message = null;
+
+        this.RunMaintenance(utility => utility.Vacuum(AppUsers.GetCurrentUserDB()));
+    }
+
+    private void RunMaintenance(Action<DatabaseUtility> task)
+    {
+        try
+        {
+            DatabaseUtility utility = new DatabaseUtility();
+            task(utility);
+            this.DisplaySuccess();
+        }
+        catch (Exception ex)
+        {
+            this.handlerException = ex;
+        }
+    }
+
+    private void DisplaySuccess()
+    {
+        this.message = @"<div class='success'>" + Labels.TaskCompletedSuccessfully + @"</div>";
+    }
+}

@@ -1,0 +1,54 @@
+@*
+Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+
+This file is part of MixERP.
+
+MixERP is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+MixERP is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with MixERP.  If not, see <http://www.gnu.org/licenses />.
+*@
+@page "/Modules/Sales/Setup/RecurringInvoiceSetup.mix"
+@namespace MixERP.Net.Core.Modules.Sales.Setup
+@attribute [Authorize]
+@inherits MixERPUserControl
+@rendermode InteractiveServer
+
+@* ScrudPlaceholder + new Scrud{...}: the Scrud form's postback handlers need a circuit. *@
+<Scrud KeyColumn="@this.keyColumn"
+       TableSchema="@this.tableSchema"
+       Table="@this.table"
+       ViewSchema="@this.viewSchema"
+       View="@this.view"
+       Text="@this.text"
+       ExcludeEdit="@this.excludeEdit"
+       DisplayFields="@this.displayFields"
+       DisplayViews="@this.displayViews"
+       UseDisplayViewsAsParents="@this.useDisplayViewsAsParents" />
+
+@* The inline page script: a global function that Scrud.js (scrudClientValidation) calls when it is defined. *@
+<SectionContent SectionName="BottomScriptContentPlaceholder">
+    <script type="text/javascript">
+        function scrudCustomValidator() {
+            var startFromTextbox = $("#starts_from_textbox");
+            var endsOnTextbox = $("#ends_on_textbox");
+
+            var startForm = parseDate(startFromTextbox.val());
+            var endsOn = parseDate(endsOnTextbox.val());
+
+            if (endsOn < startForm) {
+                displayMessage(Resources.Warnings.DateErrorMessage());
+                return false;
+            };
+            return true;
+        };
+    </script>
+</SectionContent>

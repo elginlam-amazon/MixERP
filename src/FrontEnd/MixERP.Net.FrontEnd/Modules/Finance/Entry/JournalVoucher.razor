@@ -1,0 +1,269 @@
+@*
+Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+
+This file is part of MixERP.
+
+MixERP is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+MixERP is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with MixERP.  If not, see <http://www.gnu.org/licenses />.
+*@
+@page "/Modules/Finance/Entry/JournalVoucher.mix"
+@namespace MixERP.Net.Core.Modules.Finance.Entry
+@attribute [Authorize]
+@attribute [CLSCompliant(false)]
+@inherits MixERPUserControl
+@implements ITransaction
+@using MixERP.Net.ApplicationState.Cache
+@using MixERP.Net.Common.Extensions
+@using MixERP.Net.Entities
+@using MixERP.Net.Entities.Contracts
+
+@*
+    Static SSR (no @rendermode), deliberately — see MIGRATION-NOTES "Entry/JournalVoucher render mode".
+    The page has NO server events: the WebForms page never posted back. Everything is driven by
+    Scripts/Entry/JournalVoucher.js (AccountData.asmx lookups, grid editing, Save → Entry/JournalVoucher.asmx/Save →
+    window.location = /Modules/Finance/Confirmation/JournalVoucher.mix?TranId=...), which caches $("#AddInputButton"),
+    $("#TransactionGridView"), $("#ValueDateTextBox") ... when it runs and binds its handlers to those elements.
+    An interactive render would replace the prerendered DOM those references/handlers point to, so the page stays a
+    plain render, like the WebForms page (same precedent as BackOffice/AttachmentManager). The two DateTextBoxes
+    (Mode=Today, no validators: EnableValidation was not set) and the Attachment uploader support static rendering:
+    their datepicker / AttachmentFactory scripts are emitted by the layout's ClientScriptsOutlet.
+*@
+
+<h2>
+    <span id="TitleLabel">@((MarkupString)this.titleText)</span>
+</h2>
+
+<div class="ui tiny form segment">
+    <div class="three fields">
+        <div class="field">
+            <label for="ValueDateTextBox">
+                @((MarkupString)this.valueDateText)
+            </label>
+            <DateTextBox ID="ValueDateTextBox" Mode="FrequencyType.Today" CssClass="date" OfficeId="@this.officeId" Catalog="@this.catalog" />
+        </div>
+        <div class="field">
+            <label for="BookDateTextBox">
+                @((MarkupString)Titles.BookDate)
+            </label>
+            <DateTextBox ID="BookDateTextBox" Mode="FrequencyType.Today" CssClass="date" OfficeId="@this.officeId" Catalog="@this.catalog" />
+        </div>
+        <div class="field">
+            <label for="ReferenceNumberInputText">
+                @((MarkupString)this.referenceNumberText)
+            </label>
+            <input type="text" id="ReferenceNumberInputText" name="ReferenceNumberInputText" />
+        </div>
+    </div>
+</div>
+
+<input type="hidden" id="TransactionGridViewHidden" />
+
+<div style="width: 100%; overflow: auto;">
+    <table id="TransactionGridView" class="ui table segment" style="min-width: 1200px; max-width: 2000px;">
+        <thead>
+            <tr>
+                <th style="width: 9%">
+                    <label for="StatementReferenceInputText">
+                        @((MarkupString)this.statementReferenceText)
+                    </label>
+                </th>
+                <th scope="col" style="width: 7%;">
+                    <label for="AccountNumberInputText">
+                        @((MarkupString)this.accountNumberText)
+                    </label>
+                </th>
+                <th style="width: 15%;">
+                    <label for="AccountSelect">
+                        @((MarkupString)this.accountText)
+                    </label>
+                </th>
+                <th style="width: 8%;">
+                    <label for="CashRepositorySelect">
+                        @((MarkupString)this.cashRepositoryText)
+                    </label>
+                </th>
+                <th style="width: 8%;">
+                    <label for="CurrencySelect">
+                        @((MarkupString)this.currencyText)
+                    </label>
+                </th>
+                <th class="text-right" style="width: 10%;">
+                    <label for="DebitInputText">
+                        @((MarkupString)this.debitText)
+                    </label>
+                </th>
+                <th class="text-right" style="width: 9%;">
+                    <label for="CreditInputText">
+                        @((MarkupString)this.creditText)
+                    </label>
+                </th>
+                <th class="text-right" style="width: 7%;">
+                    <label for="ERInputText">
+                        @((MarkupString)this.erText)
+                    </label>
+                </th>
+                <th class="text-right" style="width: 9%;">
+                    <label for="LCDebitInputText">
+                        @((MarkupString)this.lcDebitText)
+                    </label>
+                </th>
+                <th class="text-right" style="width: 9%;">
+                    <label for="LCCreditInputText">
+                        @((MarkupString)this.lcCreditText)
+                    </label>
+                </th>
+                <th style="width: 9%;">
+                    @((MarkupString)this.actionText)
+                </th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr class="ui form footer-row">
+                <td>
+                    <input type="text" id="StatementReferenceInputText" title='Ctrl + Alt +S' />
+                </td>
+                <td>
+                    <input type="text" id="AccountNumberInputText" title='Ctrl + Alt + T' />
+                </td>
+                <td>
+                    <select id="AccountSelect" title='Ctrl + Alt + A'></select>
+                </td>
+                <td>
+                    <select id="CashRepositorySelect"></select>
+                </td>
+                <td>
+                    <select id="CurrencySelect"></select>
+                </td>
+                <td>
+                    <input type="text" id="DebitInputText" class="text-right currency" title='Ctrl + Alt + D' />
+                </td>
+                <td>
+                    <input type="text" id="CreditInputText" class="text-right currency" title='Ctrl + Alt + C' />
+                </td>
+                <td>
+                    <input type="text" id="ERInputText" class="text-right decimal" />
+                </td>
+                <td>
+                    <input type="text" id="LCDebitInputText" class="text-right currency" readonly="readonly" title='Ctrl + Alt + D' />
+                </td>
+                <td>
+                    <input type="text" id="LCCreditInputText" class="text-right currency" readonly="readonly" title='Ctrl + Alt + C' />
+                </td>
+                <td>
+                    <input type="button" id="AddInputButton" name="AddInputButton" value="@this.addText" class="ui small blue button" title='Ctrl + Return' />
+                </td>
+            </tr>
+        </tbody>
+    </table>
+</div>
+<h4>
+    <span id="AttachmentLabel">Attachments</span>
+</h4>
+<div id="AttachmentDiv" class="grey" style="display: none; padding-left: 24px;">
+    @* Placeholder1 + new Attachment(AppUsers.GetCurrentUserDB()) *@
+    <Attachment Catalog="@this.catalog" />
+</div>
+
+<div class="ui tiny form segment">
+    <div class="field">
+        <label for="CostCenterDropDownList">
+            @((MarkupString)this.costCenterText)
+        </label>
+        <select id="CostCenterDropDownList">
+        </select>
+    </div>
+    <div class="field">
+        <label for="DebitTotalTextBox">
+            @((MarkupString)this.debitTotalText)
+        </label>
+        <input type="text"
+               id="DebitTotalTextBox"
+               readonly="readonly"
+               class="text-right currency" />
+    </div>
+    <div class="field">
+        <label for="CreditTotalLiteral">
+            @((MarkupString)this.creditTotalText)
+        </label>
+        <input type="text"
+               id="CreditTotalTextBox"
+               readonly="readonly"
+               class="text-right currency" />
+    </div>
+    <button id="PostButton" type="button" class="ui small positive button">
+        @((MarkupString)this.postTransactionText)
+    </button>
+</div>
+<span id="ErrorLabelBottom" class="big error"></span>
+
+@* Was the relative <script src="../Scripts/Entry/JournalVoucher.js">. *@
+<SectionContent SectionName="BottomScriptContentPlaceholder">
+    <script src="/_content/MixERP.Net.Core.Modules.Finance/scripts/entry/JournalVoucher.js"></script>
+</SectionContent>
+
+@code {
+    private string titleText;
+    private string valueDateText;
+    private string referenceNumberText;
+    private string statementReferenceText;
+    private string accountNumberText;
+    private string accountText;
+    private string cashRepositoryText;
+    private string currencyText;
+    private string debitText;
+    private string creditText;
+    private string erText;
+    private string lcDebitText;
+    private string lcCreditText;
+    private string actionText;
+    private string costCenterText;
+    private string debitTotalText;
+    private string creditTotalText;
+    private string postTransactionText;
+    private string addText;
+    private int officeId;
+    private string catalog;
+
+    public JournalVoucher()
+    {
+        // .ascx directive OverridePath="/Modules/Finance/JournalVoucher.mix"
+        this.OverridePath = "/Modules/Finance/JournalVoucher.mix";
+    }
+
+    public override void OnControlLoad(object sender, EventArgs e)
+    {
+        this.titleText = Titles.JournalVoucherEntry;
+        this.valueDateText = Titles.ValueDate;
+        this.referenceNumberText = Titles.ReferenceNumber;
+        this.statementReferenceText = Titles.StatementReference;
+        this.accountNumberText = Titles.AccountNumber;
+        this.accountText = Titles.Account;
+        this.cashRepositoryText = Titles.CashRepository;
+        this.currencyText = Titles.Currency;
+        this.debitText = Titles.Debit;
+        this.creditText = Titles.Credit;
+        this.erText = Titles.ER;
+        this.lcDebitText = Titles.LCDebit;
+        this.lcCreditText = Titles.LCCredit;
+        this.actionText = Titles.Action;
+        this.costCenterText = Titles.CostCenter;
+        this.debitTotalText = Titles.DebitTotal;
+        this.creditTotalText = Titles.CreditTotal;
+        this.postTransactionText = Titles.PostTransaction;
+        this.addText = Titles.Add;
+        this.officeId = AppUsers.GetCurrent().View.OfficeId.ToInt();
+
+        // new Attachment(AppUsers.GetCurrentUserDB()); the DateTextBoxes read the frequency dates of this catalog.
+        this.catalog = AppUsers.GetCurrentUserDB();
+    }
+}

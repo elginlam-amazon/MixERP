@@ -1,0 +1,45 @@
+@*
+Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+
+This file is part of MixERP.
+
+MixERP is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+MixERP is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with MixERP.  If not, see <http://www.gnu.org/licenses />.
+*@
+@page "/Modules/Sales/Entry/Return.mix"
+@namespace MixERP.Net.Core.Modules.Sales.Entry
+@attribute [Authorize]
+@inherits MixERPUserControl
+@implements MixERP.Net.Entities.Contracts.ITransaction
+@rendermode InteractiveServer
+@using MixERP.Net.WebControls.StockTransactionFactory
+
+@* Response.Redirect ended the request when TranId <= 0: the form is rendered only for a valid TranId. *@
+@if (this.tranId > 0)
+{
+    @* Placeholder1 + new StockTransactionForm{...} *@
+    <StockTransactionForm ID="Return"
+                          Book="TranBook.Sales"
+                          SubBook="SubTranBook.Return"
+                          Text="@this.text"
+                          ShowPriceTypes="true"
+                          ShowStore="true"
+                          ShowSalesType="true"
+                          Catalog="@this.catalog"
+                          OfficeId="@this.officeId" />
+
+    @* The .ascx script tag (relative ../Scripts/Entry/Return.js) → absolute URL because of <base href="/">. *@
+    <SectionContent SectionName="BottomScriptContentPlaceholder">
+        <script src="/Modules/Sales/Scripts/Entry/Return.js"></script>
+    </SectionContent>
+}

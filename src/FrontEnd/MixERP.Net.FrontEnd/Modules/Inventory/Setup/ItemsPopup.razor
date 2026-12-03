@@ -1,0 +1,58 @@
+@*
+Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+
+This file is part of MixERP.
+
+MixERP is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+MixERP is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with MixERP.  If not, see <http://www.gnu.org/licenses />.
+*@
+@page "/Modules/Inventory/Setup/ItemsPopup.mix"
+@namespace MixERP.Net.Core.Modules.Inventory.Setup
+@attribute [Authorize]
+@attribute [CLSCompliant(false)]
+@attribute [MasterPage("~/MixERPBlankMaster.Master")]
+@inherits MixERPUserControl
+@layout MixERPBlankMaster
+@rendermode InteractiveServer
+
+@* MasterPageId="MixERPBlankMaster.Master" → @layout MixERPBlankMaster.
+   Opened by FormView / StockTransactionFactory in a colorbox iframe as
+   ?modal=1&CallBackFunctionName=loadItems&AssociatedControlId=ItemIdHidden: ScrudForm reads "modal" from the
+   NavigationManager URI (FormPanel), Scrud.js reads CallBackFunctionName/AssociatedControlId from window.location
+   after a save (parent[callBackFunctionName]()). *@
+<div class="container" id="container">
+    <Scrud KeyColumn="@ItemScrudDefinition.KeyColumn"
+           TableSchema="@ItemScrudDefinition.TableSchema"
+           Table="@ItemScrudDefinition.Table"
+           ViewSchema="@ItemScrudDefinition.ViewSchema"
+           View="@ItemScrudDefinition.View"
+           DisplayFields="@this.displayFields"
+           DisplayViews="@this.displayViews"
+           UseDisplayViewsAsParents="@ItemScrudDefinition.UseDisplayViewsAsParents"
+           ExcludeEdit="@ItemScrudDefinition.ExcludeEdit"
+           Text="@this.text" />
+</div>
+
+@code {
+    private string text;
+    private string displayFields;
+    private string displayViews;
+
+    public override void OnControlLoad(object sender, EventArgs e)
+    {
+        this.displayFields = ItemScrudDefinition.GetDisplayFields();
+        this.displayViews = ItemScrudDefinition.GetDisplayViews();
+
+        this.text = ItemScrudDefinition.GetText();
+    }
+}

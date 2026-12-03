@@ -1,0 +1,142 @@
+@*
+Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+
+This file is part of MixERP.
+
+MixERP is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+MixERP is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with MixERP.  If not, see <http://www.gnu.org/licenses />.
+*@
+@page "/Modules/Purchase/Reorder.mix"
+@namespace MixERP.Net.Core.Modules.Purchase
+@attribute [Authorize]
+@inherits MixERPUserControl
+@implements MixERP.Net.Entities.Contracts.ITransaction
+@using System.Globalization
+@using Microsoft.AspNetCore.Components.Sections
+@using MixERP.Net.Common
+@using MixERP.Net.Entities.Transactions
+@inject ClientPageRegistry Registry
+@*
+    Static SSR (no @rendermode): the page has no server events. The reorder grid is driven entirely by reorder.js
+    (checkboxes, selects, ReorderInputButtonClick → /Modules/Purchase/Services/Entry/Reorder.asmx/Save).
+*@
+
+@* The inline <style> of the .ascx → css/reorder.css, linked in the layout head section. *@
+<SectionContent SectionName="StyleSheetContentPlaceholder">
+    <link href="/_content/MixERP.Net.Core.Modules.Purchase/css/reorder.css" rel="stylesheet" type="text/css" />
+</SectionContent>
+
+@* AddTitle *@
+<h1 class="lead heading">@Titles.ItemsBelowReorderLevel</h1>
+@* AddRuler *@
+<div class="ui divider"></div>
+@* AddButton *@
+<div class="vpad16"><input type="button" class="ui positive button" onclick="ReorderInputButtonClick()" value="@Titles.PlaceReorderRequests" /></div>
+@* AddGridView: GridView (GridLines.None, AutoGenerateColumns=false) markup. The header is the first <tr> (no <thead>):
+   reorder.js relies on tr:not(:first-child) and td:nth-child(n). An empty GridView without EmptyDataTemplate rendered
+   nothing. *@
+@if (this.rows.Count > 0)
+{
+    <div>
+        <table cellspacing="0" id="ReorderGrid" style="border-collapse:collapse;">
+            <tr>
+                @foreach (string header in this.headers)
+                {
+                    <th scope="col">@header</th>
+                }
+            </tr>
+            @foreach (DbGetReorderViewFunctionResult row in this.rows)
+            {
+                <tr>
+                    <td></td>
+                    <td>@BoundField(row.ItemId)</td>
+                    <td>@BoundField(row.ItemCode)</td>
+                    <td>@BoundField(row.ItemName)</td>
+                    <td>@BoundField(row.Unit)</td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                    <td>@BoundField(row.QuantityOnHand)</td>
+                    <td>@BoundField(row.ReorderLevel)</td>
+                    <td>@BoundField(row.ReorderQuantity)</td>
+                    <td>@BoundField(row.PreferredSupplier)</td>
+                    <td>@BoundField(row.Price)</td>
+                </tr>
+            }
+        </table>
+    </div>
+}
+
+@code {
+    // The inline <script> of the .ascx → scripts/reorder.js (it binds to #ReorderGrid at load, so it is emitted by the
+    // layout's ClientScriptsOutlet at the end of #form1, after the grid).
+    private const string ScriptKey = "MixERP.Net.Core.Modules.Purchase.Reorder";
+    private const string ScriptUrl = "/_content/MixERP.Net.Core.Modules.Purchase/scripts/reorder.js";
+
+    private List<string> headers = new List<string>();
+    private List<DbGetReorderViewFunctionResult> rows = new List<DbGetReorderViewFunctionResult>();
+
+    public override void OnControlLoad(object sender, EventArgs e)
+    {
+        this.CreateColumns();
+
+        int officeId = AppUsers.GetCurrent().View.OfficeId.ToInt();
+        IEnumerable<DbGetReorderViewFunctionResult> dataSource = Data.Transactions.Reorder.GetReorderView(AppUsers.GetCurrentUserDB(), officeId);
+        this.rows = dataSource == null ? new List<DbGetReorderViewFunctionResult>() : dataSource.ToList();
+
+        PageUtility.RegisterJavascript(ScriptKey, "<script type=\"text/javascript\" src=\"" + ScriptUrl + "\"></script>", this.Registry, false);
+    }
+
+    /// <summary>
+    ///     CreateColumns: the 15 columns in the original order (template columns render empty cells; reorder.js fills them).
+    /// </summary>
+    private void CreateColumns()
+    {
+        this.headers = new List<string>
+        {
+            Titles.Check,
+            Titles.ItemId,
+            Titles.ItemCode,
+            Titles.ItemName,
+            Titles.Unit,
+            Titles.SelectSupplier,
+            Titles.SelectUnit,
+            Titles.ReorderQuantityAbbreviated,
+            Titles.Price,
+            Titles.TaxRate,
+            Titles.QuantityOnHandAbbreviated,
+            Titles.ReorderLevel,
+            Titles.DefaultReorderQuantityAbbreviated,
+            Titles.PreferredSupplier,
+            Titles.Price
+        };
+    }
+
+    /// <summary>
+    ///     BoundField cell text: no DataFormatString → value.ToString() in the current culture, HTML-encoded
+    ///     (HtmlEncode=true, Blazor encodes the string); an empty value rendered as &amp;nbsp;.
+    /// </summary>
+    private static RenderFragment BoundField(object value)
+    {
+        string text = value == null ? string.Empty : Convert.ToString(value, CultureInfo.CurrentCulture);
+
+        if (string.IsNullOrEmpty(text))
+        {
+            return builder => builder.AddMarkupContent(0, "&nbsp;");
+        }
+
+        return builder => builder.AddContent(0, text);
+    }
+}

@@ -1,0 +1,5 @@
+/* Was the inline <style> of Modules/Inventory/Reports/AccountStatement.ascx. */
+#AccountOverViewGrid td:nth-child(1),
+#AccountOverViewGrid th:nth-child(1) {
+    width: 200px;
+}

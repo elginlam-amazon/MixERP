@@ -1,0 +1,150 @@
+@*
+Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+
+This file is part of MixERP.
+
+MixERP is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+MixERP is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with MixERP.  If not, see <http://www.gnu.org/licenses />.
+*@
+@page "/Modules/Inventory/Reports/AccountStatement.mix"
+@namespace MixERP.Net.Core.Modules.Inventory.Reports
+@attribute [Authorize]
+@attribute [CLSCompliant(false)]
+@inherits MixERPUserControl
+@rendermode InteractiveServer
+
+@* AccountStatement.ascx: Placeholder1 filled by CreateHeader, CreateTopPanel, CreateTabs and CreateFlagPanel
+   (OnControlLoad). The imperative control tree is markup now, with the same static ids and classes. The code is in
+   AccountStatement.razor.cs. *@
+
+@* CreateHeader *@
+<h2>@Titles.AccountStatement</h2>
+
+@* CreateTopPanel: AddFlagButton, AddPrintButton, AddHiddenFields. The print button is handled by AccountStatement.js. *@
+<div class="ui icon buttons bpad16">
+    <button type="button" id="FlagButton" class="ui button" onclick="return false">@((MarkupString)"<i class='icon flag'></i>")@Titles.Flag</button>
+    <button type="button" id="PrintButton" class="ui button" onclick="return false">@((MarkupString)"<i class='icon print'></i>")@Titles.Print</button>
+    @* HiddenField SelectedValuesHidden (written by getSelectedItems()) and StoreIdHidden (written on #StoreSelect blur):
+       jQuery owns their values; the handlers read them through JS interop. *@
+    <input type="hidden" id="SelectedValuesHidden" name="SelectedValuesHidden" />
+    <input type="hidden" id="StoreIdHidden" name="StoreIdHidden" />
+</div>
+
+@* CreateTabs *@
+<div class="ui top attached tabular menu">
+    <a class="active item" data-tab="first">@Titles.TransactionStatement</a>
+    <a class="item" data-tab="second">@Titles.ItemOverview</a>
+</div>
+
+<div class="ui bottom attached active form tab segment" data-tab="first">
+    @* CreateFormPanel *@
+    <div class="fields">
+        @* AddItemCodeField *@
+        <div class="field">
+            <label for="ItemCodeInputText">@Titles.ItemCode</label>
+            <input type="text" id="ItemCodeInputText" name="ItemCodeInputText" value="@this.itemCodeText" />
+        </div>
+        @* AddItemSelectField: the options are loaded by AccountStatement.js (ItemData.asmx/GetItems, tranBook "Statement"). *@
+        <div class="four wide field">
+            <label for="ItemSelect">@Titles.Select</label>
+            <select id="ItemSelect" name="ItemSelect"></select>
+        </div>
+        @* AddStoreSelectField: the options are loaded by AccountStatement.js (ItemData.asmx/GetStores). *@
+        <div class="two wide field">
+            <label for="StoreSelect">@Titles.Store</label>
+            <select id="StoreSelect" name="StoreSelect"></select>
+        </div>
+        @* AddFromDateTextBox / AddToDateTextBox (GetDateField). *@
+        <div class="field">
+            <label for="FromDateTextBox">@Titles.From</label>
+            <div class="ui icon input">
+                <DateTextBox ID="FromDateTextBox" Mode="FrequencyType.FiscalYearStartDate" Catalog="@this.catalog" OfficeId="@this.officeId" @bind-Text="this.fromDateText" />
+                <i class="icon calendar pointer" onclick="$('#FromDateTextBox').datepicker('show');"></i>
+            </div>
+        </div>
+        <div class="field">
+            <label for="ToDateTextBox">@Titles.To</label>
+            <div class="ui icon input">
+                <DateTextBox ID="ToDateTextBox" Mode="FrequencyType.FiscalYearEndDate" Catalog="@this.catalog" OfficeId="@this.officeId" @bind-Text="this.toDateText" />
+                <i class="icon calendar pointer" onclick="$('#ToDateTextBox').datepicker('show');"></i>
+            </div>
+        </div>
+        @* AddShowButton *@
+        <div class="field">
+            <label for="ShowButton">@Titles.Prepare</label>
+            <input type="button" id="ShowButton" name="ShowButton" class="ui positive button" value="@Titles.Show" @onclick="this.ShowButton_Click" />
+        </div>
+    </div>
+
+    @* CreateGridPanel. A GridView that was never bound rendered nothing. The grid is keyed by the bind counter: every
+       bind renders a fresh table, re-decorated by initInventoryAccountStatement() (createFlaggedRows). *@
+    <div class="auto-overflow-panel">
+        @if (this.statementDataSource != null)
+        {
+            <MixERPGridView @key="this.gridLoadCounter" ID="StatementGridView" CssClass="ui celled table nowrap"
+                            GridLines="MixERPGridLines.None" BorderStyle="None" AutoGenerateColumns="false"
+                            Columns="@this.statementColumns" DataSource="@this.statementDataSource" />
+        }
+    </div>
+</div>
+
+@* accountOverviewTab: filled by CreateAccountOverviewPanel (AutoInitialize, Show, Flag update). *@
+<div class="ui bottom attached tab segment" data-tab="second">
+    @if (this.accountOverviewCreated)
+    {
+        @* CreateAccountOverviewHeader (the literal holds the item name when the item exists). *@
+        <h2>@this.headerLiteralText</h2>
+
+        @* CreateAccountOverviewTable *@
+        <table id="AccountOverViewGrid" class="ui definition table">
+            <thead>
+                <tr>
+                    <th></th>
+                    <th>@Titles.Definition</th>
+                </tr>
+            </thead>
+            @if (this.accountOverviewRows.Count > 0)
+            {
+                <tbody>
+                    @foreach (KeyValuePair<string, string> row in this.accountOverviewRows)
+                    {
+                        <tr>
+                            <td>@row.Key</td>
+                            <td>@row.Value</td>
+                        </tr>
+                    }
+                </tbody>
+            }
+        </table>
+    }
+</div>
+
+@* CreateFlagPanel *@
+<FlagControl ID="FlagPopUnder" AssociatedControlId="FlagButton" OnClientClick="return getSelectedItems();"
+             CssClass="ui form segment initially hidden" Catalog="@this.catalog" Updated="this.Flag_Updated" />
+
+@* Was the inline <style> of AccountStatement.ascx. *@
+<SectionContent SectionName="StyleSheetContentPlaceholder">
+    <link href="/_content/MixERP.Net.Core.Modules.Inventory/styles/reports/AccountStatement.css" rel="stylesheet" type="text/css" />
+</SectionContent>
+
+@* Was <script src="/Modules/Inventory/Scripts/Reports/AccountStatement.js">. *@
+<SectionContent SectionName="BottomScriptContentPlaceholder">
+    <script src="/_content/MixERP.Net.Core.Modules.Inventory/scripts/Interop.js"></script>
+    <script src="/_content/MixERP.Net.Core.Modules.Inventory/scripts/reports/AccountStatement.js"></script>
+</SectionContent>
+
+@code {
+    /// <summary>ActionTemplate: the preview icon of a statement row (the click is handled by AccountStatement.js).</summary>
+    private static readonly RenderFragment<object> ActionTemplate = item => @<i class="icon print" onclick="showPreview(this);"></i>;
+}

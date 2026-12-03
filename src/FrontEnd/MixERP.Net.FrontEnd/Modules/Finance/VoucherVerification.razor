@@ -1,0 +1,107 @@
+@*
+Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
+
+This file is part of MixERP.
+
+MixERP is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+MixERP is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with MixERP.  If not, see <http://www.gnu.org/licenses />.
+*@
+@page "/Modules/Finance/VoucherVerification.mix"
+@namespace MixERP.Net.Core.Modules.Finance
+@attribute [Authorize]
+@attribute [CLSCompliant(false)]
+@inherits MixERPUserControl
+@implements ITransaction
+@rendermode InteractiveServer
+@using MixERP.Net.ApplicationState.Cache
+@using MixERP.Net.Common.Extensions
+@using MixERP.Net.Entities
+@using MixERP.Net.Entities.Contracts
+
+@* Controls.Add(new TransactionView{...}): the view's Show button and FlagControl need a circuit. *@
+<ErrorBoundary>
+    <TransactionView DisplayFlagButton="true"
+                     DisplayApproveButton="true"
+                     DisplayRejectButton="true"
+                     DisplayPrintButton="true"
+                     GridViewCssClass="ui table nowrap"
+                     Text="@this.text"
+                     DateFromFromFrequencyType="FrequencyType.Today"
+                     DateToFrequencyType="FrequencyType.Today"
+                     Status="Unverified"
+                     OfficeName="@this.officeName"
+                     UserId="@this.userId"
+                     OfficeId="@this.officeId"
+                     Catalog="@this.catalog" />
+</ErrorBoundary>
+
+@* AddModal(): HtmlControlHelper.GetModal() ("ui modal") > AddHeader / AddContent / AddActions, as markup. *@
+<div id="ActionModal" class="ui modal">
+    <div class="ui massive red header"></div>
+    <div class="ui inverted red content">
+        <div class="ui form">
+            <div class="ui blue large dividing header"></div>
+            <div class="field">
+                <label for="ReasonTextArea">@this.verificationReasonText</label>
+                <textarea id="ReasonTextArea"></textarea>
+            </div>
+        </div>
+    </div>
+    <div class="actions">
+        <div class="ui buttons">
+            <input type="button" class="ui red button" value="@this.cancelText" />
+            <input type="button" id="VerifyButton" class="ui green button" value="@this.verifyText" title="CTRL + RETURN" />
+        </div>
+    </div>
+</div>
+
+@* The original <script src="/Modules/Finance/Scripts/VoucherVerification.ascx.js"> (Approve/Reject endpoints). The
+   script looks every element up when used and delegates its click handlers (MODULE CONTRACT (g)), so it survives the
+   interactive render replacing the prerendered DOM and the grid re-binds. *@
+<SectionContent SectionName="BottomScriptContentPlaceholder">
+    <script src="/_content/MixERP.Net.Core.Modules.Finance/scripts/VoucherVerification.ascx.js"></script>
+</SectionContent>
+
+@code {
+    private string text;
+    private string officeName;
+    private int userId;
+    private int officeId;
+    private string catalog;
+
+    private string verificationReasonText;
+    private string cancelText;
+    private string verifyText;
+
+    public override void OnControlLoad(object sender, EventArgs e)
+    {
+        this.text = Titles.VoucherVerification;
+
+        this.officeName = AppUsers.GetCurrent().View.OfficeName;
+
+        this.userId = AppUsers.GetCurrent().View.UserId.ToInt();
+        this.officeId = AppUsers.GetCurrent().View.OfficeId.ToInt();
+        this.catalog = AppUsers.GetCurrentUserDB();
+
+        this.AddModal();
+    }
+
+    #region Modal
+    private void AddModal()
+    {
+        this.verificationReasonText = Titles.VerificationReason;
+        this.cancelText = Titles.Cancel;
+        this.verifyText = Titles.Verify;
+    }
+    #endregion
+}
