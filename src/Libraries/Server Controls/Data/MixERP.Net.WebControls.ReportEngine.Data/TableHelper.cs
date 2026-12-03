@@ -19,6 +19,8 @@ along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 
 using MixERP.Net.DbFactory;
 using Npgsql;
+using NpgsqlTypes;
+using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Data;
@@ -65,7 +67,17 @@ namespace MixERP.Net.WebControls.ReportEngine.Data
                 {
                     foreach (KeyValuePair<string, object> p in parameters)
                     {
-                        command.Parameters.AddWithValue(p.Key, p.Value);
+                        //Npgsql 2.x inlined parameter values as untyped literals, letting PostgreSQL infer the type.
+                        //Modern Npgsql sends strings as typed "text", which breaks comparisons such as bigint = @param.
+                        //Send string values (and nulls) as "unknown" so the server infers the type as before.
+                        if (p.Value == null || p.Value is string)
+                        {
+                            command.Parameters.Add(new NpgsqlParameter(p.Key, NpgsqlDbType.Unknown) { Value = p.Value ?? DBNull.Value });
+                        }
+                        else
+                        {
+                            command.Parameters.AddWithValue(p.Key, p.Value);
+                        }
                     }
                 }
 

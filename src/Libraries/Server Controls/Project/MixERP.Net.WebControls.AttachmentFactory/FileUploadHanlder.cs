@@ -1,56 +1,68 @@
-﻿using MixERP.Net.ApplicationState.Cache;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Web;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Http;
+using MixERP.Net.ApplicationState.Cache;
 
 namespace MixERP.Net.WebControls.AttachmentFactory
 {
-    public class FileUploadHanlder : IHttpHandler
+    /// <summary>
+    ///     Upload handler (formerly the IHttpHandler registered as FileUploadHanlder.ashx in Web.config).
+    ///     Mapped at <c>/FileUploadHanlder.ashx</c> by <see cref="AttachmentFactoryEndpoints.MapAttachmentFactoryEndpoints" />.
+    /// </summary>
+    [CLSCompliant(false)]
+    public class FileUploadHanlder
     {
-        /// <summary>
-        ///     You will need to configure this handler in the Web.config file of your
-        ///     web and register it with IIS before being able to use it. For more information
-        ///     see the following link: http://go.microsoft.com/?linkid=8101007
-        /// </summary>
-
-        #region IHttpHandler Members
-        public bool IsReusable
+        public async Task ProcessRequestAsync(HttpContext context)
         {
-            // Return false in case your Managed Handler cannot be reused for another request.
-            // Usually this would be false in case you have some state information preserved per request.
-            get { return true; }
-        }
+            if (context == null)
+            {
+                throw new ArgumentNullException(nameof(context));
+            }
 
-        public void ProcessRequest(HttpContext context)
-        {
             string attachmentsDirectory = Helpers.ConfigurationHelper.GetAttachmentsDirectory(AppUsers.GetCurrentUserDB());
             Collection<string> uploadedFiles = new Collection<string>();
 
-            if (context.Request.Files.Count > 0)
+            if (context.Request.HasFormContentType)
             {
-                HttpFileCollection files = context.Request.Files;
+                IFormCollection form = await context.Request.ReadFormAsync(context.RequestAborted).ConfigureAwait(false);
+                IFormFileCollection files = form.Files;
 
-                for (int i = 0; i < files.Count; i++)
+                if (files.Count > 0)
                 {
-                    HttpPostedFile file = files[i];
-                    string extension = Path.GetExtension(file.FileName);
+                    List<string> allowedExtensions = this.GetAllowedExtensions();
 
-                    if (this.GetAllowedExtensions().Contains(extension.Replace(".", "")))
+                    for (int i = 0; i < files.Count; i++)
                     {
-                        string fileName = this.RandomNumber().ToString(CultureInfo.InvariantCulture) + "_" + Path.GetFileName(file.FileName);
-                        string savePath = context.Server.MapPath(Path.Combine(attachmentsDirectory, fileName));
-                        file.SaveAs(savePath);
-                        uploadedFiles.Add(fileName);
+                        IFormFile file = files[i];
+
+                        // Some clients post the full client path (C:\fakepath\a.pdf). On Windows the original
+                        // Path.GetFileName stripped it; on Linux backslashes are not separators, so normalize first.
+                        string clientFileName = Path.GetFileName((file.FileName ?? string.Empty).Replace('\\', '/'));
+                        string extension = Path.GetExtension(clientFileName);
+
+                        if (allowedExtensions.Contains(extension.Replace(".", "")))
+                        {
+                            string fileName = this.RandomNumber().ToString(CultureInfo.InvariantCulture) + "_" + clientFileName;
+                            string savePath = Helpers.ConfigurationHelper.MapPath(context, Path.Combine(attachmentsDirectory, fileName));
+
+                            using (FileStream stream = new FileStream(savePath, FileMode.Create, FileAccess.Write, FileShare.None))
+                            {
+                                await file.CopyToAsync(stream, context.RequestAborted).ConfigureAwait(false);
+                            }
+
+                            uploadedFiles.Add(fileName);
+                        }
                     }
                 }
             }
 
             context.Response.ContentType = "text/plain";
-            context.Response.Write(string.Join(",", uploadedFiles));
+            await context.Response.WriteAsync(string.Join(",", uploadedFiles), context.RequestAborted).ConfigureAwait(false);
         }
 
         private List<string> GetAllowedExtensions()
@@ -60,10 +72,7 @@ namespace MixERP.Net.WebControls.AttachmentFactory
 
         private int RandomNumber()
         {
-            Random rnd = new Random();
-            return rnd.Next(9999999);
+            return Random.Shared.Next(9999999);
         }
-
-        #endregion
     }
 }

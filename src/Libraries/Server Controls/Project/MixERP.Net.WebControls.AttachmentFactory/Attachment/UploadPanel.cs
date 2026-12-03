@@ -1,30 +1,25 @@
-﻿using System.Web.UI;
-using System.Web.UI.HtmlControls;
-using System.Web.UI.WebControls;
+using Microsoft.AspNetCore.Html;
+using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace MixERP.Net.WebControls.AttachmentFactory
 {
     public sealed partial class Attachment
     {
-        private void CreateUploadPanel(Control container)
+        private void CreateUploadPanel(HtmlContentBuilder container)
         {
-            using (HtmlGenericControl fileUploads = new HtmlGenericControl("div"))
-            {
-                fileUploads.ID = "FileUploads";
+            TagBuilder fileUploads = new TagBuilder("div");
+            fileUploads.Attributes["id"] = "FileUploads";
 
-                using (Table table = new Table())
-                {
-                    table.CssClass = "ui table";
-                    table.Style.Add("width", "100%");
+            TagBuilder table = new TagBuilder("table");
+            table.Attributes["class"] = "ui table";
+            table.Attributes["style"] = "width:100%;";
 
-                    this.CreateHeaderRow(table);
-                    this.CreateRow(table);
+            this.CreateHeaderRow(table);
+            this.CreateRow(table);
 
-                    fileUploads.Controls.Add(table);
-                }
+            fileUploads.InnerHtml.AppendHtml(table);
 
-                container.Controls.Add(fileUploads);
-            }
+            container.AppendHtml(fileUploads);
         }
     }
 }

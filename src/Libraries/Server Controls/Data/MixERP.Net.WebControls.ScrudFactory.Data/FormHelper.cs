@@ -21,6 +21,7 @@ using MixERP.Net.Common;
 using MixERP.Net.DbFactory;
 using MixERP.Net.Framework;
 using Npgsql;
+using NpgsqlTypes;
 using Serilog;
 using System;
 using System.Collections.Generic;
@@ -45,7 +46,7 @@ namespace MixERP.Net.WebControls.ScrudFactory.Data
                 sql = sql.Replace("@KeyColumn", DbFactory.Sanitizer.SanitizeIdentifierName(keyColumn));
                 command.CommandText = sql;
 
-                command.Parameters.AddWithValue("@KeyValue", keyColumnValue);
+                AddUntypedParameter(command, "@KeyValue", keyColumnValue);
 
                 try
                 {
@@ -121,7 +122,7 @@ namespace MixERP.Net.WebControls.ScrudFactory.Data
                 counter = 0;
                 foreach (var column in columns)
                 {
-                    command.Parameters.AddWithValue("@" + DbFactory.Sanitizer.SanitizeIdentifierName(column.Trim()), values[counter]);
+                    AddUntypedParameter(command, "@" + DbFactory.Sanitizer.SanitizeIdentifierName(column.Trim()), values[counter]);
                     counter++;
                 }
 
@@ -304,7 +305,7 @@ namespace MixERP.Net.WebControls.ScrudFactory.Data
                             }
                             else
                             {
-                                command.Parameters.AddWithValue("@" + pair.Key, pair.Value);
+                                AddUntypedParameter(command, "@" + pair.Key, pair.Value);
                             }
                         }
                     }
@@ -319,7 +320,7 @@ namespace MixERP.Net.WebControls.ScrudFactory.Data
                 catch (NpgsqlException ex)
                 {
                     Log.Warning("{Sql}/{Data}/{Exception}.", sql, data, ex);
-                    throw new MixERPException(ex.Message, ex, ex.ConstraintName);
+                    throw new MixERPException(ex.Message, ex, (ex as PostgresException)?.ConstraintName);
                 }
             }
         }
@@ -395,13 +396,13 @@ namespace MixERP.Net.WebControls.ScrudFactory.Data
                             }
                             else
                             {
-                                command.Parameters.AddWithValue("@" + pair.Key, pair.Value);
+                                AddUntypedParameter(command, "@" + pair.Key, pair.Value);
                             }
                         }
                     }
                 }
 
-                command.Parameters.AddWithValue("@KeyValue", keyColumnValue);
+                AddUntypedParameter(command, "@KeyValue", keyColumnValue);
 
                 try
                 {
@@ -410,9 +411,28 @@ namespace MixERP.Net.WebControls.ScrudFactory.Data
                 catch (NpgsqlException ex)
                 {
                     Log.Warning("{Sql}/{Data}/{Exception}.", sql, data, ex);
-                    throw new MixERPException(ex.Message, ex, ex.ConstraintName);
+                    throw new MixERPException(ex.Message, ex, (ex as PostgresException)?.ConstraintName);
                 }
             }
+        }
+
+        /// <summary>
+        /// Adds a parameter preserving the Npgsql 2.x semantics for string values: string values are
+        /// sent untyped (NpgsqlDbType.Unknown) so that PostgreSQL infers the target column type
+        /// (e.g. integer key columns or foreign keys bound from drop-down values), instead of
+        /// Npgsql 3+ sending them as "text", which PostgreSQL does not implicitly cast.
+        /// </summary>
+        private static void AddUntypedParameter(NpgsqlCommand command, string parameterName, object value)
+        {
+            string stringValue = value as string;
+
+            if (stringValue != null)
+            {
+                command.Parameters.Add(new NpgsqlParameter(parameterName, NpgsqlDbType.Unknown) { Value = stringValue });
+                return;
+            }
+
+            command.Parameters.AddWithValue(parameterName, value ?? DBNull.Value);
         }
     }
 }

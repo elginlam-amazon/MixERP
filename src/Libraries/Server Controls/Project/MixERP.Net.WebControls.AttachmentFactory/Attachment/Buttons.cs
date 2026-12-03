@@ -1,59 +1,53 @@
-﻿using MixERP.Net.i18n.Resources;
-using System.Web.UI;
-using System.Web.UI.HtmlControls;
+using Microsoft.AspNetCore.Html;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using MixERP.Net.i18n.Resources;
 
 namespace MixERP.Net.WebControls.AttachmentFactory
 {
     public sealed partial class Attachment
     {
-        private void CreateButtons(Control container)
+        private static TagBuilder GetInputButton(string id, string value, string cssClass)
         {
-            using (HtmlGenericControl buttonContainer = new HtmlGenericControl("div"))
-            {
-                buttonContainer.Attributes.Add("class", "vpad8");
-                this.CreateUploadButton(buttonContainer);
-                this.CreateUndoButton(buttonContainer);
-
-                container.Controls.Add(buttonContainer);
-                this.CreatSaveButton(buttonContainer);
-            }
+            TagBuilder button = new TagBuilder("input");
+            button.TagRenderMode = TagRenderMode.SelfClosing;
+            button.Attributes["name"] = id;
+            button.Attributes["type"] = "button";
+            button.Attributes["id"] = id;
+            button.Attributes["value"] = value;
+            button.Attributes["class"] = cssClass;
+            return button;
         }
 
-        private void CreateUndoButton(HtmlGenericControl container)
+        private void CreateButtons(HtmlContentBuilder container)
         {
-            using (HtmlInputButton undoButton = new HtmlInputButton())
-            {
-                undoButton.ID = "UndoButton";
-                undoButton.Value = Titles.Undo;
-                undoButton.Attributes.Add("class", "ui small red button");
+            TagBuilder buttonContainer = new TagBuilder("div");
+            buttonContainer.Attributes["class"] = "vpad8";
+            CreateUploadButton(buttonContainer);
+            CreateUndoButton(buttonContainer);
+            this.CreatSaveButton(buttonContainer);
 
-                container.Controls.Add(undoButton);
-            }
+            container.AppendHtml(buttonContainer);
         }
 
-        private void CreateUploadButton(HtmlGenericControl container)
+        private static void CreateUndoButton(TagBuilder container)
         {
-            using (HtmlInputButton uploadButton = new HtmlInputButton())
-            {
-                uploadButton.ID = "UploadButton";
-                uploadButton.Value = Titles.Upload;
-                uploadButton.Attributes.Add("class", "ui small blue button");
-
-                container.Controls.Add(uploadButton);
-            }
+            container.InnerHtml.AppendHtml(GetInputButton("UndoButton", Titles.Undo, "ui small red button"));
         }
 
-        private void CreatSaveButton(HtmlGenericControl container)
+        private static void CreateUploadButton(TagBuilder container)
         {
-            using (HtmlInputButton saveButton = new HtmlInputButton())
-            {
-                saveButton.ID = "SaveButton";
-                saveButton.Attributes.Add("class", "ui small green button");
-                saveButton.Value = Titles.Save;
-                saveButton.Visible = this.ShowSaveButton;
+            container.InnerHtml.AppendHtml(GetInputButton("UploadButton", Titles.Upload, "ui small blue button"));
+        }
 
-                container.Controls.Add(saveButton);
+        private void CreatSaveButton(TagBuilder container)
+        {
+            // Visible = false in WebForms emitted nothing.
+            if (!this.ShowSaveButton)
+            {
+                return;
             }
+
+            container.InnerHtml.AppendHtml(GetInputButton("SaveButton", Titles.Save, "ui small green button"));
         }
     }
 }

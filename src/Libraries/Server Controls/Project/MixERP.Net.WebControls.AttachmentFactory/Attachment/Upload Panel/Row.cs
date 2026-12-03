@@ -1,103 +1,103 @@
-﻿using MixERP.Net.i18n.Resources;
-using System.Web.UI.HtmlControls;
-using System.Web.UI.WebControls;
+using System.Globalization;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using MixERP.Net.i18n.Resources;
 
 namespace MixERP.Net.WebControls.AttachmentFactory
 {
     public sealed partial class Attachment
     {
-        private void CreateCommentCell(TableRow row, int index)
+        private static void CreateCommentCell(TagBuilder row, int index)
         {
-            using (TableCell cell = new TableCell())
-            {
-                using (HtmlInputText commentTextBox = new HtmlInputText())
-                {
-                    commentTextBox.ID = "CommentTextBox" + index;
-                    commentTextBox.Attributes.Add("class", "comment");
+            TagBuilder cell = new TagBuilder("td");
 
-                    cell.Controls.Add(commentTextBox);
-                }
+            string id = "CommentTextBox" + index.ToString(CultureInfo.InvariantCulture);
 
-                row.Controls.Add(cell);
-            }
+            TagBuilder commentTextBox = new TagBuilder("input");
+            commentTextBox.TagRenderMode = TagRenderMode.SelfClosing;
+            commentTextBox.Attributes["name"] = id;
+            commentTextBox.Attributes["type"] = "text";
+            commentTextBox.Attributes["id"] = id;
+            commentTextBox.Attributes["class"] = "comment";
+
+            cell.InnerHtml.AppendHtml(commentTextBox);
+            row.InnerHtml.AppendHtml(cell);
         }
 
-        private void CreateFilePathCell(TableRow row, int index)
+        private static void CreateFilePathCell(TagBuilder row, int index)
         {
-            using (TableCell cell = new TableCell())
-            {
-                using (HtmlGenericControl path = new HtmlGenericControl("p"))
-                {
-                    path.ID = "FilePath" + index;
-                    path.Attributes.Add("class", "path");
-                    cell.Controls.Add(path);
-                }
-                row.Controls.Add(cell);
-            }
+            TagBuilder cell = new TagBuilder("td");
+
+            TagBuilder path = new TagBuilder("p");
+            path.Attributes["id"] = "FilePath" + index.ToString(CultureInfo.InvariantCulture);
+            path.Attributes["class"] = "path";
+
+            cell.InnerHtml.AppendHtml(path);
+            row.InnerHtml.AppendHtml(cell);
         }
 
-        private void CreateProgressCell(TableRow row, int index)
+        private static void CreateProgressCell(TagBuilder row, int index)
         {
-            using (TableCell cell = new TableCell())
-            {
-                using (HtmlGenericControl progress = new HtmlGenericControl("progress"))
-                {
-                    progress.ID = "Progress" + index;
-                    progress.Attributes.Add("value", "0");
-                    progress.Attributes.Add("max", "100");
-                    progress.Attributes.Add("style", "width: 100%;");
+            TagBuilder cell = new TagBuilder("td");
 
-                    cell.Controls.Add(progress);
-                }
-                row.Controls.Add(cell);
-            }
+            TagBuilder progress = new TagBuilder("progress");
+            progress.Attributes["id"] = "Progress" + index.ToString(CultureInfo.InvariantCulture);
+            progress.Attributes["value"] = "0";
+            progress.Attributes["max"] = "100";
+            progress.Attributes["style"] = "width: 100%;";
+
+            cell.InnerHtml.AppendHtml(progress);
+            row.InnerHtml.AppendHtml(cell);
         }
 
-        private void CreateRow(Table table)
+        private void CreateRow(TagBuilder table)
         {
             if (this.Count.Equals(0))
             {
                 this.Count = 5;
             }
 
+            TagBuilder tbody = new TagBuilder("tbody");
+
             for (int i = 0; i < this.Count; i++)
             {
-                using (TableRow row = new TableRow())
-                {
-                    row.CssClass = "ui form";
-                    this.CreateCommentCell(row, i);
-                    this.CreateUploadCell(row, i);
-                    this.CreateProgressCell(row, i);
-                    this.CreateFilePathCell(row, i);
+                TagBuilder row = new TagBuilder("tr");
+                row.Attributes["class"] = "ui form";
 
-                    table.Rows.Add(row);
-                }
+                CreateCommentCell(row, i);
+                CreateUploadCell(row, i);
+                CreateProgressCell(row, i);
+                CreateFilePathCell(row, i);
+
+                tbody.InnerHtml.AppendHtml(row);
             }
+
+            table.InnerHtml.AppendHtml(tbody);
         }
 
-        private void CreateUploadCell(TableRow row, int index)
+        private static void CreateUploadCell(TagBuilder row, int index)
         {
-            using (TableCell cell = new TableCell())
-            {
-                using (HtmlInputFile file = new HtmlInputFile())
-                {
-                    file.ID = "FileUpload" + index;
-                    file.Attributes.Add("class", "hidden upload");
-                    file.Name = "file";
-                    cell.Controls.Add(file);
-                }
+            TagBuilder cell = new TagBuilder("td");
 
-                using (HtmlInputButton browseButton = new HtmlInputButton())
-                {
-                    browseButton.ID = "BrowseButton" + index;
-                    browseButton.Attributes.Add("class", "browse ui small blue button");
-                    browseButton.Value = Titles.Browse;
+            TagBuilder file = new TagBuilder("input");
+            file.TagRenderMode = TagRenderMode.SelfClosing;
+            // The name must be "file": ajax-file-upload.js posts formData.append($(this).attr("name"), ...).
+            file.Attributes["name"] = "file";
+            file.Attributes["type"] = "file";
+            file.Attributes["id"] = "FileUpload" + index.ToString(CultureInfo.InvariantCulture);
+            file.Attributes["class"] = "hidden upload";
+            cell.InnerHtml.AppendHtml(file);
 
-                    cell.Controls.Add(browseButton);
-                }
+            string browseId = "BrowseButton" + index.ToString(CultureInfo.InvariantCulture);
+            TagBuilder browseButton = new TagBuilder("input");
+            browseButton.TagRenderMode = TagRenderMode.SelfClosing;
+            browseButton.Attributes["name"] = browseId;
+            browseButton.Attributes["type"] = "button";
+            browseButton.Attributes["id"] = browseId;
+            browseButton.Attributes["value"] = Titles.Browse;
+            browseButton.Attributes["class"] = "browse ui small blue button";
+            cell.InnerHtml.AppendHtml(browseButton);
 
-                row.Controls.Add(cell);
-            }
+            row.InnerHtml.AppendHtml(cell);
         }
     }
 }

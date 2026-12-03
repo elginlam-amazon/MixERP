@@ -22,7 +22,6 @@ using MixERP.Net.Common.Helpers;
 using System;
 using System.Net.Mail;
 using System.Security;
-using System.Web.Hosting;
 
 namespace MixERP.Net.Messaging.Email.Helpers
 {
@@ -43,8 +42,31 @@ namespace MixERP.Net.Messaging.Email.Helpers
 
             this.DeliveryMethod = GetSmtpDeliveryMethod();
             this.PickupDirectory =
-                HostingEnvironment.MapPath(DbConfig.GetMessagingParameter(this.Catalog,
+                MapPickupDirectory(DbConfig.GetMessagingParameter(this.Catalog,
                     "SpecifiedPickupDirectoryLocation"));
+        }
+
+        /// <summary>
+        ///     Maps the configured (virtual) pickup directory to a physical path using the host's
+        ///     content root. Mirrors the legacy ASP.NET path-mapping contract: an empty value
+        ///     throws ArgumentNullException, and null is returned when no web host has configured
+        ///     path mapping.
+        /// </summary>
+        private static string MapPickupDirectory(string virtualPath)
+        {
+            if (string.IsNullOrEmpty(virtualPath))
+            {
+                throw new ArgumentNullException("virtualPath");
+            }
+
+            try
+            {
+                return PageUtility.MapPath(virtualPath);
+            }
+            catch (InvalidOperationException)
+            {
+                return null;
+            }
         }
 
         public string Catalog { get; set; }
