@@ -37,7 +37,11 @@ namespace MixERP.Net.FrontEnd.Base
     public class MixERPWebpage : MixERPWebPageBase
     {
         private string currentPage;
+        // Never assigned in the original .NET Framework code either; only the unused private
+        // VerifyAccess/GetMenu methods read it. Kept as-is pending a product decision (see summary.md).
+#pragma warning disable CS0649
         private Menu[] menus;
+#pragma warning restore CS0649
 
         /// <summary>
         ///     The pages, having no actual entry on database menu table, can have an OverridePath
