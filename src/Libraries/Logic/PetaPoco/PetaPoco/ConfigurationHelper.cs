@@ -17,8 +17,10 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
-using System.Configuration;
-using System.Web.Hosting;
+using System;
+using System.IO;
+using System.Linq;
+using System.Xml.Linq;
 
 namespace PetaPoco
 {
@@ -31,18 +33,25 @@ namespace PetaPoco
                 return string.Empty;
             }
 
-            string path = HostingEnvironment.MapPath(ConfigurationManager.AppSettings[configFileName]);
+            string path = MapPath(PetaPocoConfiguration.GetAppSetting(configFileName));
 
-            ExeConfigurationFileMap configFileMap = new ExeConfigurationFileMap {ExeConfigFilename = path};
-            Configuration config = ConfigurationManager.OpenMappedExeConfiguration(configFileMap,
-                ConfigurationUserLevel.None);
-            AppSettingsSection section = config.GetSection("appSettings") as AppSettingsSection;
+            if (!File.Exists(path))
+            {
+                // OpenMappedExeConfiguration on a missing file yielded an empty configuration.
+                return string.Empty;
+            }
+
+            XDocument config = XDocument.Load(path);
+            XElement section = config.Root == null ? null : config.Root.Element("appSettings");
 
             if (section != null)
             {
-                if (section.Settings[sectionName] != null)
+                XElement setting = section.Elements("add")
+                    .LastOrDefault(e => string.Equals((string)e.Attribute("key"), sectionName, StringComparison.OrdinalIgnoreCase));
+
+                if (setting != null)
                 {
-                    return section.Settings[sectionName].Value;
+                    return (string)setting.Attribute("value") ?? string.Empty;
                 }
             }
 
@@ -52,6 +61,18 @@ namespace PetaPoco
         internal static string GetDbServerParameter(string key)
         {
             return GetConfigurationValue("DbServerConfigFileLocation", key);
+        }
+
+        /// <summary>
+        /// Virtual-path mapping (legacy hosting MapPath equivalent): resolves an application-relative virtual path
+        /// ("~/x", "/x" or "x") against the host content root.
+        /// </summary>
+        private static string MapPath(string virtualPath)
+        {
+            string relative = (virtualPath ?? string.Empty).Trim().TrimStart('~').TrimStart('/', '\\');
+            relative = relative.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar);
+
+            return Path.Combine(PetaPocoConfiguration.ContentRootPath, relative);
         }
     }
 }

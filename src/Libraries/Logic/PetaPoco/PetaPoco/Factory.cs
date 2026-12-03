@@ -8,7 +8,43 @@ namespace PetaPoco
     public sealed class Factory
     {
         private const string ProviderName = "Npgsql";
-        public static string MetaDatabase = ConfigurationHelper.GetDbServerParameter("MetaDatabase");
+        private static readonly object metaDatabaseLock = new object();
+        private static string metaDatabase;
+
+        static Factory()
+        {
+            PetaPocoConfiguration.EnsureProviderFactoriesRegistered();
+        }
+
+        /// <summary>
+        /// The meta database name read from DbServer.config. Evaluated lazily on first read (the legacy eager
+        /// static initializer would run before the host has called PetaPocoConfiguration.Configure).
+        /// </summary>
+        public static string MetaDatabase
+        {
+            get
+            {
+                if (metaDatabase == null)
+                {
+                    lock (metaDatabaseLock)
+                    {
+                        if (metaDatabase == null)
+                        {
+                            metaDatabase = ConfigurationHelper.GetDbServerParameter("MetaDatabase");
+                        }
+                    }
+                }
+
+                return metaDatabase;
+            }
+            set
+            {
+                lock (metaDatabaseLock)
+                {
+                    metaDatabase = value;
+                }
+            }
+        }
 
         public static IEnumerable<T> Get<T>(string catalog, string sql, params object[] args)
         {
@@ -21,7 +57,9 @@ namespace PetaPoco
             }
             catch (NpgsqlException ex)
             {
-                if (ex.Code.StartsWith("P"))
+                string code = ex.SqlState ?? string.Empty;
+
+                if (code.StartsWith("P"))
                 {
                     string errorMessage = GetDBErrorResource(ex);
                     throw new MixERPException(errorMessage, ex);
@@ -42,7 +80,9 @@ namespace PetaPoco
             }
             catch (NpgsqlException ex)
             {
-                if (ex.Code.StartsWith("P"))
+                string code = ex.SqlState ?? string.Empty;
+
+                if (code.StartsWith("P"))
                 {
                     string errorMessage = GetDBErrorResource(ex);
                     throw new MixERPException(errorMessage, ex);
@@ -63,7 +103,9 @@ namespace PetaPoco
             }
             catch (NpgsqlException ex)
             {
-                if (ex.Code.StartsWith("P"))
+                string code = ex.SqlState ?? string.Empty;
+
+                if (code.StartsWith("P"))
                 {
                     string errorMessage = GetDBErrorResource(ex);
                     throw new MixERPException(errorMessage, ex);
@@ -84,7 +126,9 @@ namespace PetaPoco
             }
             catch (NpgsqlException ex)
             {
-                if (ex.Code.StartsWith("P"))
+                string code = ex.SqlState ?? string.Empty;
+
+                if (code.StartsWith("P"))
                 {
                     string errorMessage = GetDBErrorResource(ex);
                     throw new MixERPException(errorMessage, ex);
@@ -96,11 +140,13 @@ namespace PetaPoco
 
         private static string GetDBErrorResource(NpgsqlException ex)
         {
-            string message = DbErrors.Get(ex.Code);
+            string code = ex.SqlState ?? string.Empty;
+            string message = DbErrors.Get(code);
 
-            if (message == ex.Code)
+            if (message == code)
             {
-                return ex.Message;
+                PostgresException postgresException = ex as PostgresException;
+                return postgresException != null ? postgresException.MessageText : ex.Message;
             }
 
             return message;
@@ -119,12 +165,10 @@ namespace PetaPoco
             {
                 Host = ConfigurationHelper.GetDbServerParameter("Server"),
                 Database = database,
-                UserName = ConfigurationHelper.GetDbServerParameter("UserId"),
+                Username = ConfigurationHelper.GetDbServerParameter("UserId"),
                 Password = ConfigurationHelper.GetDbServerParameter("Password"),
                 Port = int.Parse(ConfigurationHelper.GetDbServerParameter("Port")),
-                SyncNotification = true,
                 Pooling = true,
-                SSL = true,
                 SslMode = SslMode.Prefer,
                 MinPoolSize = 10,
                 MaxPoolSize = 100,
