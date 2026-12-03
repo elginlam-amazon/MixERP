@@ -46,7 +46,6 @@ namespace MixERP.Net.Core.Modules.Finance.Reports
     ///     the two pages now inherit this class and render its <see cref="Placeholder1" /> fragment
     ///     (AccountStatementBase.razor: CreateHeader, CreateTopPanel, CreateTabs, CreateFlagPanel, CreateReconcileModal).
     /// </summary>
-    [CLSCompliant(false)]
     public abstract partial class AccountStatementBase : MixERPUserControl
     {
         private static readonly string[] PostedInputIds = { "AccountNumberInputText", "FromDateTextBox", "ToDateTextBox", "SelectedValuesHidden" };

@@ -96,6 +96,7 @@ namespace MixERP.Net.Framework
             Handle(ex, HttpContextProvider.Current);
         }
 
+        [CLSCompliant(false)]
         public static void Handle(MixERPException ex, HttpContext context)
         {
             if (ex == null)
@@ -148,6 +149,7 @@ namespace MixERP.Net.Framework
         ///     Reads the exception information stored in session by <see cref="Handle(MixERPException, HttpContext)" />.
         ///     Returns null when nothing was stored or no session is available.
         /// </summary>
+        [CLSCompliant(false)]
         public static MixERPExceptionInfo GetFromSession(HttpContext context)
         {
             ISession session = context?.Features.Get<ISessionFeature>()?.Session;

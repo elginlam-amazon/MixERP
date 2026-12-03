@@ -29,6 +29,7 @@ namespace MixERP.Net.Framework.Controls
     ///     <see cref="MixERPPlaceHolder" /> components with a matching <c>Id</c>; content added
     ///     for an id that has no placeholder on the page is simply never rendered.
     /// </summary>
+    [CLSCompliant(false)]
     public sealed class PlaceHolderRegistry
     {
         private readonly Dictionary<string, List<RenderFragment>> items =

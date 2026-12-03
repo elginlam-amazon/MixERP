@@ -11,3 +11,5 @@
 @using MixERP.Net.FrontEnd.Controls
 @using MixERP.Net.Common
 @using MixERP.Net.Common.Helpers
+@* Razor components expose ASP.NET Core types (not CLS-annotated) while the assembly is [CLSCompliant(true)] (as the host _Imports does). *@
+@attribute [CLSCompliant(false)]

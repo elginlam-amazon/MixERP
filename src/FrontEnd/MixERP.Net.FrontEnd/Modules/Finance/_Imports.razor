@@ -19,3 +19,5 @@
 @using MixERP.Net.WebControls.AttachmentFactory
 @using MixERP.Net.WebControls.TransactionViewFactory
 @using MixERP.Net.WebControls.ReportEngine
+@* Razor components expose ASP.NET Core types (not CLS-annotated) while the assembly is [CLSCompliant(true)] (as the host _Imports does). *@
+@attribute [CLSCompliant(false)]

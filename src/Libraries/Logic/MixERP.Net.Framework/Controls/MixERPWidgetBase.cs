@@ -35,6 +35,7 @@ namespace MixERP.Net.Framework.Controls
     ///         Hosts must therefore NOT call <see cref="MixERPUserControlBase.OnControlLoad" /> again.
     ///     </para>
     /// </summary>
+    [CLSCompliant(false)]
     public abstract class MixERPWidget: MixERPUserControlBase, IWidget
     {
         private bool controlLoaded;

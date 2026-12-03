@@ -28,6 +28,7 @@ namespace MixERP.Net.Framework.Controls
     ///     The legacy page used a no-op page state persister, so view state was never persisted;
     ///     Blazor components have no view state, so that behaviour is inherent here.
     /// </summary>
+    [CLSCompliant(false)]
     public class MixERPWebPageBase : ComponentBase, IDisposable
     {
         private readonly PlaceHolderRegistry pagePlaceHolders = new PlaceHolderRegistry();

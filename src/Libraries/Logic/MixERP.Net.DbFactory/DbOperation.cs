@@ -33,6 +33,7 @@ namespace MixERP.Net.DbFactory
 {
     public class DbNotificationArgs : EventArgs
     {
+        [CLSCompliant(false)]
         public PostgresNotice Notice { get; set; }
         public string Message { get; set; }
     }
@@ -320,6 +321,7 @@ namespace MixERP.Net.DbFactory
             return false;
         }
 
+        [CLSCompliant(false)]
         public void ListenNonQuery(string catalog, NpgsqlCommand command)
         {
             try

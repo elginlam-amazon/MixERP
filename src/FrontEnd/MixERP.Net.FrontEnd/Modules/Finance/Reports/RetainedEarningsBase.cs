@@ -40,7 +40,6 @@ namespace MixERP.Net.Core.Modules.Finance.Reports
     ///     the two pages now inherit this class and render its <see cref="Placeholder1" /> fragment
     ///     (RetainedEarningsBase.razor).
     /// </summary>
-    [CLSCompliant(false)]
     public abstract partial class RetainedEarningsBase : MixERPUserControl
     {
         private static readonly string[] PostedInputIds = { "DateTextBox", "FactorInputText" };

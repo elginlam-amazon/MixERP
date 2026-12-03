@@ -31,6 +31,7 @@ namespace MixERP.Net.Framework.Http
     ///     async-local request storage, so it returns the current request whenever the host has
     ///     registered <c>AddHttpContextAccessor()</c>.
     /// </summary>
+    [CLSCompliant(false)]
     public static class HttpContextProvider
     {
         private static readonly IHttpContextAccessor DefaultAccessor = new HttpContextAccessor();

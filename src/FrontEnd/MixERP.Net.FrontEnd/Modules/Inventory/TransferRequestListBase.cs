@@ -51,7 +51,6 @@ namespace MixERP.Net.Core.Modules.Inventory
     ///     (GridViewPlaceholder) are the <see cref="FilterForm" /> and <see cref="GridArea" /> fragments
     ///     (TransferRequestListBase.razor).
     /// </summary>
-    [CLSCompliant(false)]
     public abstract partial class TransferRequestListBase : MixERPUserControl, ITransaction
     {
         private static readonly string[] PostedInputIds =

@@ -50,7 +50,9 @@ namespace MixERP.Net.FrontEnd.Base
     public class MixERPWebpage : MixERPWebPageBase, IHandleEvent
     {
         private string currentPage;
+#pragma warning disable CS0649 // Never assigned in the legacy page either; only read by the uncalled legacy VerifyAccess/GetMenu.
         private Menu[] menus;
+#pragma warning restore CS0649
         private bool pageChecksDone;
 
         /// <summary>

@@ -26,6 +26,7 @@ namespace MixERP.Net.Framework.Controls
     ///     Base class for MixERP user controls (Blazor components).
     ///     <see cref="OnControlLoad" /> is not invoked automatically; derived host bases call it explicitly.
     /// </summary>
+    [CLSCompliant(false)]
     public abstract class MixERPUserControlBase : ComponentBase, IControl, IDisposable
     {
         private bool disposed;

@@ -28,6 +28,7 @@ namespace MixERP.Net.Framework.Controls
     ///     The registry is taken from the <see cref="Registry" /> parameter, or else from a cascading value
     ///     (e.g. supplied by the layout, which plays the role of the master page).
     /// </summary>
+    [CLSCompliant(false)]
     public sealed class MixERPPlaceHolder : ComponentBase, IDisposable
     {
         private PlaceHolderRegistry subscribed;
