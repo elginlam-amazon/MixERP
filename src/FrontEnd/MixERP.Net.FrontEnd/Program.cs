@@ -48,6 +48,11 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
 using MixERP.Net.Common;
+using MixERP.Net.Core.Modules.BackOffice.Services;
+using MixERP.Net.Core.Modules.Finance;
+using MixERP.Net.Core.Modules.Inventory;
+using MixERP.Net.Core.Modules.Purchase;
+using MixERP.Net.Core.Modules.Sales;
 using MixERP.Net.Common.Helpers;
 using MixERP.Net.CurrencyConversion.Currencylayer;
 using MixERP.Net.CurrencyConversion.OpenExchangeRates;
@@ -377,16 +382,16 @@ app.MapHub<BaseHub>("/signalr/baseHub");
 app.MapHub<UpdateHub>("/signalr/updateHub");
 
 // ===== MODULE WIRING POINT (endpoints) =====
-// Filled in by the module migration steps (after adding their ProjectReferences to MixERP.Net.FrontEnd.csproj):
-//   ProjectReferences : Modules/BackOffice, CRM, Finance, Inventory, Manufacturing, POS, Purchase, Sales
-//   Hubs              : app.MapHub<MixERP.Net.Core.Modules.BackOffice.Hubs.DbHub>("/signalr/dbHub");             (BackOffice)
-//                       app.MapHub<MixERP.Net.Core.Modules.Finance.Hubs.DayOperationHub>("/signalr/dayOperationHub"); (Finance)
-//                       + the matching ModuleHubs entries in wwwroot/scripts/mixerp/signalr-hubs.js
-//   ASMX services     : each module's Map*AsmxEndpoints() through AsmxEndpoint.MapAsmx, keeping the URLs
-//                       /Modules/<Module>/Services/X.asmx/<Method> (Inventory ItemData/PartyData, Finance
-//                       AccountData/CurrencyData, BackOffice TaxData, ...)
-//   Handlers          : the BackOffice ImageHandler.ashx endpoint
-//   Components        : the module assemblies in Components/ModuleRegistry.cs (Router + AddAdditionalAssemblies)
+// Module ASMX/ASHX ports (same /Modules/<Module>/Services/X.asmx/<Method> URLs, ASMX JSON envelope, all
+// RequireAuthorization()) and the module SignalR hubs (wwwroot/scripts/mixerp/signalr-hubs.js ModuleHubs).
+app.MapBackOfficeEndpoints();                                    // TaxData, Attachments, OTS/OpeningInventory, Admin/ReportWriter, Handlers/ImageHandler.ashx
+app.MapHub<MixERP.Net.Core.Modules.BackOffice.Hubs.DbHub>("/signalr/dbHub");
+app.MapFinanceEndpoints();                                       // AccountData, CurrencyData, EODOperation, Transactions, Entry/JournalVoucher
+app.MapHub<MixERP.Net.Core.Modules.Finance.Hubs.DayOperationHub>(FinanceServiceEndpoints.DayOperationHubPath);
+app.MapInventoryEndpoints();                                     // ItemData, PartyData, TransferAuthorization/Acknowledgement, Entry/*
+app.MapPurchaseEndpoints();                                      // Entry/* (DirectPurchase, GRN, Order, Return)
+app.MapSalesEndpoints();                                         // Entry/* (Delivery, DirectSales, Order, Quotation, Receipt, Return)
+// CRM, Manufacturing, POS: pages only (Components/ModuleRegistry.cs).
 
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode()

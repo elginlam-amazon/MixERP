@@ -35,18 +35,18 @@ namespace MixERP.Net.FrontEnd.Components
     public static class ModuleRegistry
     {
         // ===== MODULE WIRING POINT =====
-        // Each module migration step adds its ProjectReference to MixERP.Net.FrontEnd.csproj and one entry here, e.g.
-        //   typeof(MixERP.Net.Core.Modules.BackOffice.<SomeComponent>).Assembly,
-        //   typeof(MixERP.Net.Core.Modules.CRM.<SomeComponent>).Assembly,
-        //   typeof(MixERP.Net.Core.Modules.Finance.<SomeComponent>).Assembly,
-        //   typeof(MixERP.Net.Core.Modules.Inventory.<SomeComponent>).Assembly,
-        //   typeof(MixERP.Net.Core.Modules.Manufacturing.<SomeComponent>).Assembly,
-        //   typeof(MixERP.Net.Core.Modules.POS.<SomeComponent>).Assembly,
-        //   typeof(MixERP.Net.Core.Modules.Purchase.<SomeComponent>).Assembly,
-        //   typeof(MixERP.Net.Core.Modules.Sales.<SomeComponent>).Assembly,
-        // The host must build alone, so the list starts empty (no module project is referenced yet).
+        // The 8 module Razor class libraries (ProjectReferences in MixERP.Net.FrontEnd.csproj). Every module page has
+        // its own @page "/Modules/<Module>/<path>.mix" route; widgets carry [WidgetSource("...ascx")].
         public static readonly Assembly[] Assemblies =
         {
+            typeof(MixERP.Net.Core.Modules.BackOffice.Index).Assembly,
+            typeof(MixERP.Net.Core.Modules.CRM.Index).Assembly,
+            typeof(MixERP.Net.Core.Modules.Finance.Index).Assembly,
+            typeof(MixERP.Net.Core.Modules.Inventory.Index).Assembly,
+            typeof(MixERP.Net.Core.Modules.Manufacturing.Index).Assembly,
+            typeof(MixERP.Net.Core.Modules.POS.Index).Assembly,
+            typeof(MixERP.Net.Core.Modules.Purchase.Index).Assembly,
+            typeof(MixERP.Net.Core.Modules.Sales.Delivery).Assembly
         };
 
         private static readonly ConcurrentDictionary<string, ModuleRegistration> Plugins = new ConcurrentDictionary<string, ModuleRegistration>(StringComparer.OrdinalIgnoreCase);

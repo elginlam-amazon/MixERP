@@ -54,9 +54,16 @@
     <ProjectReference Include="..\MixERP.Net.FrontEnd.Data\MixERP.Net.FrontEnd.Data.csproj" />
     <ProjectReference Include="..\MixERP.Net.FrontEnd.Shared\MixERP.Net.FrontEnd.Shared.csproj" />
     <!-- ===== MODULE WIRING POINT =====
-         The 8 module RCLs are referenced here by their own migration steps (NOT now; the host must build alone):
-         Modules\BackOffice, Modules\CRM, Modules\Finance, Modules\Inventory, Modules\Manufacturing, Modules\POS,
-         Modules\Purchase, Modules\Sales (see Program.cs and Components/ModuleRegistry.cs). -->
+         The 8 module RCLs (their pages, widgets, endpoints, hubs and static web assets). Their sources stay
+         excluded from the host compilation by the Modules/** DefaultItemExcludes above. -->
+    <ProjectReference Include="Modules\BackOffice\MixERP.Net.Core.Modules.BackOffice.csproj" />
+    <ProjectReference Include="Modules\CRM\MixERP.Net.Core.Modules.CRM.csproj" />
+    <ProjectReference Include="Modules\Finance\MixERP.Net.Core.Modules.Finance.csproj" />
+    <ProjectReference Include="Modules\Inventory\MixERP.Net.Core.Modules.Inventory.csproj" />
+    <ProjectReference Include="Modules\Manufacturing\MixERP.Net.Core.Modules.Manufacturing.csproj" />
+    <ProjectReference Include="Modules\POS\MixERP.Net.Core.Modules.POS.csproj" />
+    <ProjectReference Include="Modules\Purchase\MixERP.Net.Core.Modules.Purchase.csproj" />
+    <ProjectReference Include="Modules\Sales\MixERP.Net.Core.Modules.Sales.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -66,6 +73,13 @@
     <None Remove="Resource/**;db/**;Backups/**;MixERP.Installation.config" />
     <!-- Resource/Keys = the data-protection key ring written at runtime (Program.cs): never published or packaged. -->
     <None Include="Resource/**;db/**;Backups/**;MixERP.Installation.config" Exclude="Resource/Keys/**" CopyToPublishDirectory="PreserveNewest" />
+    <!-- Module report definitions resolved at run time by ReportEngine through PageUtility.MapPath
+         ("~/Modules/<Module>/Reports/Source/*.xml") against the content root. Finance and Purchase do not publish them
+         themselves; Inventory and Sales already publish theirs (Link items in their csproj) to the same relative path. -->
+    <None Include="Modules/Finance/Reports/Source/**;Modules/Purchase/Reports/Source/**" CopyToPublishDirectory="PreserveNewest" />
+    <!-- Module package metadata (Package.xml, SQL/Menu.sql, SQL/Module.sql), published as the old MixERPPublish profile
+         did (it copied Modules/** minus sources). Inventory publishes its own copies (Link items), so it is excluded here. -->
+    <None Include="Modules/*/Package.xml;Modules/*/SQL/**" Exclude="Modules/Inventory/**;Modules/*/obj/**;Modules/*/bin/**" CopyToPublishDirectory="PreserveNewest" />
     <None Update="License.txt" CopyToPublishDirectory="PreserveNewest" />
     <None Update="Designs/*.psd" CopyToPublishDirectory="Never" />
     <None Update="Mix Open Foundation.snk" CopyToPublishDirectory="Never" />

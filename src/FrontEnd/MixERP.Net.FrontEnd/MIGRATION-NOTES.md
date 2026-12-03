@@ -137,8 +137,8 @@ The `MapFrontEndServices()` call for the 5 host asmx ports is made right after `
   `/Site/...` pages are untouched because no file matches.
 * `wwwroot` is anonymous (Web.config allowed `bundles`, `static/images`, `Scripts` to anonymous users).
 * `/Backups/*` is served from `contentRoot/Backups` to **authenticated users only** (hardening: the original root allowed
-  anonymous access). `/Resource/Static/**` and `/Resource/Temp/**` are served to authenticated users (Resource/web.config
-  denied anonymous); every other `/Resource` path and every `*.config` returns 404. `db/` is never served.
+  anonymous access). `/Resource/Static/**` and `/Resource/Temp/**` are served to authenticated users (hardening: the original Resource/web.config
+  allowed `*` before denying `?`, i.e. it was effectively anonymous — see "Second pass"); every other `/Resource` path and every `*.config` returns 404. `db/` is never served.
 * Host JS updated to lowercase paths: `scripts/mixerp/master-page/scrud.js` and the `bundles/scripts/master-page(.min).js`
   copies (`/static/Templates/ModalTemplate.html`; `.gzip` regenerated). The `.aspx`/`.Master` references
   (`Scripts/...`, `/Scripts/...`, `../Scripts/...`, `'/Views/Modules/Checklists.aspx.html'`) are replaced with the lowercase
@@ -592,3 +592,40 @@ option lambdas that could have been dropped.
 | **LOW4** prerendered interactive pages run data calls twice | `ReportViewer.razor`: `@rendermode @(new InteractiveServerRenderMode(prerender: false))` — it supplies no `HeadContent`/`SectionContent`/`AddToMasterPage` content to the static `MixERPReportMaster` layout; report parsing/queries and the report scripts run once (circuit, `ClientPageRegistry.FlushAsync`). Only the informational `<meta name="generator">` of the ReportEngine (prerender-only) is no longer emitted. `ItemSelector.razor`: has `<HeadContent>` (jQuery, semantic-ui, styles) → prerendering kept; the `ScrudItemSelector` (the view query + grid bind) is rendered only when `RendererInfo.IsInteractive`, so it runs once. A `DataTable` grid state is not serializable through `PersistentComponentState`, hence the deferral. `ModuleHost.razor` (`/Modules/{*path}` plugin host): unchanged (prerendered) — the plugins are unknown module components that may rely on prerendered layout content; the module contract (b) tells module authors how to choose. |
 | **LOW5** `Modules/Default.razor` instantiated the plugin (`Activator.CreateInstance`) to read MasterPageId etc. | Metadata only: `ModuleRegistry.Map(path, type, masterPageId)` (new overload; `Map(path, type)` kept) + `ModuleRegistry.ResolveMasterPageId(path)`; new Shared attributes `[MasterPage("~/MixERPReportMaster.Master")]` and `[ModuleControl(OverridePath, IsLandingPage, RemoveTheme, ValidateRequest)]`. Precedence: component `@layout` → `Map` master page → `[MasterPage]` → `BackendMaster`. No instance is created (no unset `[Inject]`, no Dispose of an unrendered component). Module contract (b) and Shared `MODULE-USAGE.md` updated. |
 | **LOW6** default data-protection key store → cookies invalid after restart in containers | `Program.cs`: `AddDataProtection().SetApplicationName("MixERP").PersistKeysToFileSystem(<contentRoot>/Resource/Keys)`; the directory is created at startup. The `/Resource` static branch serves only `Resource/Static/**` and `Resource/Temp/**` (`IsServableResourcePath`, `*.config` excluded), so `Resource/Keys` is never served (404). Keys are stored unencrypted at rest by the application (DPAPI/certificate protection not enabled because a container re-creation would make DPAPI-protected keys unreadable): restrict the directory to the application identity and mount `Resource/` on a persistent volume in containers. `Resource/Keys/**` is excluded from publish (csproj `None Include ... Exclude`) and git-ignored, so a developer key ring is never shipped. |
+
+## Second pass — module host wiring
+
+All 8 module RCLs are wired into the host (the MODULE WIRING POINTs are filled in):
+
+* `MixERP.Net.FrontEnd.csproj`: `ProjectReference`s to `Modules/{BackOffice,CRM,Finance,Inventory,Manufacturing,POS,Purchase,Sales}`
+  (sources stay excluded from the host compile by `DefaultItemExcludes Modules/**`). Publish items:
+  `Modules/Finance/Reports/Source/**`, `Modules/Purchase/Reports/Source/**` (Inventory and Sales publish their report XML
+  through `Link` items in their own csproj), and `Modules/*/Package.xml` + `Modules/*/SQL/**` (all but Inventory, which
+  publishes its own) — the same package layout the old `MixERPPublish.pubxml` produced (it copied `Modules/**` minus sources).
+  Verified with `dotnet publish`: all 26 report XML files land at `Modules/<Module>/Reports/Source/` under the content root
+  where `ReportEngine` resolves `~/Modules/<Module>/Reports/Source/*.xml`.
+* `Components/ModuleRegistry.cs`: `Assemblies` = `BackOffice.Index`, `CRM.Index`, `Finance.Index`, `Inventory.Index`,
+  `Manufacturing.Index`, `POS.Index`, `Purchase.Index`, `Sales.Delivery` assemblies → Router `AdditionalAssemblies`,
+  `MapRazorComponents<App>().AddAdditionalAssemblies(...)`, `WidgetRegistry.RegisterAssemblies(...)`.
+* `Program.cs`: `MapBackOfficeEndpoints()`, `MapHub<DbHub>("/signalr/dbHub")`, `MapFinanceEndpoints()`,
+  `MapHub<DayOperationHub>("/signalr/dayOperationHub")`, `MapInventoryEndpoints()`, `MapPurchaseEndpoints()`,
+  `MapSalesEndpoints()`. CRM, Manufacturing and POS have pages only. No module registers DI services.
+* Static web assets: BackOffice and Sales use `StaticWebAssetBasePath=Modules/<Module>` → `/Modules/<Module>/Scripts/...`;
+  Finance, Inventory and Purchase are served at `/_content/MixERP.Net.Core.Modules.<Module>/...`. Every module script/style
+  URL referenced from razor/JS is present in the host static web assets manifest (scripted check), and published under
+  `wwwroot/Modules/{BackOffice,Sales}` and `wwwroot/_content/...`.
+* Verification: host build and full solution build (`dotnet build MixERP.Net.sln -c Release`) 0 errors; 202 `@page`
+  routes in FrontEnd, no duplicates; gates (scope = host dir) seg_boot_wiring, seg_config_parity, seg_dangling_endpoint,
+  seg_json_binding, seg_auth_parity (baselines bb756c50 and 6dd28abb) all `GATE=PASS`. Smoke run on Linux (WindowsDesktop
+  framework stripped from a temp copy of the runtimeconfig only for the smoke test; no DB): module pages and endpoints
+  302 → `/SignIn.aspx?ReturnUrl=...`, module hubs negotiate 401, module static assets 200 at both URL styles,
+  `/SignIn.aspx` → `/site/offline.html` (DB unavailable, as before).
+* Notes from the review (LOW, kept deliberately):
+  - `/Resource/{Static,Temp}`: the original `Resource/web.config` listed `<allow users="*"/>` BEFORE `<deny users="?"/>`,
+    so it was effectively anonymous. The migrated branch requires an authenticated user — this is deliberate HARDENING,
+    not parity. No anonymous consumer of `/Resource` exists (SignIn/Install do not use it; e-mailed checklists attach files).
+  - ASMX ports accept GET and POST because the original Web.config enabled the `HttpGet` protocol (parity). Security
+    follow-up: restrict state-changing methods (`Transactions.asmx/Approve|Reject`, `*/Save`, `Attachments.asmx/DeleteAttachment`)
+    to POST; all module JS already uses POST for them.
+  - `StockTransactionForm.js` references a never-existing `ItemData.asmx/CountItemInStockByUnitName` from a dead function
+    (pre-existing, unchanged).

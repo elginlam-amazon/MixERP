@@ -128,6 +128,11 @@ removed; all other logic unchanged.
 catch-all `/Modules/{*path}` renders the same empty container. The store access policy page is reachable at
 `/Modules/BackOffice/Policy/StoreAccess.mix`. The menu row is a pre-existing data issue.
 
+The same applies to the `core.menus` rows `~/Modules/BackOffice/Admin/CheckUpdates.mix` and
+`~/Modules/BackOffice/Admin/LocalizeMixERP.mix` (and `~/Modules/Sales/Index.mix`): the original module had no matching
+`.ascx`, so they render the same empty `/Modules/{*path}` container as before (the update check itself lives at the host
+page `/Modules/Update.aspx`). Pre-existing data issues, kept for parity.
+
 ## File map (filled in by the conversion steps)
 
 | Legacy | New | Step |
