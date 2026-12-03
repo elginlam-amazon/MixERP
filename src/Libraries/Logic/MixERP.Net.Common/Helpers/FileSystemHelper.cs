@@ -18,15 +18,18 @@ along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
 using System;
+using System.IO;
 using System.IO.Compression;
 using System.Security;
-using System.Security.Permissions;
-using System.Web.Hosting;
 
 namespace MixERP.Net.Common.Helpers
 {
     public static class FileSystemHelper
     {
+        /// <summary>
+        ///     Determines whether the application can write to the directory. Code Access Security does not exist on
+        ///     modern .NET, so the check performs a real probe: it creates and deletes a uniquely named temporary file.
+        /// </summary>
         public static bool IsDirectoryWritable(string directory)
         {
             if (string.IsNullOrWhiteSpace(directory))
@@ -34,11 +37,55 @@ namespace MixERP.Net.Common.Helpers
                 return false;
             }
 
-            FileIOPermission permission = new FileIOPermission(FileIOPermissionAccess.Write, HostingEnvironment.MapPath(directory));
-            PermissionSet permissionSet = new PermissionSet(PermissionState.None);
-            permissionSet.AddPermission(permission);
+            // The argument is a virtual path ("~/x" or "/x"), mapped against the content root as HostingEnvironment.MapPath did.
+            string path = CommonConfiguration.MapPath(directory);
 
-            return permissionSet.IsSubsetOf(AppDomain.CurrentDomain.PermissionSet);
+            if (!Directory.Exists(path))
+            {
+                return false;
+            }
+
+            string probe = Path.Combine(path, ".mixerp-write-probe-" + Guid.NewGuid().ToString("N") + ".tmp");
+
+            try
+            {
+                using (FileStream stream = new FileStream(probe, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose))
+                {
+                    stream.WriteByte(0);
+                }
+
+                return true;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return false;
+            }
+            catch (IOException)
+            {
+                return false;
+            }
+            catch (SecurityException)
+            {
+                return false;
+            }
+            finally
+            {
+                if (File.Exists(probe))
+                {
+                    try
+                    {
+                        File.Delete(probe);
+                    }
+                    catch (IOException)
+                    {
+                        // The probe file could not be removed; nothing else to do.
+                    }
+                    catch (UnauthorizedAccessException)
+                    {
+                        // The probe file could not be removed; nothing else to do.
+                    }
+                }
+            }
         }
 
         public static void Unzip(string archive, string destnation)

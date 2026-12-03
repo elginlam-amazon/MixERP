@@ -17,50 +17,71 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
-using System.Web.UI;
-using System.Web.UI.HtmlControls;
-using System.Web.UI.WebControls;
+using System;
+using System.Collections.Generic;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Rendering;
+using MixERP.Net.Common.Models;
 
 namespace MixERP.Net.Common.Helpers
 {
     public static class GridViewHelper
     {
-        public static void AddDataBoundControl(GridView grid, string dataField, string headerText, string dataFormatString = "", bool alignRight = false)
+        public static void AddDataBoundControl(ICollection<GridColumn> grid, string dataField, string headerText, string dataFormatString = "", bool alignRight = false)
         {
-            BoundField field = new BoundField();
+            if (grid == null)
+            {
+                return;
+            }
+
+            GridColumn field = new GridColumn();
             field.DataField = dataField;
             field.HeaderText = headerText;
             field.DataFormatString = dataFormatString;
 
             if (alignRight)
             {
-                field.HeaderStyle.CssClass = "text right";
-                field.ItemStyle.CssClass = "text right";
+                field.HeaderCssClass = "text right";
+                field.ItemCssClass = "text right";
             }
 
-            grid.Columns.Add(field);
+            grid.Add(field);
         }
 
-        public class GridViewSelectTemplate : ITemplate
+        /// <summary>
+        ///     Row-select template: a Semantic UI toggle checkbox (replaces the WebForms ITemplate).
+        /// </summary>
+        [CLSCompliant(false)]
+        public class GridViewSelectTemplate
         {
-            public void InstantiateIn(Control container)
+            public RenderFragment Template
             {
-                using (HtmlGenericControl toggleCheckBox = new HtmlGenericControl("div"))
-                {
-                    toggleCheckBox.Attributes.Add("class", "ui toggle checkbox");
+                get { return BuildTemplate; }
+            }
 
-                    using (HtmlInputCheckBox checkBox = new HtmlInputCheckBox())
-                    {
-                        toggleCheckBox.Controls.Add(checkBox);
-                    }
+            public static implicit operator RenderFragment(GridViewSelectTemplate template)
+            {
+                return template == null ? null : template.Template;
+            }
 
-                    using (HtmlGenericControl label = new HtmlGenericControl("label"))
-                    {
-                        toggleCheckBox.Controls.Add(label);
-                    }
+            public RenderFragment ToRenderFragment()
+            {
+                return this.Template;
+            }
 
-                    container.Controls.Add(toggleCheckBox);
-                }
+            private static void BuildTemplate(RenderTreeBuilder builder)
+            {
+                builder.OpenElement(0, "div");
+                builder.AddAttribute(1, "class", "ui toggle checkbox");
+
+                builder.OpenElement(2, "input");
+                builder.AddAttribute(3, "type", "checkbox");
+                builder.CloseElement();
+
+                builder.OpenElement(4, "label");
+                builder.CloseElement();
+
+                builder.CloseElement();
             }
         }
     }

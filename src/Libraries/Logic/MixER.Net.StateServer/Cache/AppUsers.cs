@@ -18,12 +18,13 @@ along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
 using MixERP.Net.Framework;
+using MixERP.Net.Framework.Http;
+using Microsoft.AspNetCore.Http;
 using PetaPoco;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using System.Runtime.Caching;
-using System.Web;
 
 namespace MixERP.Net.ApplicationState.Cache
 {
@@ -31,7 +32,7 @@ namespace MixERP.Net.ApplicationState.Cache
     {
         public static void SetCurrentLogin()
         {
-            long globalLoginId = long.Parse(HttpContext.Current.User.Identity.Name);
+            long globalLoginId = long.Parse(GetRequiredContext().User.Identity.Name);
             SetCurrentLogin(globalLoginId);
         }
 
@@ -41,7 +42,7 @@ namespace MixERP.Net.ApplicationState.Cache
             {
                 string key = globalLoginId.ToString(CultureInfo.InvariantCulture);
 
-                if (MemoryCache.Default[key] == null)
+                if (CacheFactory.GetFromDefaultCacheByKey(key) == null)
                 {
                     MetaLogin metaLogin = GetMetaLogin(globalLoginId);
                     Dictionary<string, object> dictionary = GetDictionary(metaLogin);
@@ -56,12 +57,27 @@ namespace MixERP.Net.ApplicationState.Cache
         {
             long globalLoginId = 0;
 
-            if (HttpContext.Current.User != null)
+            HttpContext context = GetRequiredContext();
+
+            if (context.User != null)
             {
-                long.TryParse(HttpContext.Current.User.Identity.Name, out globalLoginId);
+                long.TryParse(context.User.Identity.Name, out globalLoginId);
             }
 
             return GetCurrent(globalLoginId);
+        }
+
+        private static HttpContext GetRequiredContext()
+        {
+            HttpContext context = HttpContextProvider.Current;
+
+            if (context == null)
+            {
+                //Same contract as the original HttpContext.Current access: there must be a current request.
+                throw new InvalidOperationException("No current HTTP request. The host must register builder.Services.AddHttpContextAccessor() and call HttpContextProvider.Configure(...) at startup, and AppUsers must be called within a request.");
+            }
+
+            return context;
         }
 
         public static MetaLogin GetCurrent(long globalLoginId)
