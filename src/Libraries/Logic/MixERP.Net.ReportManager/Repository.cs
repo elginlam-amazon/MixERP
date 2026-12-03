@@ -1,11 +1,22 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Threading.Tasks;
 
 namespace MixERP.Net.ReportManager
 {
     public class Repository
     {
+        /// <summary>
+        /// Fire-and-forget entry point kept for legacy callers.
+        /// Hosts should prefer awaiting <see cref="DownloadAndInstallReportsAsync"/> from an
+        /// IHostedService/BackgroundService.
+        /// </summary>
         public static async void DownloadAndInstallReports()
+        {
+            await DownloadAndInstallReportsAsync();
+        }
+
+        public static async Task DownloadAndInstallReportsAsync()
         {
             Client client = new Client(Config.ApiUrl);
             IEnumerable<Report> reports = await client.FetchReports();
@@ -19,7 +30,7 @@ namespace MixERP.Net.ReportManager
             foreach (Report report in reports)
             {
                 client.Url = report.DownloadUrl;
-                string content = client.GetContent();
+                string content = await client.GetContentAsync();
 
                 MenuParser parser = new MenuParser(content, report.FileName);
                 menus.Add(parser.Parse());
