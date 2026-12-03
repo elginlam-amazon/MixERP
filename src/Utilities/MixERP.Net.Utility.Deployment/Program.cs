@@ -13,8 +13,14 @@ namespace MixERP.Net.Utility.Installer
         [STAThread]
         private static void Main()
         {
-            Application.EnableVisualStyles();
-            Application.SetCompatibleTextRenderingDefault(false);
+            if (!OperatingSystem.IsWindows())
+            {
+                // The installer provisions IIS, the Windows registry and NTFS ACLs; it can only run on Windows.
+                Console.Error.WriteLine("MixERP Installer requires Windows.");
+                return;
+            }
+
+            ApplicationConfiguration.Initialize();
 
             if (IsAdmin())
             {

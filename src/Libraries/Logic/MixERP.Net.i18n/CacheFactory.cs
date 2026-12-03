@@ -17,7 +17,7 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
-using System.Runtime.Caching;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace MixERP.Net.i18n
 {
@@ -35,16 +35,9 @@ namespace MixERP.Net.i18n
                 return;
             }
 
-            var cacheItem = new CacheItem(key, value);
-
-            if (MemoryCache.Default[key] == null)
-            {
-                MemoryCache.Default.Add(cacheItem, new CacheItemPolicy());
-            }
-            else
-            {
-                MemoryCache.Default[key] = cacheItem;
-            }
+            // Legacy: add-or-replace in the process-wide default cache with an empty expiration policy.
+            // IMemoryCache.Set adds or replaces the entry; no expiration, same as the empty CacheItemPolicy.
+            I18nConfiguration.Cache.Set(key, value);
         }
 
         internal static object GetFromDefaultCacheByKey(string key)
@@ -54,7 +47,7 @@ namespace MixERP.Net.i18n
                 return null;
             }
 
-            return MemoryCache.Default.Get(key);
+            return I18nConfiguration.Cache.Get(key);
         }
     }
 }

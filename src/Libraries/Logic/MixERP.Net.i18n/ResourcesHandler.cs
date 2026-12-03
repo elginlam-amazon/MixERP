@@ -2,34 +2,44 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using System.Web;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Net.Http.Headers;
 
 namespace MixERP.Net.i18n
 {
-    public class ResourcesHandler : IHttpHandler
+    /// <summary>
+    /// Serves the client-side resource dictionary (formerly the IHttpHandler registered for /Resources.js).
+    /// Register with <see cref="ResourcesEndpointExtensions.MapI18nResources"/>.
+    /// </summary>
+    public class ResourcesHandler
     {
-        #region IHttpHandler Members
+        #region Request handling
 
-        public bool IsReusable
+        public async Task ProcessRequestAsync(HttpContext context)
         {
-            get { return true; }
-        }
-
-        public void ProcessRequest(HttpContext context)
-        {
-            string culture = context.Request.QueryString["culture"];
+            string culture = context.Request.Query["culture"];
             string script = this.GetScript(culture);
 
-            context.Response.ContentType = "text/javascript";
+            context.Response.ContentType = "text/javascript; charset=utf-8";
 
-            context.Response.ContentEncoding = System.Text.Encoding.UTF8;
-            context.Response.Cache.SetLastModifiedFromFileDependencies();
-            context.Response.Cache.SetETagFromFileDependencies();
-            context.Response.Cache.SetCacheability(HttpCacheability.Public);
-            context.Response.Cache.SetMaxAge(new TimeSpan(24, 0, 0));
+            // Response.Cache.SetCacheability(HttpCacheability.Public) + SetMaxAge(24h).
+            // SetLastModifiedFromFileDependencies/SetETagFromFileDependencies had no file dependencies, so emitted nothing.
+            context.Response.GetTypedHeaders().CacheControl = new CacheControlHeaderValue
+            {
+                Public = true,
+                MaxAge = new TimeSpan(24, 0, 0)
+            };
 
-            context.Response.Write(script);
-            context.Response.End();
+            if (HttpMethods.IsHead(context.Request.Method))
+            {
+                context.Response.ContentLength = Encoding.UTF8.GetByteCount(script);
+                return;
+            }
+
+            await context.Response.WriteAsync(script, Encoding.UTF8);
         }
 
         private string GetScript(string culture)
@@ -63,7 +73,7 @@ namespace MixERP.Net.i18n
                         localized = resource.Original;
                     }
 
-                    script.Append(HttpUtility.JavaScriptStringEncode(localized));                    
+                    script.Append(System.Web.HttpUtility.JavaScriptStringEncode(localized));                    
 
                     script.Append("\";");
                     script.Append("},");
@@ -79,5 +89,16 @@ namespace MixERP.Net.i18n
             return script.ToString();
         }
         #endregion
+    }
+
+    public static class ResourcesEndpointExtensions
+    {
+        /// <summary>
+        /// Maps GET/HEAD /Resources.js (replaces the Web.config "JavascriptResources" handler). Anonymous, as before.
+        /// </summary>
+        public static IEndpointConventionBuilder MapI18nResources(this IEndpointRouteBuilder endpoints)
+        {
+            return endpoints.MapMethods("/Resources.js", new[] { "GET", "HEAD" }, context => new ResourcesHandler().ProcessRequestAsync(context));
+        }
     }
 }

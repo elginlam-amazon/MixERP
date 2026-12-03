@@ -247,7 +247,7 @@ namespace MixERP.Net.Utility.Installer.UI
         private void BrowseMixERP()
         {
             string site = string.Format(CultureInfo.InvariantCulture, "http://{0}:{1}", this.HostNameTextBox.Text, this.PortNumberTextBox.Text);
-            System.Diagnostics.Process.Start(site);
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(site) { UseShellExecute = true });
         }
 
         private void CreateOffice()

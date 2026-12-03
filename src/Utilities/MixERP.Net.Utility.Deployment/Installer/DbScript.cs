@@ -1,4 +1,4 @@
-﻿using System.Configuration;
+﻿using System;
 using System.IO;
 using System.Text;
 using MixERP.Net.Utility.Installer.Domains;
@@ -21,7 +21,7 @@ namespace MixERP.Net.Utility.Installer.Installer
         {
             if (string.IsNullOrWhiteSpace(this.InstallerManifest))
             {
-                throw new ConfigurationErrorsException("Installer manifest location not found.");
+                throw new InvalidOperationException("Installer manifest location not found.");
             }
 
             this.InstallerManifest = Path.Combine(this.ExtractDirectory, this.InstallerManifest);
@@ -73,7 +73,7 @@ namespace MixERP.Net.Utility.Installer.Installer
                 command.Parameters.AddWithValue("@OfficeCode", this.Office.OfficeCode);
                 command.Parameters.AddWithValue("@OfficeName", this.Office.OfficeName);
                 command.Parameters.AddWithValue("@NickName", this.Office.NickName);
-                command.Parameters.AddWithValue("@RegistrationDate", this.Office.RegistrationDate);
+                command.Parameters.Add(new NpgsqlParameter("@RegistrationDate", NpgsqlTypes.NpgsqlDbType.Date) { Value = this.Office.RegistrationDate.Date });
                 command.Parameters.AddWithValue("@CurrencyCode", this.Office.CurrencyCode);
                 command.Parameters.AddWithValue("@CurrencySymbol", this.Office.CurrencySymbol);
                 command.Parameters.AddWithValue("@CurrencyName", this.Office.CurrencyName);

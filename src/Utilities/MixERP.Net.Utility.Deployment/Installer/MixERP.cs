@@ -8,7 +8,7 @@ using Microsoft.Web.Administration;
 using MixERP.Net.Utility.Installer.Helpers;
 using Application = Microsoft.Web.Administration.Application;
 using Binding = Microsoft.Web.Administration.Binding;
-using System.Configuration;
+using Microsoft.Win32;
 using System.Diagnostics;
 
 namespace MixERP.Net.Utility.Installer.Installer
@@ -16,6 +16,7 @@ namespace MixERP.Net.Utility.Installer.Installer
     public class MixERP : IInstaller
     {
         public const string RuntimeVersion = "v4.0"; //Todo:parameterize the following.
+        public const string AspNetCoreRuntimeVersion = ""; // No Managed Code (required by the ASP.NET Core Module).
         public const string BindingProtocol = "http";
         public string DatabaseName { get; set; }
         public string MixERPPassword { get; set; }
@@ -31,6 +32,12 @@ namespace MixERP.Net.Utility.Installer.Installer
         public bool IsValid { get; private set; }
         public string PostgreSQLBinDirectory { get; set; }
         public bool IsInstalled { get; set; }
+
+        /// <summary>
+        ///     True when the extracted MixERP payload is an ASP.NET Core application (hosted by the ASP.NET Core Module);
+        ///     false when it is a classic ASP.NET (.NET Framework 4.x) application.
+        /// </summary>
+        public bool IsAspNetCorePayload { get; private set; }
 
         public string Name
         {
@@ -50,6 +57,7 @@ namespace MixERP.Net.Utility.Installer.Installer
             this.InstallerManifest = Path.Combine(this.ExtractDirectory, this.InstallerManifest);
 
             this.ExtractArchive();
+            this.IsAspNetCorePayload = this.DetectAspNetCorePayload();
             this.WriteConfiguration();
             this.CopySite();
             this.CreateApplicationPool();
@@ -63,6 +71,12 @@ namespace MixERP.Net.Utility.Installer.Installer
 
         private void RegisterDotNetInIIS()
         {
+            if (this.IsAspNetCorePayload)
+            {
+                this.EnsureAspNetCoreModule();
+                return;
+            }
+
             var windowsPath = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
             string path = windowsPath + @"\Microsoft.NET\Framework\v4.0.30319\aspnet_regiis.exe";
 
@@ -84,6 +98,95 @@ namespace MixERP.Net.Utility.Installer.Installer
                 process.WaitForExit();
             }
 
+        }
+
+        private void EnsureAspNetCoreModule()
+        {
+            if (IsAspNetCoreModuleInstalled())
+            {
+                return;
+            }
+
+            string hostingBundle = ConfigurationHelper.ReadConfiguration("HostingBundle");
+
+            if (!string.IsNullOrWhiteSpace(hostingBundle))
+            {
+                string installer = FileHelper.CombineWithBaseDirectory(hostingBundle);
+
+                if (File.Exists(installer))
+                {
+                    RunAndWait(installer, "/install /quiet /norestart");
+
+                    // Restart IIS so that the newly registered ASP.NET Core Module is picked up.
+                    RunAndWait("net", "stop was /y");
+                    RunAndWait("net", "start w3svc");
+                }
+            }
+
+            if (!IsAspNetCoreModuleInstalled())
+            {
+                Program.warn("ASP.NET Core Module (.NET Hosting Bundle) is not installed in IIS. Install the .NET 10 Hosting Bundle to run MixERP.");
+            }
+        }
+
+        private static void RunAndWait(string fileName, string arguments)
+        {
+            ProcessStartInfo startInfo = new ProcessStartInfo
+            {
+                FileName = fileName,
+                Arguments = arguments,
+                CreateNoWindow = true
+            };
+
+            Process process = Process.Start(startInfo);
+
+            if (process != null)
+            {
+                process.WaitForExit();
+            }
+        }
+
+        private static bool IsAspNetCoreModuleInstalled()
+        {
+            var windowsPath = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+            string modulePath = Path.Combine(windowsPath, "System32", "inetsrv", "aspnetcorev2.dll");
+
+            if (File.Exists(modulePath))
+            {
+                return true;
+            }
+
+            using (RegistryKey baseKey = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64))
+            using (RegistryKey key = baseKey.OpenSubKey(@"SOFTWARE\Microsoft\IIS Extensions\IIS AspNetCore Module V2"))
+            {
+                return key != null;
+            }
+        }
+
+        private bool DetectAspNetCorePayload()
+        {
+            string source = FileHelper.CombineWithBaseDirectory(this.ExtractDirectory);
+
+            if (!Directory.Exists(source))
+            {
+                return false;
+            }
+
+            if (Directory.EnumerateFiles(source, "*.runtimeconfig.json", SearchOption.TopDirectoryOnly).Any())
+            {
+                return true;
+            }
+
+            string webConfig = Path.Combine(source, "web.config");
+
+            if (File.Exists(webConfig))
+            {
+                string content = File.ReadAllText(webConfig);
+                return content.IndexOf("AspNetCoreModule", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                       content.IndexOf("<aspNetCore", StringComparison.OrdinalIgnoreCase) >= 0;
+            }
+
+            return false;
         }
 
 
@@ -158,9 +261,10 @@ namespace MixERP.Net.Utility.Installer.Installer
 
 
                 pool.ProcessModel.IdentityType = ProcessModelIdentityType.ApplicationPoolIdentity;
-                pool.ManagedRuntimeVersion = RuntimeVersion;
+                pool.ManagedRuntimeVersion = this.IsAspNetCorePayload ? AspNetCoreRuntimeVersion : RuntimeVersion;
                 pool.AutoStart = true;
-                pool.Enable32BitAppOnWin64 = true;
+                // A 64-bit ASP.NET Core publish cannot load in a 32-bit worker process (HTTP 500.32).
+                pool.Enable32BitAppOnWin64 = !this.IsAspNetCorePayload;
                 pool.ManagedPipelineMode = ManagedPipelineMode.Integrated;
 
                 manager.CommitChanges();
@@ -277,7 +381,7 @@ namespace MixERP.Net.Utility.Installer.Installer
             }
 
 
-            string archive = ConfigurationManager.AppSettings["ArchiveName"];
+            string archive = ConfigurationHelper.ReadConfiguration("ArchiveName");
             archive = Path.Combine(this.DownloadDirectory, archive);
 
             if (!string.IsNullOrWhiteSpace(archive))

@@ -1,6 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
-
-<!--
+﻿/********************************************************************************
 Copyright (C) Binod Nepal, Mix Open Foundation (http://mixof.org).
 
 This file is part of MixERP.
@@ -16,8 +14,19 @@ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 GNU General Public License for more details.
 
 You should have received a copy of the GNU General Public License
-along with MixERP.  If not, see <http://www.gnu.org/licenses />.
--->
-<packages>
-  <package id="Npgsql" version="2.2.3" targetFramework="net451" />
-</packages>
+along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
+***********************************************************************************/
+
+namespace MixERP.Net.Framework.Controls
+{
+    /// <summary>
+    ///     Request validation mode requested by a MixERP control or plugin.
+    ///     Member names and order match the legacy ASP.NET request-validation enumeration.
+    /// </summary>
+    public enum ValidateRequestMode
+    {
+        Inherit,
+        Disabled,
+        Enabled
+    }
+}

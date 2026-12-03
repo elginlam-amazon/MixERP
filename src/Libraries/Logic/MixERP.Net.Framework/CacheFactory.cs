@@ -17,12 +17,40 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
-using System.Runtime.Caching;
+using System;
+using System.Threading;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace MixERP.Net.Framework
 {
+    /// <summary>
+    ///     Application-wide default cache. Backed by <see cref="IMemoryCache" />.
+    ///     The host should call <see cref="Configure" /> once at startup with the DI singleton
+    ///     (<c>CacheFactory.Configure(app.Services.GetRequiredService&lt;IMemoryCache&gt;())</c>).
+    ///     When not configured (tools, tests, updater), a process-wide local cache is used.
+    ///     Entries never expire, matching the original empty CacheItemPolicy.
+    /// </summary>
     public static class CacheFactory
     {
+        private static IMemoryCache cache;
+        private static readonly Lazy<IMemoryCache> FallbackCache =
+            new Lazy<IMemoryCache>(() => new MemoryCache(new MemoryCacheOptions()), LazyThreadSafetyMode.ExecutionAndPublication);
+
+        private static IMemoryCache CurrentCache
+        {
+            get { return Volatile.Read(ref cache) ?? FallbackCache.Value; }
+        }
+
+        public static void Configure(IMemoryCache memoryCache)
+        {
+            if (memoryCache == null)
+            {
+                throw new ArgumentNullException(nameof(memoryCache));
+            }
+
+            Volatile.Write(ref cache, memoryCache);
+        }
+
         public static void AddToDefaultCache(string key, object value)
         {
             if (string.IsNullOrWhiteSpace(key))
@@ -35,16 +63,9 @@ namespace MixERP.Net.Framework
                 return;
             }
 
-            var cacheItem = new CacheItem(key, value);
-
-            if (MemoryCache.Default[key] == null)
-            {
-                MemoryCache.Default.Add(cacheItem, new CacheItemPolicy());
-            }
-            else
-            {
-                MemoryCache.Default[key] = cacheItem;
-            }
+            //Adds the item when absent and overwrites it when present.
+            //No expiration policy is applied (same as the original empty CacheItemPolicy).
+            CurrentCache.Set(key, value);
         }
 
         public static object GetFromDefaultCacheByKey(string key)
@@ -54,7 +75,8 @@ namespace MixERP.Net.Framework
                 return null;
             }
 
-            return MemoryCache.Default.Get(key);
+            object value;
+            return CurrentCache.TryGetValue(key, out value) ? value : null;
         }
     }
 }
