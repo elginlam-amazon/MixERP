@@ -23,7 +23,8 @@ using System;
 using System.Configuration;
 using System.Globalization;
 using System.IO;
-using System.Net;
+using System.Net.Http;
+using System.Threading.Tasks;
 using System.Web;
 using System.Web.Hosting;
 using System.Web.SessionState;
@@ -125,16 +126,28 @@ namespace MixERP.Net.Common
                 url = prefix + "://" + url;
             }
 
-            using (MyClient client = new MyClient())
+            // WebClient (obsolete on .NET) was used with the HEAD verb; like WebClient, any failure,
+            // including a non-success status code, means the url is not valid.
+            using (HttpClient client = new HttpClient())
             {
-                client.HeadOnly = true;
-                try
+                using (HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Head, url))
                 {
-                    client.DownloadString(url);
-                }
-                catch (WebException)
-                {
-                    url = string.Empty;
+                    try
+                    {
+                        using (HttpResponseMessage response = client.SendAsync(request).GetAwaiter().GetResult())
+                        {
+                            response.EnsureSuccessStatusCode();
+                        }
+                    }
+                    catch (HttpRequestException)
+                    {
+                        url = string.Empty;
+                    }
+                    catch (TaskCanceledException)
+                    {
+                        // Request timed out (WebClient raised WebException with WebExceptionStatus.Timeout).
+                        url = string.Empty;
+                    }
                 }
 
                 return url;
@@ -323,22 +336,6 @@ namespace MixERP.Net.Common
                 }
             }
             return relativeUrl;
-        }
-
-        private class MyClient : WebClient
-        {
-            public bool HeadOnly { private get; set; }
-
-            protected override WebRequest GetWebRequest(Uri address)
-            {
-                WebRequest req = base.GetWebRequest(address);
-
-                if (req != null && (this.HeadOnly && req.Method == "GET"))
-                {
-                    req.Method = "HEAD";
-                }
-                return req;
-            }
         }
     }
 }

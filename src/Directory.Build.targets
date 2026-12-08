@@ -1,0 +1,40 @@
+<Project>
+  <!--
+    System.Web support. A project opts in with <UseSystemWeb>true</UseSystemWeb>.
+    - net10.0: WebFormsForCore, a port of System.Web (Web Forms, ASMX, ScriptServices) to ASP.NET Core.
+    - netstandard2.0: the .NET Framework 4.8 reference assemblies of System.Web (see below).
+  -->
+  <ItemGroup Condition="'$(UseSystemWeb)' == 'true' And '$(TargetFramework)' == 'net10.0'">
+    <PackageReference Include="WebFormsForCore.Web" Version="$(WebFormsForCoreVersion)" />
+    <PackageReference Include="WebFormsForCore.Web.Extensions" Version="$(WebFormsForCoreVersion)" />
+    <PackageReference Include="WebFormsForCore.Web.Services" Version="$(WebFormsForCoreVersion)" />
+    <!-- Comes in through CoreWCF; its WsiProfiles/WebServiceBindingAttribute types clash with WebFormsForCore's System.Web.Services (CS0433). Runtime only. -->
+    <PackageReference Include="System.Web.Services.Description" Version="8.1.2" ExcludeAssets="compile" />
+    <!-- Lift transitive dependencies of WebFormsForCore past known advisories (GHSA-2fmv-rv2c-59x7, GHSA-846f-f764-76mx, GHSA-7hqp-7c5m-4vq6). -->
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.14" />
+    <PackageReference Include="System.Security.Cryptography.Xml" Version="10.0.14" Condition="'$(UsingMicrosoftNETSdkWeb)' != 'true'" />
+  </ItemGroup>
+
+  <!--
+    CoreWCF (via WebFormsForCore) brings in the standalone ASP.NET Core 2.3 packages.
+    Lift Microsoft.AspNetCore.WebUtilities past GHSA-6527-9fp8-r4x6 (fixed in 2.3.14). Web SDK projects get it
+    from the shared framework instead.
+  -->
+  <ItemGroup Condition="'$(UseSystemWeb)' == 'true' And '$(TargetFramework)' == 'net10.0' And '$(UsingMicrosoftNETSdkWeb)' != 'true'">
+    <PackageReference Include="Microsoft.AspNetCore.WebUtilities" Version="2.3.14" />
+  </ItemGroup>
+
+  <!--
+    netstandard2.0 exists for .NET Framework callers, which always load the real System.Web from the GAC.
+    That leg compiles against the .NET Framework 4.8 reference assemblies of System.Web, so it exposes the
+    same System.Web / System.Web.UI API as the original libraries (nothing is excluded with #if).
+  -->
+  <ItemGroup Condition="'$(UseSystemWeb)' == 'true' And '$(TargetFramework)' == 'netstandard2.0'">
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net48" Version="1.0.3" ExcludeAssets="all" PrivateAssets="all" GeneratePathProperty="true" />
+    <!-- A project can set SystemWebAliases when it also uses System.Web.HttpUtility, which netstandard.dll defines too (CS0433). -->
+    <Reference Include="System.Web" HintPath="$(PkgMicrosoft_NETFramework_ReferenceAssemblies_net48)\build\.NETFramework\v4.8\System.Web.dll" Private="false" Aliases="$(SystemWebAliases)" />
+    <Reference Include="System.Web.Extensions" HintPath="$(PkgMicrosoft_NETFramework_ReferenceAssemblies_net48)\build\.NETFramework\v4.8\System.Web.Extensions.dll" Private="false" />
+    <Reference Include="System.Web.Services" HintPath="$(PkgMicrosoft_NETFramework_ReferenceAssemblies_net48)\build\.NETFramework\v4.8\System.Web.Services.dll" Private="false" />
+    <Reference Include="System.Web.ApplicationServices" HintPath="$(PkgMicrosoft_NETFramework_ReferenceAssemblies_net48)\build\.NETFramework\v4.8\System.Web.ApplicationServices.dll" Private="false" />
+  </ItemGroup>
+</Project>

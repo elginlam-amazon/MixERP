@@ -1,6 +1,13 @@
+#if NETSTANDARD2_0
+extern alias SystemWeb;
+#endif
 ﻿using Npgsql;
 using System.Configuration;
+#if NETSTANDARD2_0
+using SystemWeb::System.Web.Hosting;
+#else
 using System.Web.Hosting;
+#endif
 
 namespace MixERP.Net.i18n
 {
@@ -54,12 +61,10 @@ namespace MixERP.Net.i18n
             {
                 Host = host,
                 Database = database,
-                UserName = username,
+                Username = username,
                 Password = password,
                 Port = port,
-                SyncNotification = true,
                 Pooling = true,
-                SSL = true,
                 SslMode = SslMode.Prefer,
                 MinPoolSize = 10,
                 MaxPoolSize = 100,

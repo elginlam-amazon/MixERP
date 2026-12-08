@@ -1,8 +1,15 @@
+#if NETSTANDARD2_0
+extern alias SystemWeb;
+#endif
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+#if NETSTANDARD2_0
+using SystemWeb::System.Web;
+#else
 using System.Web;
+#endif
 
 namespace MixERP.Net.i18n
 {
