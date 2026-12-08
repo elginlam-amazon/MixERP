@@ -18,11 +18,8 @@ along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
 using System;
-using System.Drawing;
-using System.Drawing.Drawing2D;
-using System.Drawing.Imaging;
 using System.IO;
-using System.Linq;
+using SkiaSharp;
 
 namespace MixERP.Net.Common.Helpers
 {
@@ -41,71 +38,88 @@ namespace MixERP.Net.Common.Helpers
             }
         }
 
-        public static ImageCodecInfo GetEncoder(ImageFormat format)
+        /// <summary>
+        ///     Returns the encoder for the format, or null when there is none.
+        /// </summary>
+        /// <remarks>
+        ///     GDI+ (System.Drawing) returned an ImageCodecInfo. SkiaSharp has no codec objects: an image is
+        ///     encoded by passing the format to Encode, and SkiaSharp can only encode JPEG, PNG and WEBP.
+        ///     The returned value is the format to pass to SKBitmap.Encode.
+        /// </remarks>
+        public static SKEncodedImageFormat? GetEncoder(SKEncodedImageFormat? format)
         {
             if (format == null)
             {
                 return null;
             }
 
-            ImageCodecInfo[] codecs = ImageCodecInfo.GetImageDecoders();
-
-            foreach (ImageCodecInfo codec in codecs)
+            switch (format.Value)
             {
-                if (codec.FormatID == format.Guid)
-                {
-                    return codec;
-                }
+                case SKEncodedImageFormat.Jpeg:
+                case SKEncodedImageFormat.Png:
+                case SKEncodedImageFormat.Webp:
+                    return format.Value;
             }
+
             return null;
         }
 
-        public static string GetFileExtension(ImageFormat format)
+        /// <summary>
+        ///     Returns the first file extension registered for the image encoder of the format, upper case, with the
+        ///     leading dot: the value GDI+ returned for the encoder's FilenameExtension ("*.JPG;*.JPEG;..." gives ".JPG").
+        /// </summary>
+        /// <exception cref="InvalidOperationException">There is no image encoder for the format.</exception>
+        public static string GetFileExtension(SKEncodedImageFormat format)
         {
-            return ImageCodecInfo.GetImageEncoders()
-                .First(x => x.FormatID == format.Guid)
-                .FilenameExtension
-                .Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries)
-                .First()
-                .Trim('*')
-                .ToUpperInvariant();
+            switch (format)
+            {
+                case SKEncodedImageFormat.Bmp: return ".BMP";
+                case SKEncodedImageFormat.Gif: return ".GIF";
+                case SKEncodedImageFormat.Jpeg: return ".JPG";
+                case SKEncodedImageFormat.Png: return ".PNG";
+                case SKEncodedImageFormat.Webp: return ".WEBP";
+            }
+
+            // Enumerable.First() threw this when GDI+ had no encoder for the format.
+            throw new InvalidOperationException("Sequence contains no matching element");
         }
 
-        public static ImageFormat GetImageFormat(String path)
+        public static SKEncodedImageFormat GetImageFormat(String path)
         {
             switch (Path.GetExtension(path))
             {
-                case ".bmp": return ImageFormat.Bmp;
-                case ".gif": return ImageFormat.Gif;
-                case ".jpg": return ImageFormat.Jpeg;
-                case ".png": return ImageFormat.Png;
+                case ".bmp": return SKEncodedImageFormat.Bmp;
+                case ".gif": return SKEncodedImageFormat.Gif;
+                case ".jpg": return SKEncodedImageFormat.Jpeg;
+                case ".png": return SKEncodedImageFormat.Png;
             }
-            return ImageFormat.Jpeg;
+            return SKEncodedImageFormat.Jpeg;
         }
 
-        public static byte[] GetResizedImage(Image image, int width, int height)
+        public static byte[] GetResizedImage(SKBitmap image, int width, int height)
         {
-            Size thumbnailSize = new Size(width, height);
-
             if (image == null)
             {
                 return null;
             }
 
+            SKSizeI originalSize = new SKSizeI(image.Width, image.Height);
+            SKSizeI thumbnailSize = new SKSizeI(width, height);
+
             if (thumbnailSize.Width.Equals(0))
             {
-                thumbnailSize.Width = image.Size.Width;
+                thumbnailSize.Width = originalSize.Width;
             }
 
             if (thumbnailSize.Height.Equals(0))
             {
-                thumbnailSize.Height = image.Size.Height;
+                thumbnailSize.Height = originalSize.Height;
             }
 
-            float scalingRatio = CalculateScalingRatio(image.Size, thumbnailSize);
+            float scalingRatio = CalculateScalingRatio(originalSize, thumbnailSize);
 
-            int scaledWidth = (int)Math.Round(image.Size.Width * scalingRatio);
-            int scaledHeight = (int)Math.Round(image.Size.Height * scalingRatio);
+            int scaledWidth = (int)Math.Round(originalSize.Width * scalingRatio);
+            int scaledHeight = (int)Math.Round(originalSize.Height * scalingRatio);
             int scaledLeft = (thumbnailSize.Width - scaledWidth) / 2;
             int scaledTop = (thumbnailSize.Height - scaledHeight) / 2;
 
@@ -116,24 +130,23 @@ namespace MixERP.Net.Common.Helpers
                 scaledTop = (thumbnailSize.Height - scaledHeight) / 4;
             }
 
-            Rectangle cropArea = new Rectangle(scaledLeft, scaledTop, scaledWidth, scaledHeight);
+            SKRect cropArea = SKRect.Create(scaledLeft, scaledTop, scaledWidth, scaledHeight);
 
-            using (Bitmap thumbnail = new Bitmap(thumbnailSize.Width, thumbnailSize.Height, PixelFormat.Format32bppPArgb))
+            using (SKBitmap thumbnail = new SKBitmap(new SKImageInfo(thumbnailSize.Width, thumbnailSize.Height, SKImageInfo.PlatformColorType, SKAlphaType.Premul)))
             {
-                using (Graphics thumbnailGraphics = Graphics.FromImage(thumbnail))
+                using (SKCanvas thumbnailCanvas = new SKCanvas(thumbnail))
+                using (SKImage source = SKImage.FromBitmap(image))
+                using (SKPaint paint = new SKPaint { IsAntialias = true })
                 {
-                    thumbnailGraphics.CompositingQuality = CompositingQuality.HighQuality;
-                    thumbnailGraphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
-                    thumbnailGraphics.SmoothingMode = SmoothingMode.HighQuality;
-                    thumbnailGraphics.Clear(Color.Transparent);
-                    thumbnailGraphics.DrawImage(image, cropArea);
+                    thumbnailCanvas.Clear(SKColors.Transparent);
+                    thumbnailCanvas.DrawImage(source, cropArea, new SKSamplingOptions(SKCubicResampler.Mitchell), paint);
                 }
 
                 return Conversion.TryCastByteArray(thumbnail);
             }
         }
 
-        private static float CalculateScalingRatio(Size originalSize, Size targetSize)
+        private static float CalculateScalingRatio(SKSizeI originalSize, SKSizeI targetSize)
         {
             float originalAspectRatio = (float)originalSize.Width / originalSize.Height;
             float targetAspectRatio = (float)targetSize.Width / targetSize.Height;
