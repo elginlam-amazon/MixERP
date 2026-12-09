@@ -1,44 +1,19 @@
-﻿using MixERP.Net.ApplicationState.Cache;
-using System;
+﻿using System;
+using Microsoft.AspNetCore.Mvc;
+using MixERP.Net.ApplicationState.Cache;
+using MixERP.Net.Common.Helpers;
+using MixERP.Net.WebControls.Common.ScriptServices;
 using System.Collections.ObjectModel;
-using System.Reflection;
-using System.Security.Permissions;
-using System.Web;
-using System.Web.Script.Serialization;
-using System.Web.Script.Services;
-using System.Web.Services;
-using System.Web.Services.Protocols;
 
 namespace MixERP.Net.WebControls.AttachmentFactory.Handlers
 {
-    [WebService(Namespace = "http://tempuri.org/")]
-    [WebServiceBinding(ConformsTo = WsiProfiles.BasicProfile1_1)]
-    [ScriptService]
-    [PermissionSet(SecurityAction.InheritanceDemand, Unrestricted = true)]
-    public class UploadService : WebService, IHttpHandlerFactory
+    // Former ASMX service mapped to FileUploadHanlder.asmx in Web.config. The ASMX handler-factory plumbing is replaced
+    // by the attribute route below.
+    [Route("FileUploadHanlder.asmx/[action]")]
+    [CLSCompliant(false)]
+    public class UploadService : ScriptServiceController
     {
-        public IHttpHandler GetHandler(HttpContext context, string requestType, string url, string pathTranslated)
-        {
-            WebServiceHandlerFactory factory = new WebServiceHandlerFactory();
-            MethodInfo method = typeof (WebServiceHandlerFactory).GetMethod("CoreGetHandler",
-                BindingFlags.NonPublic | BindingFlags.Instance, null,
-                new Type[] {typeof (Type), typeof (HttpContext), typeof (HttpRequest), typeof (HttpResponse)}, null);
-
-            return (IHttpHandler) method.Invoke(factory, new object[]
-            {
-                this.GetType(),
-                context,
-                context.Request,
-                context.Response
-            });
-        }
-
-        public void ReleaseHandler(IHttpHandler handler)
-        {
-        }
-
-        [WebMethod]
-        [ScriptMethod(ResponseFormat = ResponseFormat.Xml)]
+        [HttpPost]
         public bool UndoUpload(string uploadedFilesJson)
         {
             Collection<Entities.Core.Attachment> uploads = GetAttachmentCollection(uploadedFilesJson);
@@ -62,9 +37,7 @@ namespace MixERP.Net.WebControls.AttachmentFactory.Handlers
         public static Collection<Entities.Core.Attachment> GetAttachmentCollection(string json)
         {
             Collection<Entities.Core.Attachment> details = new Collection<Entities.Core.Attachment>();
-            var jss = new JavaScriptSerializer();
-
-            dynamic result = jss.Deserialize<dynamic>(json);
+            dynamic result = JSONHelper.DeserializeUntyped(json);
 
             if (result != null)
             {

@@ -39,6 +39,7 @@ namespace MixERP.Net.Core.Modules.BackOffice.Handlers
             }
         }
 
+        [CLSCompliant(false)]
         public void ProcessRequest(HttpContext context)
         {
             ProcessImage(context);
@@ -73,6 +74,14 @@ namespace MixERP.Net.Core.Modules.BackOffice.Handlers
 
                 path = context.Server.MapPath(path);
 
+                if (!OperatingSystem.IsWindowsVersionAtLeast(6, 1))
+                {
+                    // System.Drawing (GDI+) is Windows-only on .NET 10: send the stored file without resizing.
+                    context.Response.ContentType = ImageHelper.GetContentType(file.Extension);
+                    context.Response.WriteFile(path);
+                    return;
+                }
+
                 if(!IsValidBitmap(path))
                 {
                     path = context.Server.MapPath("~/Static/images/document.png");
@@ -94,6 +103,7 @@ namespace MixERP.Net.Core.Modules.BackOffice.Handlers
             }
         }
 
+        [System.Runtime.Versioning.SupportedOSPlatform("windows6.1")]
         private static bool IsValidBitmap(string path)
         {
             try

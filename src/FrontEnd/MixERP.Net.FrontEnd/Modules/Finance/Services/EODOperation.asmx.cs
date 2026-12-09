@@ -17,6 +17,8 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
+using Microsoft.AspNetCore.Mvc;
+using MixERP.Net.WebControls.Common.ScriptServices;
 using MixERP.Net.ApplicationState.Cache;
 using MixERP.Net.ApplicationState;
 using MixERP.Net.Common.Extensions;
@@ -24,18 +26,15 @@ using Serilog;
 using System;
 using System.Collections.ObjectModel;
 using System.Linq;
-using System.Web.Script.Services;
-using System.Web.Services;
 
 namespace MixERP.Net.Core.Modules.Finance.Services
 {
-    [WebService(Namespace = "http://tempuri.org/")]
-    [WebServiceBinding(ConformsTo = WsiProfiles.BasicProfile1_1)]
     [System.ComponentModel.ToolboxItem(false)]
-    [ScriptService]
-    public class EODOperation : WebService
+    [Route("Modules/Finance/Services/EODOperation.asmx/[action]")]
+    [CLSCompliant(false)]
+    public class EODOperation : ScriptServiceController
     {
-        [WebMethod]
+        [HttpPost]
         public bool InitializeEODOperation()
         {
             try
@@ -61,7 +60,7 @@ namespace MixERP.Net.Core.Modules.Finance.Services
             }
         }
 
-        [WebMethod]
+        [HttpPost]
         public void StartNewDay()
         {
             try

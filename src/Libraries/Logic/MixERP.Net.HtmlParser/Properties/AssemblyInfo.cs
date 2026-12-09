@@ -31,3 +31,8 @@ using System.Runtime.InteropServices;
 [assembly: AssemblyFileVersion("1.2.0.1")]
 [assembly: AssemblyInformationalVersion("1.2.0.1 RC")]
 [assembly: CLSCompliant(true)]
+
+#if NET5_0_OR_GREATER
+// The image serializers drive WinForms and GDI+.
+[assembly: System.Runtime.Versioning.SupportedOSPlatform("windows")]
+#endif

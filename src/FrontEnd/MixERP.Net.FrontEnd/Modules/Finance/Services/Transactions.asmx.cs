@@ -17,6 +17,8 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
+using Microsoft.AspNetCore.Mvc;
+using MixERP.Net.WebControls.Common.ScriptServices;
 using MixERP.Net.ApplicationState.Cache;
 using MixERP.Net.ApplicationState;
 using MixERP.Net.Common.Extensions;
@@ -27,18 +29,14 @@ using MixERP.Net.WebControls.Common.Helpers;
 using Serilog;
 using System;
 using System.ComponentModel;
-using System.Web.Script.Services;
-using System.Web.Services;
 
 namespace MixERP.Net.Core.Modules.Finance.Services
 {
-    [WebService(Namespace = "http://tempuri.org/")]
-    [WebServiceBinding(ConformsTo = WsiProfiles.BasicProfile1_1)]
-    [ToolboxItem(false)]
-    [ScriptService]
-    public class Transactions : WebService
+    [Route("Modules/Finance/Services/Transactions.asmx/[action]")]
+    [CLSCompliant(false)]
+    public class Transactions : ScriptServiceController
     {
-        [WebMethod]
+        [HttpPost]
         public void Approve(long tranId, string reason)
         {
             try
@@ -59,7 +57,7 @@ namespace MixERP.Net.Core.Modules.Finance.Services
             }
         }
 
-        [WebMethod]
+        [HttpPost]
         public decimal GetExchangeRate(string currencyCode)
         {
             int officeId = AppUsers.GetCurrent().View.OfficeId.ToInt();
@@ -68,7 +66,7 @@ namespace MixERP.Net.Core.Modules.Finance.Services
             return exchangeRate;
         }
 
-        [WebMethod]
+        [HttpPost]
         public void Reject(long tranId, string reason)
         {
             try
@@ -89,7 +87,7 @@ namespace MixERP.Net.Core.Modules.Finance.Services
             }
         }
 
-        [WebMethod]
+        [HttpPost]
         public bool Reconcile(string tranCode, int year, int month, int day)
         {
             DateTime bookDate = new DateTime(year, month, day);

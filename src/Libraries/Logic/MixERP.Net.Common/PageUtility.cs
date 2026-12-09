@@ -20,30 +20,20 @@ along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 using MixERP.Net.i18n.Resources;
 using Serilog;
 using System;
-using System.Configuration;
 using System.Globalization;
 using System.IO;
-using System.Net;
+using System.Net.Http;
+using System.Threading.Tasks;
 using System.Web;
 using System.Web.Hosting;
 using System.Web.SessionState;
-using System.Web.UI;
-using System.Web.UI.HtmlControls;
 using MixERP.Net.Common.Helpers;
 
 namespace MixERP.Net.Common
 {
-    public static class PageUtility
+    public static partial class PageUtility
     {
-        public static void AddMeta(Page page, string name, string content)
-        {
-            using (HtmlMeta meta = new HtmlMeta())
-            {
-                meta.Name = name;
-                meta.Content = content;
-                page.Header.Controls.Add(meta);
-            }
-        }
+        private static readonly HttpClient HeadClient = new HttpClient();
 
         private static string GetUserHostAddress()
         {
@@ -58,39 +48,6 @@ namespace MixERP.Net.Common
             }
 
             return host;
-        }
-
-        private static HttpBrowserCapabilities GetBrowser()
-        {
-            if (HttpContext.Current != null)
-            {
-                if (HttpContext.Current.Request.UserHostAddress != null)
-                {
-                    return HttpContext.Current.Request.Browser;
-                }
-            }
-
-            return new HttpBrowserCapabilities();
-        }
-
-        public static void CheckInvalidAttempts(Page page)
-        {
-            if (page != null)
-            {
-                int triedAttempts = InvalidPasswordAttempts(page.Session);
-                int allowedAttemps = Conversion.TryCastInteger(ConfigurationManager.AppSettings["MaxInvalidPasswordAttempts"]);
-
-                if (triedAttempts > 0)
-                {
-                    Log.Warning("{Count} of {Allowed} allowed invalid sign-in attempts from {Host}/{IP} using {Browser}.", triedAttempts, allowedAttemps, GetUserHostAddress(), GetUserIpAddress(), GetBrowser().Browsers);
-                }
-
-                if (triedAttempts >= allowedAttemps)
-                {
-                    Log.Error("Disallowed access to {Host}/{IP} using {Browser}.", GetUserHostAddress(), GetUserIpAddress(), GetBrowser().Browsers);
-                    page.Response.Redirect("~/Static/AccessIsDenied.html");
-                }
-            }
         }
 
         public static string MapPath(string path)
@@ -125,42 +82,26 @@ namespace MixERP.Net.Common
                 url = prefix + "://" + url;
             }
 
-            using (MyClient client = new MyClient())
+            try
             {
-                client.HeadOnly = true;
-                try
+                using (HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Head, url))
+                using (HttpResponseMessage response = HeadClient.SendAsync(request).GetAwaiter().GetResult())
                 {
-                    client.DownloadString(url);
-                }
-                catch (WebException)
-                {
-                    url = string.Empty;
-                }
-
-                return url;
-            }
-        }
-
-        public static Control FindControlIterative(Control root, string id)
-        {
-            if (root == null)
-            {
-                return null;
-            }
-
-            if (root.ID == id)
-            {
-                return root;
-            }
-            foreach (Control c in root.Controls)
-            {
-                Control t = FindControlIterative(c, id);
-                if (t != null)
-                {
-                    return t;
+                    return response.IsSuccessStatusCode ? url : string.Empty;
                 }
             }
-            return null;
+            catch (HttpRequestException)
+            {
+                return string.Empty;
+            }
+            catch (TaskCanceledException)
+            {
+                return string.Empty;
+            }
+            catch (UriFormatException)
+            {
+                return string.Empty;
+            }
         }
 
         public static string GetCurrentDomainName()
@@ -180,23 +121,13 @@ namespace MixERP.Net.Common
             return url;
         }
 
-        public static string GetCurrentPageUrl(Page p)
-        {
-            if (p == null)
-            {
-                return string.Empty;
-            }
-
-            return p.Request.Url.AbsolutePath;
-        }
-
         public static string GetUserIpAddress()
         {
-            Page page = HttpContext.Current.Handler as Page;
+            HttpContext context = HttpContext.Current;
 
-            if (page != null)
+            if (context != null)
             {
-                string ip = page.Request.ServerVariables["HTTP_X_FORWARDED_FOR"];
+                string ip = context.Request.Headers["X-Forwarded-For"];
                 if (!string.IsNullOrEmpty(ip))
                 {
                     string[] ipRange = ip.Split(',');
@@ -204,7 +135,7 @@ namespace MixERP.Net.Common
                 }
                 else
                 {
-                    ip = page.Request.ServerVariables["REMOTE_ADDR"];
+                    ip = context.Request.UserHostAddress ?? string.Empty;
                 }
                 return ip.Trim();
             }
@@ -212,6 +143,7 @@ namespace MixERP.Net.Common
             return string.Empty;
         }
 
+        [CLSCompliant(false)]
         public static int InvalidPasswordAttempts(HttpSessionState session, int increment = 0)
         {
             if (session == null)
@@ -235,76 +167,20 @@ namespace MixERP.Net.Common
 
             if (increment > 0)
             {
-                Log.Warning("{Count} Invalid attempt to sign in from {Host}/{IP} using {Browser}.", retVal, GetUserHostAddress(), GetUserIpAddress(), GetBrowser().Browsers);
+                Log.Warning("{Count} Invalid attempt to sign in from {Host}/{IP} using {Browser}.", retVal, GetUserHostAddress(), GetUserIpAddress(), GetUserAgent());
             }
 
             return retVal;
         }
 
-        public static bool IsLocalUrl(Uri url, Page page)
+        private static string GetUserAgent()
         {
-            if (page == null)
+            if (HttpContext.Current != null)
             {
-                return false;
+                return HttpContext.Current.Request.UserAgent ?? string.Empty;
             }
 
-            try
-            {
-                Uri requested = new Uri(page.Request.Url, url);
-
-                if (requested.Host == page.Request.Url.Host)
-                {
-                    return true;
-                }
-            }
-            catch (InvalidOperationException)
-            {
-                //
-            }
-
-            return false;
-        }
-
-        public static bool IsLocalhost(Page page)
-        {
-            if (page == null)
-            {
-                return false;
-            }
-
-            return page.Request.IsLocal;
-        }
-
-        public static void RefreshPage(Page page)
-        {
-            if (page != null)
-            {
-                page.Response.Redirect(page.Request.Url.AbsolutePath);
-            }
-        }
-
-        public static void RegisterJavascript(string key, string javaScript, Page page, bool addScriptTags)
-        {
-            if (page == null)
-            {
-                page = HttpContext.Current.Handler as Page;
-            }
-
-            if (page == null)
-            {
-                throw new InvalidOperationException(Warnings.CouldNotRegisterJavascript);
-            }
-
-            ScriptManager.RegisterStartupScript(page, typeof (Page), key, javaScript, addScriptTags);
-        }
-
-        public static string ResolveAbsoluteUrl(Page page, string relativeUrl)
-        {
-            if (page != null)
-            {
-                return page.Request.Url.GetLeftPart(UriPartial.Authority) + page.ResolveUrl(relativeUrl);
-            }
-            return relativeUrl;
+            return string.Empty;
         }
 
         public static string ResolveUrl(string relativeUrl)
@@ -314,31 +190,7 @@ namespace MixERP.Net.Common
                 return string.Empty;
             }
 
-            if (HttpContext.Current != null)
-            {
-                Page p = HttpContext.Current.Handler as Page;
-                if (p != null)
-                {
-                    return p.ResolveUrl(relativeUrl);
-                }
-            }
-            return relativeUrl;
-        }
-
-        private class MyClient : WebClient
-        {
-            public bool HeadOnly { private get; set; }
-
-            protected override WebRequest GetWebRequest(Uri address)
-            {
-                WebRequest req = base.GetWebRequest(address);
-
-                if (req != null && (this.HeadOnly && req.Method == "GET"))
-                {
-                    req.Method = "HEAD";
-                }
-                return req;
-            }
+            return Conversion.ResolveUrl(relativeUrl);
         }
     }
 }

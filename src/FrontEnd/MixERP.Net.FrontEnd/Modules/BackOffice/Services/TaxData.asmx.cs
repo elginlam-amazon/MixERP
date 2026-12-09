@@ -17,23 +17,21 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
+using System;
+using Microsoft.AspNetCore.Mvc;
+using MixERP.Net.WebControls.Common.ScriptServices;
 using MixERP.Net.ApplicationState.Cache;
 using MixERP.Net.Common.Extensions;
 using MixERP.Net.Core.Modules.BackOffice.Data.Tax;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Globalization;
-using System.Web.Script.Services;
-using System.Web.Services;
-using System.Web.UI.WebControls;
 
 namespace MixERP.Net.Core.Modules.BackOffice.Services
 {
-    [WebService(Namespace = "http://tempuri.org/")]
-    [WebServiceBinding(ConformsTo = WsiProfiles.BasicProfile1_1)]
-    [ToolboxItem(false)]
-    [ScriptService]
-    public class TaxData : WebService
+    [Route("Modules/BackOffice/Services/TaxData.asmx/[action]")]
+    [CLSCompliant(false)]
+    public class TaxData : ScriptServiceController
     {
         /// <summary>Gets sales tax rate.</summary>
         ///
@@ -51,7 +49,7 @@ namespace MixERP.Net.Core.Modules.BackOffice.Services
         ///
         /// <returns>The sales tax.</returns>
 
-        [WebMethod]
+        [HttpPost]
         public decimal GetSalesTax(string tranBook, int storeId, string partyCode, string shippingAddressCode, int priceTypeId, string itemCode, decimal price, int quantity, decimal discount, decimal shippingCharge, int salesTaxId)
         {
             return SalesTax.GetSalesTax(AppUsers.GetCurrentUserDB(), tranBook, storeId, partyCode, shippingAddressCode, priceTypeId, itemCode, price, quantity, discount, shippingCharge, salesTaxId);
@@ -63,7 +61,7 @@ namespace MixERP.Net.Core.Modules.BackOffice.Services
         ///
         /// <returns>The sales taxes.</returns>
 
-        [WebMethod]
+        [HttpPost]
         public Collection<ListItem> GetSalesTaxes(string tranBook)
         {
             int officeId = AppUsers.GetCurrent().View.OfficeId.ToInt();
@@ -91,7 +89,7 @@ namespace MixERP.Net.Core.Modules.BackOffice.Services
         ///
         /// <returns>The sales tax identifier.</returns>
 
-        [WebMethod]
+        [HttpPost]
         public int GetSalesTaxId(string tranBook, int storeId, string partyCode, string shippingAddressCode, int priceTypeId, string itemCode, int unitId, decimal price)
         {
             return SalesTax.GetSalesTaxId(AppUsers.GetCurrentUserDB(), tranBook, storeId, partyCode, shippingAddressCode, priceTypeId, itemCode, unitId, price);

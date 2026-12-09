@@ -17,6 +17,9 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
+using System;
+using Microsoft.AspNetCore.Mvc;
+using MixERP.Net.WebControls.Common.ScriptServices;
 using MixERP.Net.ApplicationState.Cache;
 using MixERP.Net.Common.Extensions;
 using MixERP.Net.Entities.Core;
@@ -24,19 +27,14 @@ using MixERP.Net.Entities.Office;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Globalization;
-using System.Web.Script.Services;
-using System.Web.Services;
-using System.Web.UI.WebControls;
 
 namespace MixERP.Net.Core.Modules.Sales.Services.Receipt
 {
-    [WebService(Namespace = "http://tempuri.org/")]
-    [WebServiceBinding(ConformsTo = WsiProfiles.BasicProfile1_1)]
-    [ToolboxItem(false)]
-    [ScriptService]
-    public class Accounts : WebService
+    [Route("Modules/Sales/Services/Receipt/Accounts.asmx/[action]")]
+    [CLSCompliant(false)]
+    public class Accounts : ScriptServiceController
     {
-        [WebMethod]
+        [HttpPost]
         public Collection<ListItem> GetBankAccounts()
         {
             int officeId = AppUsers.GetCurrent().View.OfficeId.ToInt();
@@ -51,7 +49,7 @@ namespace MixERP.Net.Core.Modules.Sales.Services.Receipt
             return values;
         }
 
-        [WebMethod]
+        [HttpPost]
         public Collection<ListItem> GetPaymentCards(long merchantAccountId)
         {
             Collection<ListItem> values = new Collection<ListItem>();
@@ -71,14 +69,14 @@ namespace MixERP.Net.Core.Modules.Sales.Services.Receipt
             return values;
         }
 
-        [WebMethod]
+        [HttpPost]
         public MerchantFeeSetup GetMerchantFeeSetup(long merchantAccountId, int paymentCardId)
         {
             return Data.Helpers.Accounts.GetMerchantFeeSetup(AppUsers.GetCurrentUserDB(), merchantAccountId, paymentCardId);
         }
 
 
-        [WebMethod]
+        [HttpPost]
         public Collection<ListItem> GetCashRepositories()
         {
             int officeId = AppUsers.GetCurrent().View.OfficeId.ToInt();
@@ -92,7 +90,7 @@ namespace MixERP.Net.Core.Modules.Sales.Services.Receipt
             return values;
         }
 
-        [WebMethod]
+        [HttpPost]
         public Collection<ListItem> GetCostCenters()
         {
             Collection<ListItem> values = new Collection<ListItem>();
@@ -106,7 +104,7 @@ namespace MixERP.Net.Core.Modules.Sales.Services.Receipt
             return values;
         }
 
-        [WebMethod]
+        [HttpPost]
         public Collection<ListItem> GetFlags()
         {
             Collection<ListItem> values = new Collection<ListItem>();

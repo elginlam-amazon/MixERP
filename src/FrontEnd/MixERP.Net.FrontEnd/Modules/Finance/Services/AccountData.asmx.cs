@@ -17,6 +17,9 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
+using System;
+using Microsoft.AspNetCore.Mvc;
+using MixERP.Net.WebControls.Common.ScriptServices;
 using MixERP.Net.ApplicationState.Cache;
 using MixERP.Net.Common.Extensions;
 using MixERP.Net.Common.Helpers;
@@ -29,19 +32,14 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Globalization;
-using System.Web.Script.Services;
-using System.Web.Services;
-using System.Web.UI.WebControls;
 
 namespace MixERP.Net.Core.Modules.Finance.Services
 {
-    [WebService(Namespace = "http://tempuri.org/")]
-    [WebServiceBinding(ConformsTo = WsiProfiles.BasicProfile1_1)]
-    [ToolboxItem(false)]
-    [ScriptService]
-    public class AccountData : WebService
+    [Route("Modules/Finance/Services/AccountData.asmx/[action]")]
+    [CLSCompliant(false)]
+    public class AccountData : ScriptServiceController
     {
-        [WebMethod]
+        [HttpPost]
         public bool AccountNumberExists(string accountNumber)
         {
             if (!string.IsNullOrWhiteSpace(accountNumber))
@@ -52,13 +50,13 @@ namespace MixERP.Net.Core.Modules.Finance.Services
             return false;
         }
 
-        [WebMethod]
+        [HttpPost]
         public bool CashRepositoryCodeExists(string cashRepositoryCode)
         {
             return CashRepositories.CashRepositoryCodeExists(AppUsers.GetCurrentUserDB(), cashRepositoryCode);
         }
 
-        [WebMethod]
+        [HttpPost]
         public Collection<ListItem> GetAccounts()
         {
             bool allowParentAccountInGlTransaction = DbConfig.GetSwitch(AppUsers.GetCurrentUserDB(),
@@ -83,7 +81,7 @@ namespace MixERP.Net.Core.Modules.Finance.Services
             return GetValues(AccountHelper.GetNonConfidentialChildAccounts(AppUsers.GetCurrentUserDB()));
         }
 
-        [WebMethod]
+        [HttpPost]
         public Collection<ListItem> GetCashRepositories()
         {
             Collection<ListItem> values = new Collection<ListItem>();
@@ -100,7 +98,7 @@ namespace MixERP.Net.Core.Modules.Finance.Services
             return values;
         }
 
-        [WebMethod]
+        [HttpPost]
         public Collection<ListItem> GetCashRepositoriesByAccountNumber(string accountNumber)
         {
             Collection<ListItem> values = new Collection<ListItem>();
@@ -119,7 +117,7 @@ namespace MixERP.Net.Core.Modules.Finance.Services
             return values;
         }
 
-        [WebMethod]
+        [HttpPost]
         public decimal GetCashRepositoryBalance(int cashRepositoryId, string currencyCode)
         {
             if (string.IsNullOrWhiteSpace(currencyCode))
@@ -130,7 +128,7 @@ namespace MixERP.Net.Core.Modules.Finance.Services
             return CashRepositories.GetBalance(AppUsers.GetCurrentUserDB(), cashRepositoryId, currencyCode);
         }
 
-        [WebMethod]
+        [HttpPost]
         public Collection<ListItem> GetCostCenters()
         {
             Collection<ListItem> values = new Collection<ListItem>();
@@ -145,7 +143,7 @@ namespace MixERP.Net.Core.Modules.Finance.Services
             return values;
         }
 
-        [WebMethod]
+        [HttpPost]
         public Collection<ListItem> GetCurrencies()
         {
             Collection<ListItem> values = new Collection<ListItem>();
@@ -158,7 +156,7 @@ namespace MixERP.Net.Core.Modules.Finance.Services
             return values;
         }
 
-        [WebMethod]
+        [HttpPost]
         public Collection<ListItem> GetCurrenciesByAccountNumber(string accountNumber)
         {
             Collection<ListItem> values = new Collection<ListItem>();
@@ -175,7 +173,7 @@ namespace MixERP.Net.Core.Modules.Finance.Services
             return values;
         }
 
-        [WebMethod]
+        [HttpPost]
         public bool HasBalance(string cashRepositoryCode, string currencyCode, decimal credit)
         {
             if (credit.Equals(0))
@@ -198,7 +196,7 @@ namespace MixERP.Net.Core.Modules.Finance.Services
             return false;
         }
 
-        [WebMethod]
+        [HttpPost]
         public bool IsCashAccount(string accountNumber)
         {
             if (!string.IsNullOrWhiteSpace(accountNumber))
@@ -209,7 +207,7 @@ namespace MixERP.Net.Core.Modules.Finance.Services
             return false;
         }
 
-        [WebMethod]
+        [HttpPost]
         public Collection<ListItem> ListAccounts()
         {
             if (AppUsers.GetCurrent().View.IsAdmin.ToBool())

@@ -17,6 +17,8 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
+using Microsoft.AspNetCore.Mvc;
+using MixERP.Net.WebControls.Common.ScriptServices;
 using MixERP.Net.ApplicationState.Cache;
 using MixERP.Net.Common;
 using MixERP.Net.Common.Extensions;
@@ -29,19 +31,14 @@ using System;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Linq;
-using System.Web.Script.Serialization;
-using System.Web.Script.Services;
-using System.Web.Services;
 
 namespace MixERP.Net.Core.Modules.Finance.Services.Entry
 {
-    [WebService(Namespace = "http://tempuri.org/")]
-    [WebServiceBinding(ConformsTo = WsiProfiles.BasicProfile1_1)]
-    [ToolboxItem(false)]
-    [ScriptService]
-    public class JournalVoucher : WebService
+    [Route("Modules/Finance/Services/Entry/JournalVoucher.asmx/[action]")]
+    [CLSCompliant(false)]
+    public class JournalVoucher : ScriptServiceController
     {
-        [WebMethod]
+        [HttpPost]
         public long Save(DateTime valueDate, DateTime bookDate, string referenceNumber, string data, int costCenterId, string attachmentsJSON)
         {
             try
@@ -120,9 +117,7 @@ namespace MixERP.Net.Core.Modules.Finance.Services.Entry
         private static Collection<JournalDetail> GetJournalDetailCollection(string json)
         {
             Collection<JournalDetail> details = new Collection<JournalDetail>();
-            var jss = new JavaScriptSerializer();
-
-            dynamic result = jss.Deserialize<dynamic>(json);
+            dynamic result = MixERP.Net.Common.Helpers.JSONHelper.DeserializeUntyped(json);
 
             foreach (var item in result)
             {

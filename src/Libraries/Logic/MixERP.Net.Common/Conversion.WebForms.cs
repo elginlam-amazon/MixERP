@@ -17,30 +17,40 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
+// ASP.NET Web Forms members split out of Conversion.cs during the .NET 10 migration.
+// System.Web.UI has no .NET 10 equivalent; this file is kept for the Razor rewrite and is not compiled.
+
+using MixERP.Net.i18n;
+using Serilog;
 using System;
+using System.Drawing.Imaging;
+using System.Globalization;
+using System.IO;
+using System.Security.Cryptography;
+using System.Text;
 using System.Web;
-using System.Web.Routing;
-using MixERP.Net.Entities.Office;
-using MixERP.Net.FrontEnd.Application;
-using MixERP.Net.ReportManager;
+using System.Web.UI;
+using System.Web.UI.WebControls;
+using Image = System.Drawing.Image;
 
-namespace MixERP.Net.FrontEnd
+namespace MixERP.Net.Common
 {
-    public class Global : HttpApplication
+    public static partial class Conversion
     {
-        private void Application_Error(object sender, EventArgs e)
+        public static Unit TryCastUnit(object value)
         {
-            ApplicationError.Handle(this.Server.GetLastError());
-        }
+            if (value == null)
+            {
+                return new Unit();
+            }
 
-        private void Application_Start(object sender, EventArgs e)
-        {
-            LogManager.IntializeLogger();
-            UpdateManager.CheckForUpdates(this.Application);
-            Routes.RegisterRoutes(RouteTable.Routes);
+            if (value is Unit)
+            {
+                return (Unit) value;
+            }
 
-            GlobalLogin.CreateTable();
-            Repository.DownloadAndInstallReports();
+
+            return Unit.Parse(value.ToString(), CultureInfo.DefaultThreadCurrentCulture);
         }
     }
 }

@@ -26,6 +26,7 @@ using System.Linq;
 
 namespace MixERP.Net.Common.Helpers
 {
+    // System.Drawing (GDI+) is only supported on Windows on .NET 6 and later; the members that use it say so.
     public static class ImageHelper
     {
         public static string GetContentType(string extension)
@@ -41,6 +42,9 @@ namespace MixERP.Net.Common.Helpers
             }
         }
 
+#if NET5_0_OR_GREATER
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+#endif
         public static ImageCodecInfo GetEncoder(ImageFormat format)
         {
             if (format == null)
@@ -60,6 +64,9 @@ namespace MixERP.Net.Common.Helpers
             return null;
         }
 
+#if NET5_0_OR_GREATER
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+#endif
         public static string GetFileExtension(ImageFormat format)
         {
             return ImageCodecInfo.GetImageEncoders()
@@ -71,6 +78,9 @@ namespace MixERP.Net.Common.Helpers
                 .ToUpperInvariant();
         }
 
+#if NET5_0_OR_GREATER
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+#endif
         public static ImageFormat GetImageFormat(String path)
         {
             switch (Path.GetExtension(path))
@@ -83,6 +93,9 @@ namespace MixERP.Net.Common.Helpers
             return ImageFormat.Jpeg;
         }
 
+#if NET5_0_OR_GREATER
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+#endif
         public static byte[] GetResizedImage(Image image, int width, int height)
         {
             Size thumbnailSize = new Size(width, height);

@@ -17,6 +17,8 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
+using Microsoft.AspNetCore.Mvc;
+using MixERP.Net.WebControls.Common.ScriptServices;
 using MixERP.Net.ApplicationState.Cache;
 using MixERP.Net.Common.Extensions;
 using MixERP.Net.Core.Modules.Inventory.Data.Helpers;
@@ -26,19 +28,15 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Globalization;
-using System.Web.Script.Services;
-using System.Web.Services;
-using System.Web.UI.WebControls;
 
 
 namespace MixERP.Net.Core.Modules.Inventory.Services
 {
-    [WebService(Namespace = "http://tempuri.org/")]
-    [WebServiceBinding(ConformsTo = WsiProfiles.BasicProfile1_1)]
-    [ScriptService]
-    public class PartyData : WebService
+    [Route("Modules/Inventory/Services/PartyData.asmx/[action]")]
+    [CLSCompliant(false)]
+    public class PartyData : ScriptServiceController
     {
-        [WebMethod]
+        [HttpPost]
         public Collection<ListItem> GetAddressByPartyCode(string partyCode)
         {
             Collection<ListItem> values = new Collection<ListItem>();
@@ -53,7 +51,7 @@ namespace MixERP.Net.Core.Modules.Inventory.Services
             return values;
         }
 
-        [WebMethod]
+        [HttpPost]
         public Collection<ListItem> GetParties()
         {
             Collection<ListItem> values = new Collection<ListItem>();
@@ -66,13 +64,13 @@ namespace MixERP.Net.Core.Modules.Inventory.Services
             return values;
         }
 
-        [WebMethod]
+        [HttpPost]
         public string GetPartyCodeByPartyId(int partyId)
         {
             return Parties.GetPartyCodeByPartyId(AppUsers.GetCurrentUserDB(), partyId);
         }
 
-        [WebMethod]
+        [HttpPost]
         public DbGetPartyTransactionSummaryResult GetPartyDue(string partyCode)
         {
             int officeId = AppUsers.GetCurrent().View.OfficeId.ToInt();
@@ -80,13 +78,13 @@ namespace MixERP.Net.Core.Modules.Inventory.Services
             return Parties.GetPartyDue(AppUsers.GetCurrentUserDB(), officeId, partyCode);
         }
 
-        [WebMethod]
+        [HttpPost]
         public PartyView GetPartyView(string partyCode)
         {
             return Parties.GetPartyView(AppUsers.GetCurrentUserDB(), partyCode);
         }
 
-        [WebMethod]
+        [HttpPost]
         public IEnumerable<ShippingAddress> GetShippingAddresses(string partyCode)
         {
             return Parties.GetShippingAddresses(AppUsers.GetCurrentUserDB(), partyCode);

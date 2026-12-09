@@ -1,0 +1,10 @@
+<Project>
+  <!-- Settings shared by every MixERP project after the move to SDK-style projects on .NET 10. -->
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <!-- Each project keeps its hand-written Properties/AssemblyInfo.cs (versions, CLSCompliant, NeutralResourcesLanguage). -->
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <!-- Allows the Windows-only installer utility to build on Linux build agents. -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+  </PropertyGroup>
+</Project>
