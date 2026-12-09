@@ -17,6 +17,8 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
+using Microsoft.AspNetCore.Mvc;
+using MixERP.Net.WebControls.Common.ScriptServices;
 using MixERP.Net.ApplicationState.Cache;
 using MixERP.Net.Common.Extensions;
 using MixERP.Net.Entities.Core;
@@ -27,18 +29,14 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.IO;
-using System.Web.Script.Services;
-using System.Web.Services;
 
 namespace MixERP.Net.Core.Modules.BackOffice.Services
 {
-    [WebService(Namespace = "http://tempuri.org/")]
-    [WebServiceBinding(ConformsTo = WsiProfiles.BasicProfile1_1)]
-    [ToolboxItem(false)]
-    [ScriptService]
-    public class Attachments : WebService
+    [Route("Modules/BackOffice/Services/Attachments.asmx/[action]")]
+    [CLSCompliant(false)]
+    public class Attachments : ScriptServiceController
     {
-        [WebMethod]
+        [HttpPost]
         public bool DeleteAttachment(long id)
         {
             try
@@ -62,7 +60,7 @@ namespace MixERP.Net.Core.Modules.BackOffice.Services
             }
         }
 
-        [WebMethod]
+        [HttpPost]
         public IEnumerable<Attachment> GetAttachments(string book, long id)
         {
             if (string.IsNullOrWhiteSpace(book))
@@ -78,7 +76,7 @@ namespace MixERP.Net.Core.Modules.BackOffice.Services
             return Data.Attachments.GetAttachments(AppUsers.GetCurrentUserDB(), "/Resource/Static/Attachments/", book, id);
         }
 
-        [WebMethod]
+        [HttpPost]
         public bool Save(string book, long id, string attachmentsJSON)
         {
             try
@@ -114,11 +112,11 @@ namespace MixERP.Net.Core.Modules.BackOffice.Services
         {
             filePath = this.Server.MapPath("~/Resource/Static/Attachments/" + filePath);
 
-            if (File.Exists(filePath))
+            if (System.IO.File.Exists(filePath))
             {
                 try
                 {
-                    File.Delete(filePath);
+                    System.IO.File.Delete(filePath);
                     return true;
                 }
                 catch (IOException)

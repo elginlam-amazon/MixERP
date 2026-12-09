@@ -26,14 +26,15 @@ using System.IO;
 using System.Security.Cryptography;
 using System.Text;
 using System.Web;
-using System.Web.UI;
-using System.Web.UI.WebControls;
 using Image = System.Drawing.Image;
 
 namespace MixERP.Net.Common
 {
-    public static class Conversion
+    public static partial class Conversion
     {
+#if NET5_0_OR_GREATER
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+#endif
         public static byte[] ConvertImageToByteArray(Image imageToConvert, ImageFormat formatOfImage)
         {
             if (imageToConvert == null)
@@ -74,7 +75,7 @@ namespace MixERP.Net.Common
                 return null;
             }
 
-            using (SHA512CryptoServiceProvider provider = new SHA512CryptoServiceProvider())
+            using (SHA512 provider = SHA512.Create())
             {
                 return BitConverter.ToString(provider.ComputeHash(Encoding.UTF8.GetBytes(password + salt))).Replace("-", "").ToLower(CultureInfo.InvariantCulture);
             }
@@ -102,7 +103,7 @@ namespace MixERP.Net.Common
             {
                 return null;
             }
-            string physicalApplicationPath = HttpContext.Current.Request.PhysicalApplicationPath;
+            string physicalApplicationPath = HttpRuntime.AppDomainAppPath;
 
             if (string.IsNullOrWhiteSpace(physicalApplicationPath))
             {
@@ -114,14 +115,12 @@ namespace MixERP.Net.Common
 
         public static string ResolveUrl(string url)
         {
-            Page page = HttpContext.Current.Handler as Page;
-
-            if (page == null)
+            if (string.IsNullOrWhiteSpace(url) || !url.StartsWith("~", StringComparison.Ordinal) || HttpContext.Current == null)
             {
                 return url;
             }
 
-            return (page).ResolveUrl(url);
+            return VirtualPathUtility.ToAbsolute(url);
         }
 
         public static bool TryCastBoolean(object value)
@@ -152,6 +151,9 @@ namespace MixERP.Net.Common
             return retVal;
         }
 
+#if NET5_0_OR_GREATER
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+#endif
         public static byte[] TryCastByteArray(Image image)
         {
             if (image == null)
@@ -386,22 +388,6 @@ namespace MixERP.Net.Common
             }
 
             return string.Empty;
-        }
-
-        public static Unit TryCastUnit(object value)
-        {
-            if (value == null)
-            {
-                return new Unit();
-            }
-
-            if (value is Unit)
-            {
-                return (Unit) value;
-            }
-
-
-            return Unit.Parse(value.ToString(), CultureInfo.DefaultThreadCurrentCulture);
         }
 
         public static DateTime? TryCastNullableDate(object value)

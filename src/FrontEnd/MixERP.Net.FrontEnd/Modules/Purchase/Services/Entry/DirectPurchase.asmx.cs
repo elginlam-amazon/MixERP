@@ -17,6 +17,8 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
+using Microsoft.AspNetCore.Mvc;
+using MixERP.Net.WebControls.Common.ScriptServices;
 using MixERP.Net.ApplicationState.Cache;
 using MixERP.Net.Common.Extensions;
 using MixERP.Net.Entities.Core;
@@ -26,18 +28,14 @@ using Serilog;
 using System;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
-using System.Web.Script.Services;
-using System.Web.Services;
 
 namespace MixERP.Net.Core.Modules.Purchase.Services.Entry
 {
-    [WebService(Namespace = "http://tempuri.org/")]
-    [WebServiceBinding(ConformsTo = WsiProfiles.BasicProfile1_1)]
-    [ToolboxItem(false)]
-    [ScriptService]
-    public class DirectPurchase : WebService
+    [Route("Modules/Purchase/Services/Entry/DirectPurchase.asmx/[action]")]
+    [CLSCompliant(false)]
+    public class DirectPurchase : ScriptServiceController
     {
-        [WebMethod]
+        [HttpPost]
         public long Save(DateTime valueDate, int storeId, string partyCode, string referenceNumber, string data, string statementReference, string transactionType, int costCenterId, string attachmentsJSON)
         {
             try

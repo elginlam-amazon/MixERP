@@ -17,28 +17,25 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
+using System;
+using Microsoft.AspNetCore.Mvc;
+using MixERP.Net.WebControls.Common.ScriptServices;
 using MixERP.Net.ApplicationState.Cache;
 using MixERP.Net.Common;
 using MixERP.Net.Framework;
-using MixERP.Net.FrontEnd.Base;
 using MixERP.Net.i18n.Resources;
 using Serilog;
-using System.ComponentModel;
 using System.Threading;
 using System.Web;
-using System.Web.Script.Services;
-using System.Web.Services;
 using MixERP.Net.FrontEnd.Application;
 
 namespace MixERP.Net.FrontEnd.Services
 {
-    [WebService(Namespace = "http://tempuri.org/")]
-    [WebServiceBinding(ConformsTo = WsiProfiles.BasicProfile1_1)]
-    [ToolboxItem(false)]
-    [ScriptService]
-    public class User : WebService
+    [Route("Services/User.asmx/[action]")]
+    [CLSCompliant(false)]
+    public class User : ScriptServiceController
     {
-        [WebMethod(EnableSession = true)]
+        [HttpPost]
         public string Authenticate(string catalog, string username, string password, bool rememberMe, string language,
             int branchId)
         {
@@ -75,14 +72,14 @@ namespace MixERP.Net.FrontEnd.Services
                     challenge, context);
 
                 Log.Information("{UserName} signed in to office : #{OfficeId} from {IP}.", userName, officeId,
-                    context.Request.ServerVariables["REMOTE_ADDR"]);
+                    context.Request.UserHostAddress);
 
                 if (globalLoginId > 0)
                 {
                     AppUsers.SetCurrentLogin(globalLoginId);
-                    MixERPWebpage.SetAuthenticationTicket(this.Context.Response, globalLoginId, rememberMe);
+                    AuthenticationTicket.SignIn(this.HttpContext, globalLoginId, rememberMe);
 
-                    this.Context.Session["FirstStepsPending"] = FirstSteps.CheckIfPending(globalLoginId);
+                    this.Context.Session["FirstStepsPending"] = Application.FirstSteps.CheckIfPending(globalLoginId);
 
 
                     return "OK";
@@ -94,7 +91,7 @@ namespace MixERP.Net.FrontEnd.Services
             catch (MixERPException ex)
             {
                 Log.Warning("{UserName} could not sign in to office : #{OfficeId} from {IP}.", userName, officeId,
-                    context.Request.ServerVariables["REMOTE_ADDR"]);
+                    context.Request.UserHostAddress);
 
                 this.LogInvalidSignIn();
                 return ex.Message;

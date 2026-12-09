@@ -71,8 +71,10 @@ namespace MixERP.Net.FrontEnd.Data.Office
         {
             if (context != null)
             {
-                string remoteAddress = HttpContext.Current.Request.ServerVariables["REMOTE_ADDR"];
-                string remoteUser = HttpContext.Current.Request.ServerVariables["REMOTE_USER"];
+                // IIS server variables are not available on Kestrel: REMOTE_ADDR is the client address and
+                // REMOTE_USER the already authenticated user name (empty for anonymous sign-in requests).
+                string remoteAddress = context.Request.UserHostAddress ?? string.Empty;
+                string remoteUser = context.User?.Identity?.Name ?? string.Empty;
 
                 DbSignInResult result = SignIn(catalog, officeId, userName, password, context.Request.UserAgent,
                     remoteAddress,

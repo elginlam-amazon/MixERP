@@ -17,6 +17,8 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
+using Microsoft.AspNetCore.Mvc;
+using MixERP.Net.WebControls.Common.ScriptServices;
 using MixERP.Net.ApplicationState.Cache;
 using MixERP.Net.Common;
 using MixERP.Net.Common.Extensions;
@@ -31,19 +33,15 @@ using System;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Globalization;
-using System.Web.Script.Serialization;
-using System.Web.Script.Services;
-using System.Web.Services;
+using MixERP.Net.Common.Helpers;
 
 namespace MixERP.Net.Core.Modules.Inventory.Services.Entry
 {
-    [WebService(Namespace = "http://tempuri.org/")]
-    [WebServiceBinding(ConformsTo = WsiProfiles.BasicProfile1_1)]
-    [ToolboxItem(false)]
-    [ScriptService]
-    public class Transfer : WebService
+    [Route("Modules/Inventory/Services/Entry/Transfer.asmx/[action]")]
+    [CLSCompliant(false)]
+    public class Transfer : ScriptServiceController
     {
-        [WebMethod]
+        [HttpPost]
         public long Save(DateTime valueDate, string referenceNumber, string statementReference, string data)
         {
             try
@@ -84,8 +82,7 @@ namespace MixERP.Net.Core.Modules.Inventory.Services.Entry
         {
             Collection<StockAdjustmentDetail> models = new Collection<StockAdjustmentDetail>();
 
-            JavaScriptSerializer jss = new JavaScriptSerializer();
-            dynamic result = jss.Deserialize<dynamic>(json);
+            dynamic result = JSONHelper.DeserializeUntyped(json);
 
             foreach (var item in result)
             {

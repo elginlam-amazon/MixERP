@@ -17,18 +17,26 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
-using Microsoft.Owin;
-using Owin;
+// ASP.NET Web Forms members split out of JSUtility.cs during the .NET 10 migration.
+// System.Web.UI has no .NET 10 equivalent; this file is kept for the Razor rewrite and is not compiled.
 
-[assembly: OwinStartup(typeof(MixERP.Net.FrontEnd.Hubs.Startup))]
+using System;
+using System.Globalization;
+using System.IO;
+using System.Reflection;
+using System.Web.UI;
 
-namespace MixERP.Net.FrontEnd.Hubs
+namespace MixERP.Net.Common.Helpers
 {
-    public class Startup
+    public static partial class JSUtility
     {
-        public void Configuration(IAppBuilder app)
+        public static void AddJSReference(Page page, string resourceName, string key, Type type)
         {
-            app.MapSignalR();
+            if (page != null)
+            {
+                string script = "<script type='text/javascript' src='" + page.Request.Url.GetLeftPart(UriPartial.Authority) + page.ClientScript.GetWebResourceUrl(type, resourceName) + "'></script>";
+                PageUtility.RegisterJavascript(key, script, page, false);
+            }
         }
     }
 }

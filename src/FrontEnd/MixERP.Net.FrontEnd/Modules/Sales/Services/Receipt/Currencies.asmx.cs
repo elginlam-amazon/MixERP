@@ -17,35 +17,35 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
+using System;
+using Microsoft.AspNetCore.Mvc;
+using MixERP.Net.WebControls.Common.ScriptServices;
 using MixERP.Net.ApplicationState.Cache;
 using MixERP.Net.Common.Extensions;
 using MixERP.Net.Entities.Core;
-using System.Web.Script.Services;
-using System.Web.Services;
 
 
 namespace MixERP.Net.Core.Modules.Sales.Services.Receipt
 {
-    [WebService(Namespace = "http://tempuri.org/")]
-    [WebServiceBinding(ConformsTo = WsiProfiles.BasicProfile1_1)]
     [System.ComponentModel.ToolboxItem(false)]
-    [ScriptService]
-    public class Currencies : WebService
+    [Route("Modules/Sales/Services/Receipt/Currencies.asmx/[action]")]
+    [CLSCompliant(false)]
+    public class Currencies : ScriptServiceController
     {
-        [WebMethod]
-        public System.Collections.ObjectModel.Collection<System.Web.UI.WebControls.ListItem> GetCurrencies()
+        [HttpPost]
+        public System.Collections.ObjectModel.Collection<ListItem> GetCurrencies()
         {
-            System.Collections.ObjectModel.Collection<System.Web.UI.WebControls.ListItem> values = new System.Collections.ObjectModel.Collection<System.Web.UI.WebControls.ListItem>();
+            System.Collections.ObjectModel.Collection<ListItem> values = new System.Collections.ObjectModel.Collection<ListItem>();
 
             foreach (Currency currency in Data.Helpers.Currencies.GetCurrencies(AppUsers.GetCurrentUserDB()))
             {
-                values.Add(new System.Web.UI.WebControls.ListItem(currency.CurrencyCode, currency.CurrencyCode));
+                values.Add(new ListItem(currency.CurrencyCode, currency.CurrencyCode));
             }
 
             return values;
         }
 
-        [WebMethod]
+        [HttpPost]
         public decimal GetExchangeRate(string sourceCurrencyCode, string destinationCurrencyCode)
         {
             if (string.IsNullOrWhiteSpace(sourceCurrencyCode))
@@ -70,7 +70,7 @@ namespace MixERP.Net.Core.Modules.Sales.Services.Receipt
             return exchangeRate;
         }
 
-        [WebMethod]
+        [HttpPost]
         public string GetHomeCurrency()
         {
             int officeId = AppUsers.GetCurrent().View.OfficeId.ToInt();

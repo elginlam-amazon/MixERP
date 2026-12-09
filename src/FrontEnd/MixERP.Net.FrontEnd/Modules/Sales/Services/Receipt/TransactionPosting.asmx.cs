@@ -17,22 +17,22 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
+using Microsoft.AspNetCore.Mvc;
+using MixERP.Net.WebControls.Common.ScriptServices;
 using MixERP.Net.ApplicationState.Cache;
 using MixERP.Net.Common.Extensions;
 using MixERP.Net.i18n.Resources;
 using Serilog;
 using System;
-using System.Web.Services;
 
 namespace MixERP.Net.Core.Modules.Sales.Services.Receipt
 {
-    [WebService(Namespace = "http://tempuri.org/")]
-    [WebServiceBinding(ConformsTo = WsiProfiles.BasicProfile1_1)]
     [System.ComponentModel.ToolboxItem(false)]
-    [System.Web.Script.Services.ScriptService]
-    public class TransactionPosting : WebService
+    [Route("Modules/Sales/Services/Receipt/TransactionPosting.asmx/[action]")]
+    [CLSCompliant(false)]
+    public class TransactionPosting : ScriptServiceController
     {
-        [WebMethod]
+        [HttpPost]
         public long Save(string partyCode, string currencyCode, decimal amount, decimal debitExchangeRate,
             decimal creditExchangeRate, string referenceNumber, string statementReference, int costCenterId,
             int cashRepositoryId, DateTime? postedDate, long bankAccountId, int paymentCardId, string bankInstrumentCode,

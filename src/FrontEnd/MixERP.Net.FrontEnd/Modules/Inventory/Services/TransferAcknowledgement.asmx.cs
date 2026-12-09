@@ -17,9 +17,10 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
+using System;
+using Microsoft.AspNetCore.Mvc;
+using MixERP.Net.WebControls.Common.ScriptServices;
 using System.ComponentModel;
-using System.Web.Script.Services;
-using System.Web.Services;
 using MixERP.Net.ApplicationState.Cache;
 using MixERP.Net.Common.Extensions;
 using MixERP.Net.Core.Modules.Inventory.Data.Transactions;
@@ -28,13 +29,11 @@ using MixERP.Net.i18n.Resources;
 
 namespace MixERP.Net.Core.Modules.Inventory.Services
 {
-    [WebService(Namespace = "http://tempuri.org/")]
-    [WebServiceBinding(ConformsTo = WsiProfiles.BasicProfile1_1)]
-    [ToolboxItem(false)]
-    [ScriptService]
-    public class TransferAcknowledgement : WebService
+    [Route("Modules/Inventory/Services/TransferAcknowledgement.asmx/[action]")]
+    [CLSCompliant(false)]
+    public class TransferAcknowledgement : ScriptServiceController
     {
-        [WebMethod]
+        [HttpPost]
         public long Receive(long tranId)
         {
             bool isAdmin = AppUsers.GetCurrent().View.IsAdmin.ToBool();

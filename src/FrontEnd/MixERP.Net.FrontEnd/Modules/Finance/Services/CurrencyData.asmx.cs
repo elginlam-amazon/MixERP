@@ -17,6 +17,8 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
+using Microsoft.AspNetCore.Mvc;
+using MixERP.Net.WebControls.Common.ScriptServices;
 using MixERP.Net.ApplicationState.Cache;
 using MixERP.Net.Common.Extensions;
 using MixERP.Net.Core.Modules.Finance.Data.Core;
@@ -28,26 +30,21 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Linq;
-using System.Web.Script.Services;
-using System.Web.Services;
-using System.Web.UI.WebControls;
 
 namespace MixERP.Net.Core.Modules.Finance.Services
 {
-    [WebService(Namespace = "http://tempuri.org/")]
-    [WebServiceBinding(ConformsTo = WsiProfiles.BasicProfile1_1)]
-    [ToolboxItem(false)]
-    [ScriptService]
-    public class CurrencyData : WebService
+    [Route("Modules/Finance/Services/CurrencyData.asmx/[action]")]
+    [CLSCompliant(false)]
+    public class CurrencyData : ScriptServiceController
     {
-        [WebMethod]
+        [HttpPost]
         public IEnumerable<Currency> GetExchangeCurrencies()
         {
             int officeId = AppUsers.GetCurrent().View.OfficeId.ToInt();
             return Currencies.GetExchangeCurrencies(AppUsers.GetCurrentUserDB(), officeId);
         }
 
-        [WebMethod]
+        [HttpPost]
         public IEnumerable<CurrencyConversionResult> GetExchangeRates(string moduleName)
         {
             if (string.IsNullOrWhiteSpace(moduleName))
@@ -78,7 +75,7 @@ namespace MixERP.Net.Core.Modules.Finance.Services
             return converter.GetResult();
         }
 
-        [WebMethod]
+        [HttpPost]
         public Collection<ListItem> GetModules()
         {
             Collection<ListItem> items = new Collection<ListItem>();
@@ -91,7 +88,7 @@ namespace MixERP.Net.Core.Modules.Finance.Services
             return items;
         }
 
-        [WebMethod]
+        [HttpPost]
         public bool SaveExchangeRates(List<Data.Models.ExchangeRate> exchangeRates)
         {
             if (exchangeRates == null || exchangeRates.Count().Equals(0))

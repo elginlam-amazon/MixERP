@@ -17,6 +17,8 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
+using Microsoft.AspNetCore.Mvc;
+using MixERP.Net.WebControls.Common.ScriptServices;
 using MixERP.Net.Entities.Office;
 using MixERP.Net.Framework;
 using MixERP.Net.i18n.Resources;
@@ -24,18 +26,14 @@ using Serilog;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
-using System.Web.Script.Services;
-using System.Web.Services;
 
 namespace MixERP.Net.FrontEnd.Services
 {
-    [WebService(Namespace = "http://tempuri.org/")]
-    [WebServiceBinding(ConformsTo = WsiProfiles.BasicProfile1_1)]
-    [ToolboxItem(false)]
-    [ScriptService]
-    public class Office : WebService
+    [Route("Services/Office.asmx/[action]")]
+    [CLSCompliant(false)]
+    public class Office : ScriptServiceController
     {
-        [WebMethod]
+        [HttpPost]
         public IEnumerable<DbGetOfficesResult> GetOffices(string catalog)
         {
             IEnumerable<DbGetOfficesResult> offices;

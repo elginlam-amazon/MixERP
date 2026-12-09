@@ -17,23 +17,22 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
+using System;
+using Microsoft.AspNetCore.Mvc;
+using MixERP.Net.WebControls.Common.ScriptServices;
 using MixERP.Net.ApplicationState.Cache;
 using MixERP.Net.Common.Extensions;
 using MixERP.Net.FrontEnd.Models;
 using Newtonsoft.Json;
 using System.ComponentModel;
-using System.Web.Script.Services;
-using System.Web.Services;
 
 namespace MixERP.Net.FrontEnd.Services
 {
-    [WebService(Namespace = "http://tempuri.org/")]
-    [WebServiceBinding(ConformsTo = WsiProfiles.BasicProfile1_1)]
-    [ToolboxItem(false)]
-    [ScriptService]
-    public class Menu : WebService
+    [Route("Services/Menu.asmx/[action]")]
+    [CLSCompliant(false)]
+    public class Menu : ScriptServiceController
     {
-        [WebMethod]
+        [HttpPost]
         public string GetMenus()
         {
             LoginView view = AppUsers.GetCurrent().View;

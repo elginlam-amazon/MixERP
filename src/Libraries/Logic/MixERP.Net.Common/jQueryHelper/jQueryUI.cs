@@ -22,13 +22,11 @@ using MixERP.Net.i18n;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.Web;
-using System.Web.UI;
 
 namespace MixERP.Net.Common.jQueryHelper
 {
 
-    public static class jQueryUI
+    public static partial class jQueryUI
     {
         ////////////////////////////////////////////////////////////////////////////////////////////////////
         /// <summary>Add jQueryUI datepicker control.</summary>
@@ -38,23 +36,6 @@ namespace MixERP.Net.Common.jQueryHelper
         /// <param name="minDate">  The minimum date.</param>
         /// <param name="maxDate">  The maximum date.</param>
         ////////////////////////////////////////////////////////////////////////////////////////////////////
-
-        public static void AddjQueryUIDatePicker(Page p, string controlId, DateTime? minDate, DateTime? maxDate)
-        {
-            if (string.IsNullOrWhiteSpace(controlId))
-            {
-                return;
-            }
-
-            if (p == null)
-            {
-                p = HttpContext.Current.Handler as Page;
-            }
-
-            string script = GetDatePickerScript(controlId, minDate, maxDate);
-
-            PageUtility.RegisterJavascript("datePicker_" + controlId + RandomNumber().ToString(CultureInfo.InvariantCulture), script, p, true);
-        }
 
         ////////////////////////////////////////////////////////////////////////////////////////////////////
         /// <summary>Gets datepicker script.</summary>

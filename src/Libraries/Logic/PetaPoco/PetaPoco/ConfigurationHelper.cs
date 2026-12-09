@@ -31,7 +31,7 @@ namespace PetaPoco
                 return string.Empty;
             }
 
-            string path = HostingEnvironment.MapPath(ConfigurationManager.AppSettings[configFileName]);
+            string path = HostingEnvironment.MapPath(MixERP.Net.Framework.AppSettings.Get(configFileName));
 
             ExeConfigurationFileMap configFileMap = new ExeConfigurationFileMap {ExeConfigFilename = path};
             Configuration config = ConfigurationManager.OpenMappedExeConfiguration(configFileMap,

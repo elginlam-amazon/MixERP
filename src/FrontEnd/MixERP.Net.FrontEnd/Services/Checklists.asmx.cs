@@ -17,22 +17,21 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
+using System;
+using Microsoft.AspNetCore.Mvc;
+using MixERP.Net.WebControls.Common.ScriptServices;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
-using System.Web.Script.Services;
-using System.Web.Services;
 using MixERP.Net.Framework.Contracts.Checklist;
 
 namespace MixERP.Net.FrontEnd.Services
 {
-    [WebService(Namespace = "http://tempuri.org/")]
-    [WebServiceBinding(ConformsTo = WsiProfiles.BasicProfile1_1)]
-    [ToolboxItem(false)]
-    [ScriptService]
-    public class Checklists : WebService
+    [Route("Services/Checklists.asmx/[action]")]
+    [CLSCompliant(false)]
+    public class Checklists : ScriptServiceController
     {
-        [WebMethod]
+        [HttpPost]
         public List<Checklist> GetFirstSteps()
         {
             List<Checklist> items = new List<Checklist>();

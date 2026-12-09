@@ -179,6 +179,20 @@ namespace PetaPoco
             CommonConstruct();
         }
 
+        // MixERP always runs on PostgreSQL. Npgsql is resolved directly so the host does not need a
+        // DbProviderFactories registration (the machine.config/web.config <DbProviderFactories> section is gone on .NET 10).
+        static DbProviderFactory GetProviderFactory(string providerName)
+        {
+            if (string.Equals(providerName, "Npgsql", StringComparison.OrdinalIgnoreCase))
+                return Npgsql.NpgsqlFactory.Instance;
+
+#if NETSTANDARD2_0
+            throw new NotSupportedException("Database provider '" + providerName + "' is not supported.");
+#else
+            return DbProviderFactories.GetFactory(providerName);
+#endif
+        }
+
         enum DBType
         {
             SqlServer,
@@ -199,7 +213,7 @@ namespace PetaPoco
             ForceDateTimesToUtc = true;
 
             if (_providerName != null)
-                _factory = DbProviderFactories.GetFactory(_providerName);
+                _factory = GetProviderFactory(_providerName);
 
             string dbtype = (_factory == null ? _sharedConnection.GetType() : _factory.GetType()).Name;
 

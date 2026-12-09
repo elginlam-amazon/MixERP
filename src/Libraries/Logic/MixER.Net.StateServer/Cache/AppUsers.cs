@@ -56,7 +56,8 @@ namespace MixERP.Net.ApplicationState.Cache
         {
             long globalLoginId = 0;
 
-            if (HttpContext.Current.User != null)
+            // HttpContext.Current is null outside a request (for example during application start-up on ASP.NET Core).
+            if (HttpContext.Current?.User != null)
             {
                 long.TryParse(HttpContext.Current.User.Identity.Name, out globalLoginId);
             }

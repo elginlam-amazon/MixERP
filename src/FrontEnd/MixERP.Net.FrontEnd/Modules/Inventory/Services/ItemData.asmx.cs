@@ -17,6 +17,9 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
+using System;
+using Microsoft.AspNetCore.Mvc;
+using MixERP.Net.WebControls.Common.ScriptServices;
 using MixERP.Net.ApplicationState.Cache;
 using MixERP.Net.Common.Extensions;
 using MixERP.Net.Core.Modules.Inventory.Data.Domains;
@@ -27,25 +30,21 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Data;
 using System.Globalization;
-using System.Web.Script.Services;
-using System.Web.Services;
-using System.Web.UI.WebControls;
 
 
 namespace MixERP.Net.Core.Modules.Inventory.Services
 {
-    [WebService(Namespace = "http://tempuri.org/")]
-    [WebServiceBinding(ConformsTo = WsiProfiles.BasicProfile1_1)]
-    [ScriptService]
-    public class ItemData : WebService
+    [Route("Modules/Inventory/Services/ItemData.asmx/[action]")]
+    [CLSCompliant(false)]
+    public class ItemData : ScriptServiceController
     {
-        [WebMethod]
+        [HttpPost]
         public decimal CountItemInStock(string itemCode, int unitId, int storeId)
         {
             return Items.CountItemInStock(AppUsers.GetCurrentUserDB(), itemCode, unitId, storeId);
         }
 
-        [WebMethod]
+        [HttpPost]
         public Collection<ListItem> GetAgents()
         {
             Collection<ListItem> values = new Collection<ListItem>();
@@ -60,13 +59,13 @@ namespace MixERP.Net.Core.Modules.Inventory.Services
             return values;
         }
 
-        [WebMethod]
+        [HttpPost]
         public string GetItemCodeByItemId(int itemId)
         {
             return Items.GetItemCodeByItemId(AppUsers.GetCurrentUserDB(), itemId);
         }
 
-        [WebMethod]
+        [HttpPost]
         public Collection<SalesItem> GetItems(string tranBook)
         {
             if (string.IsNullOrWhiteSpace(tranBook))
@@ -82,7 +81,7 @@ namespace MixERP.Net.Core.Modules.Inventory.Services
             return GetStockItems();
         }
 
-        [WebMethod]
+        [HttpPost]
         public Collection<ListItem> GetPaymentTerms()
         {
             Collection<ListItem> values = new Collection<ListItem>();
@@ -96,7 +95,7 @@ namespace MixERP.Net.Core.Modules.Inventory.Services
             return values;
         }
 
-        [WebMethod]
+        [HttpPost]
         public decimal GetPrice(string tranBook, string itemCode, string partyCode, int priceTypeId, int unitId)
         {
             decimal price = 0;
@@ -121,7 +120,7 @@ namespace MixERP.Net.Core.Modules.Inventory.Services
             return price;
         }
 
-        [WebMethod]
+        [HttpPost]
         public Collection<ListItem> GetPriceTypes()
         {
             Collection<ListItem> values = new Collection<ListItem>();
@@ -136,7 +135,7 @@ namespace MixERP.Net.Core.Modules.Inventory.Services
             return values;
         }
 
-        [WebMethod]
+        [HttpPost]
         public Collection<ListItem> GetShippers()
         {
             Collection<ListItem> values = new Collection<ListItem>();
@@ -149,7 +148,7 @@ namespace MixERP.Net.Core.Modules.Inventory.Services
             return values;
         }
 
-        [WebMethod]
+        [HttpPost]
         public Collection<ListItem> GetStores()
         {
             int userId = AppUsers.GetCurrent().View.UserId.ToInt();
@@ -166,13 +165,13 @@ namespace MixERP.Net.Core.Modules.Inventory.Services
             return values;
         }
 
-        [WebMethod]
+        [HttpPost]
         public decimal GetTaxRate(string itemCode)
         {
             return Items.GetTaxRate(AppUsers.GetCurrentUserDB(), itemCode);
         }
 
-        [WebMethod]
+        [HttpPost]
         public Collection<ListItem> GetUnits(string itemCode)
         {
             Collection<ListItem> values = new Collection<ListItem>();
@@ -188,25 +187,25 @@ namespace MixERP.Net.Core.Modules.Inventory.Services
             }
         }
 
-        [WebMethod]
+        [HttpPost]
         public bool IsStockItem(string itemCode)
         {
             return Items.IsStockItem(AppUsers.GetCurrentUserDB(), itemCode);
         }
 
-        [WebMethod]
+        [HttpPost]
         public bool ItemCodeExists(string itemCode)
         {
             return Items.ItemExistsByCode(AppUsers.GetCurrentUserDB(), itemCode);
         }
 
-        [WebMethod]
+        [HttpPost]
         public bool UnitNameExists(string unitName)
         {
             return Units.UnitExistsByName(AppUsers.GetCurrentUserDB(), unitName);
         }
 
-        [WebMethod]
+        [HttpPost]
         public IEnumerable<DbGetCompoundItemDetailsResult> GetCompoundItemDetails(string compoundItemCode,
             string salesTaxCode, string tranBook, int storeId, string partyCode, int priceTypeId)
         {

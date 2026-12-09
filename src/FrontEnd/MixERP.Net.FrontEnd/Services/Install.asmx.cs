@@ -17,10 +17,10 @@ You should have received a copy of the GNU General Public License
 along with MixERP.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************************/
 
+using Microsoft.AspNetCore.Mvc;
+using MixERP.Net.WebControls.Common.ScriptServices;
 using System;
 using System.ComponentModel;
-using System.Web.Script.Services;
-using System.Web.Services;
 using MixERP.Net.ApplicationState.Cache;
 using MixERP.Net.Framework;
 using MixERP.Net.i18n.Resources;
@@ -28,13 +28,11 @@ using Serilog;
 
 namespace MixERP.Net.FrontEnd.Services
 {
-    [WebService(Namespace = "http://tempuri.org/")]
-    [WebServiceBinding(ConformsTo = WsiProfiles.BasicProfile1_1)]
-    [ToolboxItem(false)]
-    [ScriptService]
-    public class Install : WebService
+    [Route("Services/Install.asmx/[action]")]
+    [CLSCompliant(false)]
+    public class Install : ScriptServiceController
     {
-        [WebMethod]
+        [HttpPost]
         public bool SaveOffice(string officeCode, string officeName, string nickName, string registrationDate,
             string currencyCode, string currencySymbol, string currencyName, string hundredthName, string fiscalYearCode,
             string fiscalYearName, string startsFrom, string endsOn, string adminName,
